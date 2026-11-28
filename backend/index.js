@@ -24,6 +24,12 @@ app.use('/api/auth', authRoutes)
 app.use('/auth', authRoutes)
 
 app.use('/api/admin', adminRoutes)
+app.use('/admin', (req, res, next) => {
+  if (req.method === 'GET' && req.headers.accept?.includes('text/html')) {
+    return next()
+  }
+  return adminRoutes(req, res, next)
+})
 
 app.use('/api/products', productRoutes)
 app.use('/products', productRoutes)

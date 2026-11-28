@@ -74,7 +74,7 @@ export async function apiRequest(endpoint, options = {}) {
       try {
         const fallbackUrl = getFallbackBaseUrl()
         const controller = new AbortController()
-        const timeoutId = setTimeout(() => controller.abort(), 3000)
+        const timeoutId = setTimeout(() => controller.abort(new Error('Fallback backend connection timed out')), 2500)
 
         const fallbackRes = await fetch(`${fallbackUrl}${endpoint}`, {
           ...config,
@@ -94,8 +94,10 @@ export async function apiRequest(endpoint, options = {}) {
 
         throw new Error(fallbackData.error || data.error || `Request failed with status ${fallbackRes.status}`)
       } catch (fallbackErr) {
-        // If fallback failed or timed out, report backend error or primary response error
-        throw new Error(data.error || fallbackErr.message || `Request failed with status ${res.status}`)
+        const reason = fallbackErr?.message && !fallbackErr.message.includes('aborted')
+          ? fallbackErr.message
+          : 'Backend server unreachable (check /api proxy or backend service)'
+        throw new Error(data.error || `${reason} (primary /api returned ${res.status})`)
       }
     }
 
@@ -111,7 +113,7 @@ export async function apiRequest(endpoint, options = {}) {
       try {
         const fallbackUrl = getFallbackBaseUrl()
         const controller = new AbortController()
-        const timeoutId = setTimeout(() => controller.abort(), 3000)
+        const timeoutId = setTimeout(() => controller.abort(new Error('Fallback backend connection timed out')), 2500)
 
         const fallbackRes = await fetch(`${fallbackUrl}${endpoint}`, {
           ...config,
