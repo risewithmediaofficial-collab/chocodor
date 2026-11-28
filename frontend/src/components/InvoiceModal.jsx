@@ -120,9 +120,9 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
   const storeFssai = business.fssai || '22418107000384'
 
   return (
-    <div className="cart-drawer-overlay" onClick={onClose} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+    <div className="cart-drawer-overlay" onClick={onClose} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '10px' }}>
       <div
-        className="product-modal"
+        className="product-modal invoice-modal-shell"
         style={{
           maxWidth: printLayout === 'thermal' ? '500px' : '760px',
           width: '100%',
@@ -131,7 +131,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
           maxHeight: '94vh',
           display: 'flex',
           flexDirection: 'column',
-          borderRadius: '24px',
+          borderRadius: '20px',
           overflow: 'hidden',
           boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
         }}
@@ -141,18 +141,18 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
         <div
           className="no-print"
           style={{
-            padding: '14px 20px',
+            padding: '12px 14px',
             borderBottom: '1px solid rgba(61,37,30,0.1)',
             background: '#FAF6F0',
             flexShrink: 0,
           }}
         >
           {/* Header Row: Title + Dedicated Big Close Button */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '1.2rem' }}>🧾</span>
-              <strong style={{ fontSize: '1.05rem', color: 'var(--cocoa-dark)' }}>
-                Tax Invoice Preview ({invoice.invoice_number})
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
+              <span style={{ fontSize: '1.1rem', flexShrink: 0 }}>🧾</span>
+              <strong style={{ fontSize: 'clamp(0.88rem, 3.5vw, 1.02rem)', color: 'var(--cocoa-dark)', lineHeight: 1.25, wordBreak: 'break-word' }}>
+                Invoice {invoice.invoice_number}
               </strong>
             </div>
 
@@ -162,15 +162,16 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
               style={{
                 background: 'rgba(186,27,27,0.1)',
                 color: '#BA1B1B',
-                padding: '6px 14px',
-                fontSize: '12px',
+                padding: '6px 12px',
+                fontSize: '11.5px',
                 fontWeight: 800,
                 borderRadius: 'var(--radius-pill)',
                 border: 'none',
                 cursor: 'pointer',
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
+                flexShrink: 0,
               }}
               onClick={onClose}
               title="Close (Esc)"
@@ -180,12 +181,12 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
           </div>
 
           {/* Action Row: Layout Mode & Print Button */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-            <div style={{ display: 'flex', gap: '6px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
               <button
                 type="button"
                 className={`btn btn--sm ${printLayout === 'thermal' ? 'btn--gold' : 'btn--outline'}`}
-                style={{ padding: '6px 12px', fontSize: '11px', fontWeight: 800 }}
+                style={{ padding: '6px 10px', fontSize: '11px', fontWeight: 800, whiteSpace: 'nowrap' }}
                 onClick={() => setPrintLayout('thermal')}
               >
                 🧾 Thermal 80mm
@@ -193,7 +194,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
               <button
                 type="button"
                 className={`btn btn--sm ${printLayout === 'a4' ? 'btn--gold' : 'btn--outline'}`}
-                style={{ padding: '6px 12px', fontSize: '11px', fontWeight: 800 }}
+                style={{ padding: '6px 10px', fontSize: '11px', fontWeight: 800, whiteSpace: 'nowrap' }}
                 onClick={() => setPrintLayout('a4')}
               >
                 📄 A4 Format
@@ -202,11 +203,11 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
                 <button
                   type="button"
                   className={`btn btn--sm ${printerConnected ? 'btn--gold' : 'btn--outline'}`}
-                  style={{ padding: '6px 10px', fontSize: '11px', fontWeight: 700 }}
+                  style={{ padding: '6px 10px', fontSize: '11px', fontWeight: 700, whiteSpace: 'nowrap' }}
                   onClick={handleConnectUsbPrinter}
                   title="Pair USB/Serial Thermal Printer for direct printing without dialog"
                 >
-                  {printerConnected ? '✓ USB Printer Ready' : '🔌 Pair USB Printer'}
+                  {printerConnected ? '✓ USB Ready' : '🔌 Pair USB'}
                 </button>
               )}
             </div>
@@ -214,7 +215,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
             <button
               type="button"
               className="btn btn--gold btn--sm"
-              style={{ padding: '7px 18px', fontSize: '12px', fontWeight: 900 }}
+              style={{ padding: '7px 14px', fontSize: '11.5px', fontWeight: 900, whiteSpace: 'nowrap', marginLeft: 'auto' }}
               onClick={handlePrint}
             >
               🖨️ Print Bill
@@ -223,7 +224,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
         </div>
 
         {/* ─── SCROLLABLE PRINTABLE RECEIPT CONTENT ─── */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: printLayout === 'thermal' ? '20px 24px' : '36px' }}>
+        <div style={{ flex: 1, overflowY: 'auto', overflowX: 'auto', padding: printLayout === 'thermal' ? '14px 12px' : 'clamp(14px, 4vw, 32px)' }}>
           <div
             id="printable-invoice"
             style={{

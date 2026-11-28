@@ -59,6 +59,16 @@ export default function AdminPOSPage() {
   const [onlineOrders, setOnlineOrders] = useState([])
   const [loadingOnlineOrders, setLoadingOnlineOrders] = useState(false)
 
+  useBodyScrollLock(
+    payModalOpen ||
+      recentBillsOpen ||
+      onlineOrdersOpen ||
+      Boolean(completedData) ||
+      Boolean(pinelabsState) ||
+      Boolean(activeInvoiceNumber) ||
+      mobileCartOpen
+  )
+
   // Custom Add-on Input State per item
   const [customAddonName, setCustomAddonName] = useState('')
   const [customAddonPrice, setCustomAddonPrice] = useState('')

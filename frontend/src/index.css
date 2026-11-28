@@ -4349,6 +4349,13 @@ body.modal-open {
     overflow-y: auto !important;
   }
 
+  .invoice-modal-shell {
+    width: min(96vw, 560px) !important;
+    padding: 0 !important;
+    max-height: 94vh !important;
+    overflow: hidden !important;
+  }
+
   /* Footer */
   .footer {
     padding: 44px 0 24px;
@@ -5006,4 +5013,32 @@ input[type="number"]::-webkit-outer-spin-button {
 input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
+}
+
+/* Restrict background scroll whenever any popup, modal, or drawer is open */
+html.modal-open,
+body.modal-open,
+html:has(.cart-drawer-overlay, .pos-pay-overlay, .pos-cart-panel--open),
+body:has(.cart-drawer-overlay, .pos-pay-overlay, .pos-cart-panel--open) {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+body.modal-open .admin-main,
+body.modal-open .admin-main-shell,
+body.modal-open .pos-product-grid,
+body:has(.cart-drawer-overlay, .pos-pay-overlay, .pos-cart-panel--open) .admin-main,
+body:has(.cart-drawer-overlay, .pos-pay-overlay, .pos-cart-panel--open) .admin-main-shell,
+body:has(.cart-drawer-overlay, .pos-pay-overlay, .pos-cart-panel--open) .pos-product-grid {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+.cart-drawer-overlay,
+.pos-pay-overlay,
+.product-modal,
+.pos-pay-modal,
+.pos-cart-panel--open {
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
