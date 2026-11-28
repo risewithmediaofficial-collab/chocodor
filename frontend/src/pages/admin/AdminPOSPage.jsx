@@ -916,7 +916,7 @@ export default function AdminPOSPage() {
                     setCustomerName(e.target.value)
                   }}
                   placeholder={isSearching ? 'Searching...' : 'Customer Name (optional for Walk-in)'}
-                  style={{ flex: 1, padding: '6px 10px', borderRadius: '8px', border: '1px solid #E4E7EC', fontSize: '12px', background: '#FFFFFF' }}
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: '10px', border: '1px solid #E4E7EC', fontSize: '12.5px', background: '#F9FAFB', color: '#101828', outline: 'none' }}
                 />
               )}
             </div>
@@ -931,7 +931,16 @@ export default function AdminPOSPage() {
                   <button
                     key={t.value}
                     type="button"
-                    onClick={() => setOrderType(t.value)}
+                    onClick={() => {
+                      setOrderType(t.value)
+                      if (t.value === 'DINE_IN') {
+                        if (!tableNo || tableNo.startsWith('Token')) setTableNo(diningTables[0]?.name || 'Table 1')
+                      } else if (t.value === 'PICKUP') {
+                        if (!tableNo || tableNo.startsWith('Table')) setTableNo('Token #1')
+                      } else if (t.value === 'DELIVERY') {
+                        if (tableNo.startsWith('Table') || tableNo.startsWith('Token')) setTableNo('')
+                      }
+                    }}
                     style={{
                       minHeight: '44px',
                       padding: '8px 6px',
@@ -1164,13 +1173,13 @@ export default function AdminPOSPage() {
                         </div>
 
                         {/* Custom Add-on Inline Input */}
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 68px auto', gap: '4px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 68px auto', gap: '4px' }}>
                           <input
                             type="text"
                             value={customAddonName}
                             onChange={(e) => setCustomAddonName(e.target.value)}
                             placeholder="Custom add-on (e.g. Nuts)"
-                            style={{ padding: '5px 7px', borderRadius: '6px', border: '1px solid #E4E7EC', fontSize: '11px' }}
+                            style={{ minWidth: 0, padding: '5px 7px', borderRadius: '6px', border: '1px solid #E4E7EC', fontSize: '11px' }}
                           />
                           <input
                             type="number"
@@ -1343,7 +1352,7 @@ export default function AdminPOSPage() {
             </div>
 
             {/* Customer Mobile & Name inside Collect Payment Modal */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '8px', marginBottom: '12px' }}>
               <input
                 type="tel"
                 value={customerMobile}
@@ -1352,7 +1361,7 @@ export default function AdminPOSPage() {
                   setCustomerMobile(e.target.value)
                 }}
                 placeholder="Customer Mobile (10-digit)"
-                style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #E4E7EC', fontSize: '12px', background: '#F9FAFB' }}
+                style={{ width: '100%', minWidth: 0, padding: '8px 10px', borderRadius: '10px', border: '1px solid #E4E7EC', fontSize: '12px', background: '#F9FAFB', color: '#101828', outline: 'none' }}
               />
               <input
                 type="text"
@@ -1362,7 +1371,7 @@ export default function AdminPOSPage() {
                   setCustomerName(e.target.value)
                 }}
                 placeholder="Customer Name"
-                style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #E4E7EC', fontSize: '12px', background: '#F9FAFB' }}
+                style={{ width: '100%', minWidth: 0, padding: '8px 10px', borderRadius: '10px', border: '1px solid #E4E7EC', fontSize: '12px', background: '#F9FAFB', color: '#101828', outline: 'none' }}
               />
             </div>
 
