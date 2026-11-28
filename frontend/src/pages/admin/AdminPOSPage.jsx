@@ -461,6 +461,7 @@ export default function AdminPOSPage() {
 
       setPayModalOpen(false)
       setMobileCartOpen(false)
+      window.dispatchEvent(new Event('chocodor:refresh-nav-badges'))
 
       if (quickPrint && !holdBill && res.invoice?.invoice_number) {
         if (isPrinterConnected()) {

@@ -30,6 +30,8 @@ export default function AdminLayout() {
   const [myAttendance, setMyAttendance] = useState(null)
   const [attLoading, setAttLoading] = useState(false)
   const [onlineOrderBadge, setOnlineOrderBadge] = useState(0)
+  const [holdBillsBadge, setHoldBillsBadge] = useState(0)
+  const [kotBadge, setKotBadge] = useState(0)
   const location = useLocation()
 
   const isAdminUser = admin?.role === 'SUPER_ADMIN' || admin?.role === 'ADMIN'
@@ -43,18 +45,32 @@ export default function AdminLayout() {
 
   useEffect(() => {
     if (!admin) return
-    const loadOnlineCount = () => {
-      apiRequest('/admin/orders?source=ONLINE&limit=30', { isAdmin: true })
-        .then((res) => {
-          const pending = (res?.orders || []).filter((o) => o.status === 'NEW' || o.status === 'CONFIRMED').length
-          setOnlineOrderBadge(pending)
-        })
-        .catch(() => {})
+    const loadBadges = () => {
+      Promise.all([
+        apiRequest('/admin/orders?source=ONLINE&limit=30', { isAdmin: true }).catch(() => null),
+        apiRequest('/admin/hold-bills', { isAdmin: true }).catch(() => null),
+        apiRequest('/kot', { isAdmin: true }).catch(() => null),
+      ]).then(([onlineRes, holdRes, kotRes]) => {
+        if (onlineRes?.orders) {
+          setOnlineOrderBadge(onlineRes.orders.filter((o) => o.status === 'NEW' || o.status === 'CONFIRMED').length)
+        }
+        if (Array.isArray(holdRes?.bills)) {
+          setHoldBillsBadge(holdRes.bills.length)
+        }
+        const kotList = Array.isArray(kotRes?.kots) ? kotRes.kots : Array.isArray(kotRes) ? kotRes : null
+        if (kotList) {
+          setKotBadge(kotList.filter((k) => !['COMPLETED', 'CANCELLED'].includes(k.status)).length)
+        }
+      })
     }
-    loadOnlineCount()
-    const timer = setInterval(loadOnlineCount, 30000)
-    return () => clearInterval(timer)
-  }, [admin])
+    loadBadges()
+    window.addEventListener('chocodor:refresh-nav-badges', loadBadges)
+    const timer = setInterval(loadBadges, 15000)
+    return () => {
+      window.removeEventListener('chocodor:refresh-nav-badges', loadBadges)
+      clearInterval(timer)
+    }
+  }, [admin, location.pathname])
 
   const handleSelfAttendance = async () => {
     if (attLoading) return
@@ -90,10 +106,10 @@ export default function AdminLayout() {
   const navItems = [
     { key: 'dashboard', label: 'Dashboard', to: '/admin/dashboard', icon: LayoutDashboard, group: 'main' },
     { key: 'pos', label: 'POS / Billing', to: '/admin/pos', icon: ShoppingCart, group: 'main' },
-    { key: 'hold-bills', label: 'Hold Bills', to: '/admin/hold-bills', icon: ReceiptText, group: 'main' },
-    { key: 'online-orders', permission: 'orders', label: 'Online Orders', to: '/admin/online-orders', icon: Globe, group: 'main', badge: onlineOrderBadge },
+    { key: 'hold-bills', label: 'Hold Bills', to: '/admin/hold-bills', icon: ReceiptText, group: 'main', badge: holdBillsBadge, badgeColor: '#D97706' },
+    { key: 'online-orders', permission: 'orders', label: 'Online Orders', to: '/admin/online-orders', icon: Globe, group: 'main', badge: onlineOrderBadge, badgeColor: '#4F46E5' },
     { key: 'orders', label: 'Live Orders', to: '/admin/orders', icon: ClipboardList, group: 'main' },
-    { key: 'kot', label: 'KOT Kitchen', to: '/admin/kot', icon: ChefHat, group: 'main' },
+    { key: 'kot', label: 'KOT Kitchen', to: '/admin/kot', icon: ChefHat, group: 'main', badge: kotBadge, badgeColor: '#FF6B00' },
     { key: 'operations', label: 'Tables & Ops', to: '/admin/operations', icon: PanelsTopLeft, group: 'offering' },
     { key: 'stock', label: 'Stock & Inventory', to: '/admin/stock', icon: Boxes, group: 'offering' },
     { key: 'products', label: 'Products & Menu', to: '/admin/products', icon: BadgePercent, group: 'offering' },
@@ -205,7 +221,22 @@ export default function AdminLayout() {
                       </span>
                       <span style={{ flex: 1 }}>{item.label}</span>
                       {item.badge > 0 && (
-                        <span style={{ background: '#FF6B00', color: '#FFFFFF', fontSize: '10px', fontWeight: 800, padding: '1px 6px', borderRadius: '999px', lineHeight: 1.4 }}>
+                        <span
+                          style={{
+                            background: item.badgeColor || '#FF6B00',
+                            color: '#FFFFFF',
+                            fontSize: '10.5px',
+                            fontWeight: 800,
+                            minWidth: '20px',
+                            height: '20px',
+                            padding: '0 6px',
+                            borderRadius: '999px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            lineHeight: 1,
+                          }}
+                        >
                           {item.badge}
                         </span>
                       )}
@@ -254,6 +285,26 @@ export default function AdminLayout() {
                 >
                   <Icon size={14} strokeWidth={2.2} />
                   <span>{item.label}</span>
+                  {item.badge > 0 && (
+                    <span
+                      style={{
+                        background: item.badgeColor || '#FF6B00',
+                        color: '#FFFFFF',
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        minWidth: '18px',
+                        height: '18px',
+                        padding: '0 5px',
+                        borderRadius: '999px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        lineHeight: 1,
+                      }}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
                 </NavLink>
               )
             })}
