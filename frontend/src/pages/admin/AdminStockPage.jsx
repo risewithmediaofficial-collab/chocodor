@@ -83,6 +83,7 @@ export default function AdminStockPage() {
   // Rules Table Filters
   const [rulesFilterType, setRulesFilterType] = useState('ALL') // 'ALL' | 'CATEGORY' | 'PRODUCT'
   const [rulesSearch, setRulesSearch] = useState('')
+  const [stockFilter, setStockFilter] = useState('ALL') // 'ALL' | 'LOW'
 
   const [adjustForms, setAdjustForms] = useState({})
   const [saving, setSaving] = useState(false)
@@ -341,58 +342,88 @@ export default function AdminStockPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+      <div className="pos-topbar">
         <div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.7rem', color: 'var(--cocoa-dark)', margin: 0 }}>
-            Stock Management
-          </h1>
-          <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>
-            Track raw materials, map category usage, and auto-deduct stock when KOT/orders are created.
-          </p>
+          <h1 className="pos-topbar__title">Stock &amp; Inventory Management</h1>
+          <div className="pos-topbar__crumb">Dashboard &bull; Raw Materials &amp; Recipe Deduction</div>
         </div>
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn--gold btn--sm" onClick={openCreateMaterialDialog}>
+        <div className="pos-topbar__actions">
+          <button type="button" className="pos-action-pill pos-action-pill--primary" onClick={openCreateMaterialDialog}>
             + Add Raw Material
           </button>
-          <button type="button" className="btn btn--outline btn--sm" onClick={openRecipeDialog}>
+          <button type="button" className="pos-action-pill" onClick={openRecipeDialog}>
             + Map Material
           </button>
-          <button type="button" className="btn btn--outline btn--sm" onClick={loadStock}>
-            Refresh
+          <button type="button" className="pos-action-pill" onClick={loadStock}>
+            ↻ Refresh
           </button>
         </div>
       </div>
 
       {error && (
-        <div style={{ background: '#FFF1F0', border: '1px solid #FFCCC7', borderRadius: '12px', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ color: '#CF1322', fontSize: '13px', fontWeight: 600 }}>⚠️ {error}</span>
-          <button type="button" className="btn btn--outline btn--sm" onClick={loadStock}>Retry</button>
+        <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '12px', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ color: '#DC2626', fontSize: '13px', fontWeight: 600 }}>⚠️ {error}</span>
+          <button type="button" className="pos-action-pill" onClick={loadStock}>Retry</button>
         </div>
       )}
 
       {lowStock.length > 0 && (
-        <div style={{ background: '#FDE8E8', color: '#BA1B1B', padding: '12px 16px', borderRadius: '12px', fontWeight: 800, fontSize: '13px' }}>
-          Low stock: {lowStock.map((m) => `${m.name} (${m.current_stock} ${m.unit})`).join(', ')}
+        <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#B42318', padding: '12px 16px', borderRadius: '12px', fontWeight: 700, fontSize: '13px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+          <span>
+            ⚠️ Low Stock Alert ({lowStock.length}): {lowStock.map((m) => `${m.name} (${m.current_stock} ${m.unit} left, min ${m.min_stock})`).join(' • ')}
+          </span>
+          <button
+            type="button"
+            className="pos-action-pill"
+            style={{ background: '#FFFFFF', borderColor: '#FECACA', color: '#B42318', padding: '4px 10px', fontSize: '11.5px' }}
+            onClick={() => setStockFilter(stockFilter === 'LOW' ? 'ALL' : 'LOW')}
+          >
+            {stockFilter === 'LOW' ? 'Show All' : 'View Low Stock Only'}
+          </button>
         </div>
       )}
 
-      <div style={{ ...stockPanelStyle, height: '330px' }}>
+      <div style={{ ...stockPanelStyle, minHeight: '330px', maxHeight: '440px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap' }}>
           <div>
             <h3 style={{ margin: 0, color: 'var(--cocoa-dark)' }}>Current Raw Material Stock</h3>
             <p style={{ margin: '4px 0 0', color: 'var(--text-muted)', fontSize: '12px' }}>
               {data.materials.length} material{data.materials.length === 1 ? '' : 's'} added
+              {lowStock.length > 0 ? ` • ${lowStock.length} low stock` : ' • All healthy'}
             </p>
           </div>
-          <button type="button" className="btn btn--gold btn--sm" onClick={openCreateMaterialDialog}>
-            Add Material
-          </button>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => setStockFilter('ALL')}
+              className={`pos-action-pill ${stockFilter === 'ALL' ? 'pos-action-pill--primary' : ''}`}
+              style={{ padding: '5px 10px', fontSize: '11.5px' }}
+            >
+              All ({data.materials.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStockFilter('LOW')}
+              className={`pos-action-pill ${stockFilter === 'LOW' ? 'pos-action-pill--primary' : ''}`}
+              style={{
+                padding: '5px 10px',
+                fontSize: '11.5px',
+                ...(stockFilter !== 'LOW' && lowStock.length > 0 ? { borderColor: '#FECACA', color: '#DC2626', background: '#FEF2F2' } : {}),
+              }}
+            >
+              Low Stock ({lowStock.length})
+            </button>
+            <button type="button" className="btn btn--gold btn--sm" onClick={openCreateMaterialDialog}>
+              Add Material
+            </button>
+          </div>
         </div>
         <div className="table-responsive admin-scroll-panel" style={{ ...stockScrollStyle, flex: 1, maxHeight: 'none' }}>
-          <table className="admin-table" style={{ margin: 0, minWidth: '720px' }}>
+          <table className="admin-table" style={{ margin: 0, minWidth: '800px' }}>
             <thead>
               <tr>
                 <th>Material</th>
+                <th>Status</th>
                 <th>Stock</th>
                 <th>Min</th>
                 <th>Supplier</th>
@@ -401,12 +432,30 @@ export default function AdminStockPage() {
               </tr>
             </thead>
             <tbody>
-              {data.materials.map((m) => {
+              {(stockFilter === 'LOW' ? lowStock : data.materials).map((m) => {
                 const form = adjustForms[m.id] || { quantity: '', reason: '' }
-                const isLow = Number(m.current_stock || 0) <= Number(m.min_stock || 0)
+                const cur = Number(m.current_stock || 0)
+                const min = Number(m.min_stock || 0)
+                const isOut = cur <= 0
+                const isLow = cur <= min
                 return (
-                  <tr key={m.id}>
+                  <tr key={m.id} style={{ background: isOut ? '#FEF2F2' : isLow ? '#FFFBEB' : undefined }}>
                     <td><strong>{m.name}</strong><div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{m.unit}</div></td>
+                    <td>
+                      {isOut ? (
+                        <span style={{ display: 'inline-block', padding: '3px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: '#FEE2E2', color: '#B42318' }}>
+                          OUT OF STOCK
+                        </span>
+                      ) : isLow ? (
+                        <span style={{ display: 'inline-block', padding: '3px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, background: '#FEF3C7', color: '#B45309' }}>
+                          LOW STOCK
+                        </span>
+                      ) : (
+                        <span style={{ display: 'inline-block', padding: '3px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: 700, background: '#ECFDF3', color: '#15803D' }}>
+                          IN STOCK
+                        </span>
+                      )}
+                    </td>
                     <td style={{ color: isLow ? '#BA1B1B' : '#2E6F40', fontWeight: 900 }}>{m.current_stock} {m.unit}</td>
                     <td>{m.min_stock} {m.unit}</td>
                     <td>{m.supplier || '-'}</td>
@@ -427,10 +476,12 @@ export default function AdminStockPage() {
                   </tr>
                 )
               })}
-              {data.materials.length === 0 && (
+              {(stockFilter === 'LOW' ? lowStock : data.materials).length === 0 && (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '24px' }}>
-                    No raw materials yet. Click Add Material to create items like Bun, Cream, Chocolate Sauce, Box, or Spoon.
+                  <td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '24px' }}>
+                    {stockFilter === 'LOW'
+                      ? 'No low stock items right now.'
+                      : 'No raw materials yet. Click Add Material to create items like Bun, Cream, Chocolate Sauce, Box, or Spoon.'}
                   </td>
                 </tr>
               )}

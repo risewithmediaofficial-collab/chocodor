@@ -51,8 +51,10 @@ export function AdminAuthProvider({ children }) {
           localStorage.setItem('chocodor_admin_user', JSON.stringify(res.admin))
         }
       } catch {
-        // If expired or unauthorized, client.js already cleared tokens and triggered logout
-        if (mounted) setAdmin(null)
+        // Only clear admin state if client.js cleared the token (401); keep optimistic session on transient network errors
+        if (mounted && !localStorage.getItem('chocodor_admin_token')) {
+          setAdmin(null)
+        }
       } finally {
         if (mounted) setLoading(false)
       }

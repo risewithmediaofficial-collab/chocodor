@@ -11,10 +11,6 @@ export default function SignatureSection() {
         <ScrollReveal>
           <div className="dose-delight">
             <div className="dose-delight__stamp-wrap">
-              <div className="dose-delight__stamp">
-                <span className="dose-delight__stamp-text">★ CRAFTED FRESH ★ DAILY IN KRISHNAGIRI ★</span>
-                <span className="dose-delight__stamp-icon">✨</span>
-              </div>
               <div className="dose-delight__basket-card">
                 <img
                   src="/images/products/Pistachio_+_Biscoff_+_Nutella_Salankatia.jpg"
@@ -27,7 +23,13 @@ export default function SignatureSection() {
             </div>
 
             <div className="dose-delight__copy">
-              <span className="section-label">OUR SIGNATURES</span>
+              <div className="dose-delight__eyebrow-row">
+                <span className="section-label" style={{ margin: 0 }}>OUR SIGNATURES</span>
+                <div className="dose-delight__stamp">
+                  <span className="dose-delight__stamp-text">★ CRAFTED FRESH ★ DAILY IN KRISHNAGIRI ★</span>
+                  <span className="dose-delight__stamp-icon">✨</span>
+                </div>
+              </div>
               <h2 className="dose-delight__title">
                 YOUR ONLY 🍪
                 <br />

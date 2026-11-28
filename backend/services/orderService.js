@@ -92,14 +92,16 @@ function normalizePaymentBreakdown(paymentMethod, paymentBreakdown = [], totalAm
   return normalized
 }
 
-async function deductCategoryStockForOrder(orderId, orderNumber, evaluatedItems) {
+async function deductCategoryStockForOrder(orderId, orderNumber, evaluatedItems, orderType = 'DINE_IN') {
   const consumptionByMaterial = new Map()
+  const isParcelOrDelivery = orderType === 'PICKUP' || orderType === 'DELIVERY'
 
   for (const item of evaluatedItems) {
     // 1. Deduct for category-level recipe rules
     if (item.categoryId) {
       const catRecipes = await CategoryMaterial.find({ category_id: item.categoryId }).lean()
       for (const recipe of catRecipes) {
+        if (recipe.usage_type === 'PACKING' && !isParcelOrDelivery) continue
         const consumeQty = Number(recipe.quantity_per_item || 0) * item.quantity
         if (consumeQty <= 0) continue
         consumptionByMaterial.set(
@@ -114,6 +116,7 @@ async function deductCategoryStockForOrder(orderId, orderNumber, evaluatedItems)
     if (pId) {
       const prodRecipes = await CategoryMaterial.find({ product_id: pId }).lean()
       for (const recipe of prodRecipes) {
+        if (recipe.usage_type === 'PACKING' && !isParcelOrDelivery) continue
         const consumeQty = Number(recipe.quantity_per_item || 0) * item.quantity
         if (consumeQty <= 0) continue
         consumptionByMaterial.set(
@@ -163,12 +166,14 @@ async function reverseCategoryStockForOrder(order) {
     })
   }
 
+  const isParcelOrDelivery = order.order_type === 'PICKUP' || order.order_type === 'DELIVERY'
   const reversalByMaterial = new Map()
   for (const item of evaluatedItems) {
     // 1. Reversal for category-level recipe rules
     if (item.categoryId) {
       const catRecipes = await CategoryMaterial.find({ category_id: item.categoryId }).lean()
       for (const recipe of catRecipes) {
+        if (recipe.usage_type === 'PACKING' && !isParcelOrDelivery) continue
         const qty = Number(recipe.quantity_per_item || 0) * item.quantity
         if (qty <= 0) continue
         reversalByMaterial.set(recipe.material_id, (reversalByMaterial.get(recipe.material_id) || 0) + qty)
@@ -179,6 +184,7 @@ async function reverseCategoryStockForOrder(order) {
     if (item.productId) {
       const prodRecipes = await CategoryMaterial.find({ product_id: item.productId }).lean()
       for (const recipe of prodRecipes) {
+        if (recipe.usage_type === 'PACKING' && !isParcelOrDelivery) continue
         const qty = Number(recipe.quantity_per_item || 0) * item.quantity
         if (qty <= 0) continue
         reversalByMaterial.set(recipe.material_id, (reversalByMaterial.get(recipe.material_id) || 0) + qty)
@@ -250,6 +256,7 @@ export async function calculateOrderQuote({
   customerMobile = null,
   appliedRewardCode = null,
   applyFirstOrderOffer = false,
+  extraDiscount = 0,
   strictRewardValidation = false,
 }) {
   if (!items || items.length === 0) {
@@ -258,6 +265,8 @@ export async function calculateOrderQuote({
 
   let subtotal = 0
   let takeawayExtraTotal = 0
+  let makingCostTotal = 0
+  let parcelCostTotal = 0
   let totalRoyaltyPoints = 0
   const evaluatedItems = []
 
@@ -269,6 +278,8 @@ export async function calculateOrderQuote({
 
     const quantity = Math.max(1, parseInt(item.quantity, 10) || 1)
     const baseUnitPrice = product.price || 0
+    const makingCost = Math.max(0, Number(product.making_cost || 0))
+    const parcelCost = (orderType === 'PICKUP' || orderType === 'DELIVERY') ? Math.max(0, Number(product.parcel_cost || 0)) : 0
     const takeawayExtra = orderType === 'PICKUP' ? Math.max(0, Number(product.takeaway_extra_cost || 0)) : 0
     const addons = Array.isArray(item.addons)
       ? item.addons
@@ -276,16 +287,20 @@ export async function calculateOrderQuote({
             name: String(addon.name || '').trim(),
             price: Math.max(0, Number(addon.price || 0)),
           }))
-          .filter((addon) => addon.name && addon.price > 0)
+          .filter((addon) => addon.name && addon.price >= 0)
       : []
     const addonsUnitTotal = addons.reduce((sum, addon) => sum + addon.price, 0)
     const effectiveUnitPrice = baseUnitPrice + takeawayExtra + addonsUnitTotal
     const itemSubtotal = effectiveUnitPrice * quantity
     const itemTakeawayExtraTotal = takeawayExtra * quantity
+    const itemMakingCostTotal = makingCost * quantity
+    const itemParcelCostTotal = parcelCost * quantity
     const itemPoints = (product.royalty_points || 0) * quantity
 
     subtotal += itemSubtotal
     takeawayExtraTotal += itemTakeawayExtraTotal
+    makingCostTotal += itemMakingCostTotal
+    parcelCostTotal += itemParcelCostTotal
     totalRoyaltyPoints += itemPoints
 
     evaluatedItems.push({
@@ -294,6 +309,8 @@ export async function calculateOrderQuote({
       name: product.name,
       unitPrice: effectiveUnitPrice,
       baseUnitPrice,
+      makingCost,
+      parcelCost,
       takeawayExtra,
       addons,
       addonsUnitTotal,
@@ -352,15 +369,22 @@ export async function calculateOrderQuote({
   }
 
   const discountedSubtotal = Math.max(0, subtotal - firstOrderDiscount - rewardDiscount)
-  const grandTotal = discountedSubtotal + deliveryFee
+  const preExtraTotal = discountedSubtotal + deliveryFee
+  const safeExtraDiscount = Math.min(Math.max(0, Number(extraDiscount || 0)), preExtraTotal)
+  const grandTotal = Math.max(0, Number((preExtraTotal - safeExtraDiscount).toFixed(2)))
+  const grossProfit = Number((grandTotal - makingCostTotal - parcelCostTotal).toFixed(2))
 
   return {
     items: evaluatedItems,
     subtotal,
     takeawayExtraTotal,
+    makingCostTotal: Number(makingCostTotal.toFixed(2)),
+    parcelCostTotal: Number(parcelCostTotal.toFixed(2)),
+    grossProfit,
     deliveryFee,
     firstOrderDiscount,
     rewardDiscount,
+    extraDiscount: safeExtraDiscount,
     rewardData,
     rewardError,
     grandTotal,
@@ -385,6 +409,7 @@ export async function createOrder({
   items,
   appliedRewardCode = null,
   applyFirstOrderOffer = false,
+  extraDiscount = 0,
   paymentMethod = 'COD', // 'COD' | 'RAZORPAY' | 'CASH' | 'UPI' | 'CARD'
   paymentBreakdown = [],
   deferPayment = false,
@@ -402,6 +427,7 @@ export async function createOrder({
     customerMobile,
     appliedRewardCode,
     applyFirstOrderOffer,
+    extraDiscount,
     strictRewardValidation: true,
   })
 
@@ -454,8 +480,12 @@ export async function createOrder({
     delivery_fee: quote.deliveryFee,
     first_order_discount: quote.firstOrderDiscount,
     reward_discount: quote.rewardDiscount,
+    extra_discount: quote.extraDiscount,
     applied_reward_code: appliedRewardCode || null,
     total_amount: quote.grandTotal,
+    making_cost_total: quote.makingCostTotal,
+    parcel_cost_total: quote.parcelCostTotal,
+    gross_profit: quote.grossProfit,
     total_royalty_points: quote.totalRoyaltyPoints,
     points_credited: 0,
     stock_deducted: 0,
@@ -479,6 +509,8 @@ export async function createOrder({
     product_name_snapshot: item.name,
     unit_price_snapshot: item.unitPrice,
     base_unit_price_snapshot: item.baseUnitPrice,
+    making_cost_snapshot: item.makingCost,
+    parcel_cost_snapshot: item.parcelCost,
     takeaway_extra_snapshot: item.takeawayExtra,
     addons_snapshot: item.addons,
     addons_total_snapshot: item.addonsUnitTotal * item.quantity,
@@ -506,7 +538,7 @@ export async function createOrder({
     updated_at: now,
   })
 
-  await deductCategoryStockForOrder(orderId, orderNumber, quote.items)
+  await deductCategoryStockForOrder(orderId, orderNumber, quote.items, orderType)
   await Order.updateOne({ id: orderId }, { stock_deducted: 1, updated_at: now })
 
   // 4. Insert Invoice
@@ -562,6 +594,166 @@ export async function createOrder({
   }
 
   return await getOrderById(orderId)
+}
+
+/**
+ * Updates an existing POS order (either Hold Bill or Settled Bill):
+ * reverses prior stock if deducted, recalculates totals/costs, replaces items,
+ * updates KOT & Invoice, and deducts updated stock.
+ */
+export async function updatePosOrder(
+  orderId,
+  {
+    customerId = null,
+    customerName,
+    customerMobile,
+    orderType = 'DINE_IN',
+    items,
+    extraDiscount = 0,
+    paymentMethod = 'CASH',
+    paymentBreakdown = [],
+    deferPayment = false,
+    autoComplete = false,
+    tableOrTokenNo = '',
+    notes = '',
+  }
+) {
+  const existing = await Order.findOne({ $or: [{ id: orderId }, { order_number: orderId }] }).lean()
+  if (!existing) throw new Error('Order not found')
+
+  const quote = await calculateOrderQuote({
+    items,
+    orderType,
+    customerId: customerId !== undefined ? customerId : existing.customer_id,
+    customerMobile: customerMobile || existing.customer_mobile,
+    extraDiscount,
+    strictRewardValidation: false,
+  })
+
+  const normalizedPaymentBreakdown = deferPayment
+    ? []
+    : normalizePaymentBreakdown(paymentMethod, paymentBreakdown, quote.grandTotal)
+
+  const now = new Date().toISOString()
+
+  // Reverse previously deducted stock so we can deduct fresh quantities cleanly
+  if (existing.stock_deducted === 1 && existing.stock_reversed !== 1) {
+    await reverseCategoryStockForOrder(existing)
+  }
+
+  let nextStatus = existing.status
+  let nextPaymentStatus = existing.payment_status
+
+  if (deferPayment) {
+    nextPaymentStatus = 'PENDING'
+    if (existing.status === 'COMPLETED') nextStatus = 'NEW'
+  } else if (autoComplete) {
+    nextStatus = 'COMPLETED'
+    nextPaymentStatus = 'PAID'
+  } else if (['CASH', 'UPI', 'CARD', 'SPLIT'].includes(paymentMethod)) {
+    nextPaymentStatus = 'PAID'
+    if (nextStatus === 'NEW') nextStatus = 'CONFIRMED'
+  }
+
+  const finalCustName = (customerName || existing.customer_name || 'Walk-in Guest').trim()
+  const finalCustMobile = (customerMobile || existing.customer_mobile || '9999999999').trim()
+
+  await Order.updateOne(
+    { id: existing.id },
+    {
+      customer_id: customerId !== undefined ? customerId : existing.customer_id,
+      customer_name: finalCustName,
+      customer_mobile: finalCustMobile,
+      order_type: orderType,
+      table_or_token_no: tableOrTokenNo || '',
+      notes: notes || '',
+      subtotal: quote.subtotal,
+      takeaway_extra_total: quote.takeawayExtraTotal,
+      delivery_fee: quote.deliveryFee,
+      extra_discount: quote.extraDiscount,
+      total_amount: quote.grandTotal,
+      making_cost_total: quote.makingCostTotal,
+      parcel_cost_total: quote.parcelCostTotal,
+      gross_profit: quote.grossProfit,
+      total_royalty_points: quote.totalRoyaltyPoints,
+      payment_method: paymentMethod,
+      payment_breakdown: normalizedPaymentBreakdown,
+      payment_status: nextPaymentStatus,
+      status: nextStatus,
+      stock_reversed: 0,
+      updated_at: now,
+    }
+  )
+
+  await OrderItem.deleteMany({ order_id: existing.id })
+  const itemDocs = quote.items.map((item) => ({
+    id: `item_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+    order_id: existing.id,
+    product_id: item.productId,
+    product_name_snapshot: item.name,
+    unit_price_snapshot: item.unitPrice,
+    base_unit_price_snapshot: item.baseUnitPrice,
+    making_cost_snapshot: item.makingCost,
+    parcel_cost_snapshot: item.parcelCost,
+    takeaway_extra_snapshot: item.takeawayExtra,
+    addons_snapshot: item.addons,
+    addons_total_snapshot: item.addonsUnitTotal * item.quantity,
+    royalty_points_snapshot: item.royaltyPointsPerUnit,
+    quantity: item.quantity,
+    subtotal: item.subtotal,
+    total_points: item.totalPoints,
+  }))
+  await OrderItem.insertMany(itemDocs)
+
+  await deductCategoryStockForOrder(existing.id, existing.order_number, quote.items, orderType)
+  await Order.updateOne({ id: existing.id }, { stock_deducted: 1, updated_at: now })
+
+  await KOT.updateOne(
+    { order_id: existing.id },
+    {
+      customer_name: finalCustName,
+      customer_mobile: finalCustMobile,
+      order_type: orderType,
+      items: quote.items,
+      special_instructions: notes || '',
+      updated_at: now,
+    }
+  )
+
+  await Invoice.updateOne(
+    { order_id: existing.id },
+    {
+      customer_name: finalCustName,
+      customer_mobile: finalCustMobile,
+      subtotal: quote.subtotal,
+      takeaway_extra_total: quote.takeawayExtraTotal,
+      delivery_charge: quote.deliveryFee,
+      total_amount: quote.grandTotal,
+      payment_method: paymentMethod,
+      payment_breakdown: normalizedPaymentBreakdown,
+      payment_status: nextPaymentStatus,
+      royalty_points_earned: quote.totalRoyaltyPoints,
+    }
+  )
+
+  await OrderStatusHistory.create({
+    id: `osh_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+    order_id: existing.id,
+    status: nextStatus,
+    changed_by: 'POS_STAFF',
+    notes: 'Bill edited at POS',
+    created_at: now,
+  })
+
+  if (nextStatus === 'COMPLETED' && existing.points_credited === 0 && (customerId || existing.customer_id)) {
+    const targetCustId = customerId || existing.customer_id
+    if (quote.totalRoyaltyPoints > 0) {
+      await creditOrderPoints(targetCustId, quote.totalRoyaltyPoints, existing.id, existing.order_number)
+      await Order.updateOne({ id: existing.id }, { points_credited: 1 })
+    }
+  }
+
+  return await getOrderById(existing.id)
 }
 
 /**
@@ -643,6 +835,166 @@ export async function updateOrderStatus(orderId, newStatus, changedBy = 'ADMIN',
 }
 
 /**
+ * Updates an existing POS order (either Hold Bill or Settled Bill):
+ * reverses prior stock if deducted, recalculates totals/costs, replaces items,
+ * updates KOT & Invoice, and deducts updated stock.
+ */
+export async function updatePosOrder(
+  orderId,
+  {
+    customerId = null,
+    customerName,
+    customerMobile,
+    orderType = 'DINE_IN',
+    items,
+    extraDiscount = 0,
+    paymentMethod = 'CASH',
+    paymentBreakdown = [],
+    deferPayment = false,
+    autoComplete = false,
+    tableOrTokenNo = '',
+    notes = '',
+  }
+) {
+  const existing = await Order.findOne({ $or: [{ id: orderId }, { order_number: orderId }] }).lean()
+  if (!existing) throw new Error('Order not found')
+
+  const quote = await calculateOrderQuote({
+    items,
+    orderType,
+    customerId: customerId !== undefined ? customerId : existing.customer_id,
+    customerMobile: customerMobile || existing.customer_mobile,
+    extraDiscount,
+    strictRewardValidation: false,
+  })
+
+  const normalizedPaymentBreakdown = deferPayment
+    ? []
+    : normalizePaymentBreakdown(paymentMethod, paymentBreakdown, quote.grandTotal)
+
+  const now = new Date().toISOString()
+
+  // Reverse previously deducted stock so we can deduct fresh quantities cleanly
+  if (existing.stock_deducted === 1 && existing.stock_reversed !== 1) {
+    await reverseCategoryStockForOrder(existing)
+  }
+
+  let nextStatus = existing.status
+  let nextPaymentStatus = existing.payment_status
+
+  if (deferPayment) {
+    nextPaymentStatus = 'PENDING'
+    if (existing.status === 'COMPLETED') nextStatus = 'NEW'
+  } else if (autoComplete) {
+    nextStatus = 'COMPLETED'
+    nextPaymentStatus = 'PAID'
+  } else if (['CASH', 'UPI', 'CARD', 'SPLIT'].includes(paymentMethod)) {
+    nextPaymentStatus = 'PAID'
+    if (nextStatus === 'NEW') nextStatus = 'CONFIRMED'
+  }
+
+  const finalCustName = (customerName || existing.customer_name || 'Walk-in Guest').trim()
+  const finalCustMobile = (customerMobile || existing.customer_mobile || '9999999999').trim()
+
+  await Order.updateOne(
+    { id: existing.id },
+    {
+      customer_id: customerId !== undefined ? customerId : existing.customer_id,
+      customer_name: finalCustName,
+      customer_mobile: finalCustMobile,
+      order_type: orderType,
+      table_or_token_no: tableOrTokenNo || '',
+      notes: notes || '',
+      subtotal: quote.subtotal,
+      takeaway_extra_total: quote.takeawayExtraTotal,
+      delivery_fee: quote.deliveryFee,
+      extra_discount: quote.extraDiscount,
+      total_amount: quote.grandTotal,
+      making_cost_total: quote.makingCostTotal,
+      parcel_cost_total: quote.parcelCostTotal,
+      gross_profit: quote.grossProfit,
+      total_royalty_points: quote.totalRoyaltyPoints,
+      payment_method: paymentMethod,
+      payment_breakdown: normalizedPaymentBreakdown,
+      payment_status: nextPaymentStatus,
+      status: nextStatus,
+      stock_reversed: 0,
+      updated_at: now,
+    }
+  )
+
+  await OrderItem.deleteMany({ order_id: existing.id })
+  const itemDocs = quote.items.map((item) => ({
+    id: `item_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+    order_id: existing.id,
+    product_id: item.productId,
+    product_name_snapshot: item.name,
+    unit_price_snapshot: item.unitPrice,
+    base_unit_price_snapshot: item.baseUnitPrice,
+    making_cost_snapshot: item.makingCost,
+    parcel_cost_snapshot: item.parcelCost,
+    takeaway_extra_snapshot: item.takeawayExtra,
+    addons_snapshot: item.addons,
+    addons_total_snapshot: item.addonsUnitTotal * item.quantity,
+    royalty_points_snapshot: item.royaltyPointsPerUnit,
+    quantity: item.quantity,
+    subtotal: item.subtotal,
+    total_points: item.totalPoints,
+  }))
+  await OrderItem.insertMany(itemDocs)
+
+  await deductCategoryStockForOrder(existing.id, existing.order_number, quote.items, orderType)
+  await Order.updateOne({ id: existing.id }, { stock_deducted: 1, updated_at: now })
+
+  await KOT.updateOne(
+    { order_id: existing.id },
+    {
+      customer_name: finalCustName,
+      customer_mobile: finalCustMobile,
+      order_type: orderType,
+      items: quote.items,
+      special_instructions: notes || '',
+      updated_at: now,
+    }
+  )
+
+  await Invoice.updateOne(
+    { order_id: existing.id },
+    {
+      customer_name: finalCustName,
+      customer_mobile: finalCustMobile,
+      subtotal: quote.subtotal,
+      takeaway_extra_total: quote.takeawayExtraTotal,
+      delivery_charge: quote.deliveryFee,
+      total_amount: quote.grandTotal,
+      payment_method: paymentMethod,
+      payment_breakdown: normalizedPaymentBreakdown,
+      payment_status: nextPaymentStatus,
+      royalty_points_earned: quote.totalRoyaltyPoints,
+    }
+  )
+
+  await OrderStatusHistory.create({
+    id: `osh_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+    order_id: existing.id,
+    status: nextStatus,
+    changed_by: 'POS_STAFF',
+    notes: 'Bill edited at POS',
+    created_at: now,
+  })
+
+  if (nextStatus === 'COMPLETED' && existing.points_credited === 0 && (customerId || existing.customer_id)) {
+    const targetCustId = customerId || existing.customer_id
+    if (quote.totalRoyaltyPoints > 0) {
+      await creditOrderPoints(targetCustId, quote.totalRoyaltyPoints, existing.id, existing.order_number)
+      await Order.updateOne({ id: existing.id }, { points_credited: 1 })
+    }
+  }
+
+  return await getOrderById(existing.id)
+}
+
+/**
  * Settles payment for an already-created POS order, usually after a held KOT is completed.
  */
 export async function settleOrderPayment(orderId, paymentMethod = 'CASH', changedBy = 'POS_STAFF', paymentBreakdown = []) {
@@ -692,6 +1044,166 @@ export async function settleOrderPayment(orderId, paymentMethod = 'CASH', change
 }
 
 /**
+ * Updates an existing POS order (either Hold Bill or Settled Bill):
+ * reverses prior stock if deducted, recalculates totals/costs, replaces items,
+ * updates KOT & Invoice, and deducts updated stock.
+ */
+export async function updatePosOrder(
+  orderId,
+  {
+    customerId = null,
+    customerName,
+    customerMobile,
+    orderType = 'DINE_IN',
+    items,
+    extraDiscount = 0,
+    paymentMethod = 'CASH',
+    paymentBreakdown = [],
+    deferPayment = false,
+    autoComplete = false,
+    tableOrTokenNo = '',
+    notes = '',
+  }
+) {
+  const existing = await Order.findOne({ $or: [{ id: orderId }, { order_number: orderId }] }).lean()
+  if (!existing) throw new Error('Order not found')
+
+  const quote = await calculateOrderQuote({
+    items,
+    orderType,
+    customerId: customerId !== undefined ? customerId : existing.customer_id,
+    customerMobile: customerMobile || existing.customer_mobile,
+    extraDiscount,
+    strictRewardValidation: false,
+  })
+
+  const normalizedPaymentBreakdown = deferPayment
+    ? []
+    : normalizePaymentBreakdown(paymentMethod, paymentBreakdown, quote.grandTotal)
+
+  const now = new Date().toISOString()
+
+  // Reverse previously deducted stock so we can deduct fresh quantities cleanly
+  if (existing.stock_deducted === 1 && existing.stock_reversed !== 1) {
+    await reverseCategoryStockForOrder(existing)
+  }
+
+  let nextStatus = existing.status
+  let nextPaymentStatus = existing.payment_status
+
+  if (deferPayment) {
+    nextPaymentStatus = 'PENDING'
+    if (existing.status === 'COMPLETED') nextStatus = 'NEW'
+  } else if (autoComplete) {
+    nextStatus = 'COMPLETED'
+    nextPaymentStatus = 'PAID'
+  } else if (['CASH', 'UPI', 'CARD', 'SPLIT'].includes(paymentMethod)) {
+    nextPaymentStatus = 'PAID'
+    if (nextStatus === 'NEW') nextStatus = 'CONFIRMED'
+  }
+
+  const finalCustName = (customerName || existing.customer_name || 'Walk-in Guest').trim()
+  const finalCustMobile = (customerMobile || existing.customer_mobile || '9999999999').trim()
+
+  await Order.updateOne(
+    { id: existing.id },
+    {
+      customer_id: customerId !== undefined ? customerId : existing.customer_id,
+      customer_name: finalCustName,
+      customer_mobile: finalCustMobile,
+      order_type: orderType,
+      table_or_token_no: tableOrTokenNo || '',
+      notes: notes || '',
+      subtotal: quote.subtotal,
+      takeaway_extra_total: quote.takeawayExtraTotal,
+      delivery_fee: quote.deliveryFee,
+      extra_discount: quote.extraDiscount,
+      total_amount: quote.grandTotal,
+      making_cost_total: quote.makingCostTotal,
+      parcel_cost_total: quote.parcelCostTotal,
+      gross_profit: quote.grossProfit,
+      total_royalty_points: quote.totalRoyaltyPoints,
+      payment_method: paymentMethod,
+      payment_breakdown: normalizedPaymentBreakdown,
+      payment_status: nextPaymentStatus,
+      status: nextStatus,
+      stock_reversed: 0,
+      updated_at: now,
+    }
+  )
+
+  await OrderItem.deleteMany({ order_id: existing.id })
+  const itemDocs = quote.items.map((item) => ({
+    id: `item_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+    order_id: existing.id,
+    product_id: item.productId,
+    product_name_snapshot: item.name,
+    unit_price_snapshot: item.unitPrice,
+    base_unit_price_snapshot: item.baseUnitPrice,
+    making_cost_snapshot: item.makingCost,
+    parcel_cost_snapshot: item.parcelCost,
+    takeaway_extra_snapshot: item.takeawayExtra,
+    addons_snapshot: item.addons,
+    addons_total_snapshot: item.addonsUnitTotal * item.quantity,
+    royalty_points_snapshot: item.royaltyPointsPerUnit,
+    quantity: item.quantity,
+    subtotal: item.subtotal,
+    total_points: item.totalPoints,
+  }))
+  await OrderItem.insertMany(itemDocs)
+
+  await deductCategoryStockForOrder(existing.id, existing.order_number, quote.items, orderType)
+  await Order.updateOne({ id: existing.id }, { stock_deducted: 1, updated_at: now })
+
+  await KOT.updateOne(
+    { order_id: existing.id },
+    {
+      customer_name: finalCustName,
+      customer_mobile: finalCustMobile,
+      order_type: orderType,
+      items: quote.items,
+      special_instructions: notes || '',
+      updated_at: now,
+    }
+  )
+
+  await Invoice.updateOne(
+    { order_id: existing.id },
+    {
+      customer_name: finalCustName,
+      customer_mobile: finalCustMobile,
+      subtotal: quote.subtotal,
+      takeaway_extra_total: quote.takeawayExtraTotal,
+      delivery_charge: quote.deliveryFee,
+      total_amount: quote.grandTotal,
+      payment_method: paymentMethod,
+      payment_breakdown: normalizedPaymentBreakdown,
+      payment_status: nextPaymentStatus,
+      royalty_points_earned: quote.totalRoyaltyPoints,
+    }
+  )
+
+  await OrderStatusHistory.create({
+    id: `osh_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+    order_id: existing.id,
+    status: nextStatus,
+    changed_by: 'POS_STAFF',
+    notes: 'Bill edited at POS',
+    created_at: now,
+  })
+
+  if (nextStatus === 'COMPLETED' && existing.points_credited === 0 && (customerId || existing.customer_id)) {
+    const targetCustId = customerId || existing.customer_id
+    if (quote.totalRoyaltyPoints > 0) {
+      await creditOrderPoints(targetCustId, quote.totalRoyaltyPoints, existing.id, existing.order_number)
+      await Order.updateOne({ id: existing.id }, { points_credited: 1 })
+    }
+  }
+
+  return await getOrderById(existing.id)
+}
+
+/**
  * Updates Razorpay payment status after server verification.
  */
 export async function updateRazorpayPaymentSuccess(orderId, razorpayOrderId, razorpayPaymentId, razorpaySignature) {
@@ -723,6 +1235,166 @@ export async function updateRazorpayPaymentSuccess(orderId, razorpayOrderId, raz
 }
 
 /**
+ * Updates an existing POS order (either Hold Bill or Settled Bill):
+ * reverses prior stock if deducted, recalculates totals/costs, replaces items,
+ * updates KOT & Invoice, and deducts updated stock.
+ */
+export async function updatePosOrder(
+  orderId,
+  {
+    customerId = null,
+    customerName,
+    customerMobile,
+    orderType = 'DINE_IN',
+    items,
+    extraDiscount = 0,
+    paymentMethod = 'CASH',
+    paymentBreakdown = [],
+    deferPayment = false,
+    autoComplete = false,
+    tableOrTokenNo = '',
+    notes = '',
+  }
+) {
+  const existing = await Order.findOne({ $or: [{ id: orderId }, { order_number: orderId }] }).lean()
+  if (!existing) throw new Error('Order not found')
+
+  const quote = await calculateOrderQuote({
+    items,
+    orderType,
+    customerId: customerId !== undefined ? customerId : existing.customer_id,
+    customerMobile: customerMobile || existing.customer_mobile,
+    extraDiscount,
+    strictRewardValidation: false,
+  })
+
+  const normalizedPaymentBreakdown = deferPayment
+    ? []
+    : normalizePaymentBreakdown(paymentMethod, paymentBreakdown, quote.grandTotal)
+
+  const now = new Date().toISOString()
+
+  // Reverse previously deducted stock so we can deduct fresh quantities cleanly
+  if (existing.stock_deducted === 1 && existing.stock_reversed !== 1) {
+    await reverseCategoryStockForOrder(existing)
+  }
+
+  let nextStatus = existing.status
+  let nextPaymentStatus = existing.payment_status
+
+  if (deferPayment) {
+    nextPaymentStatus = 'PENDING'
+    if (existing.status === 'COMPLETED') nextStatus = 'NEW'
+  } else if (autoComplete) {
+    nextStatus = 'COMPLETED'
+    nextPaymentStatus = 'PAID'
+  } else if (['CASH', 'UPI', 'CARD', 'SPLIT'].includes(paymentMethod)) {
+    nextPaymentStatus = 'PAID'
+    if (nextStatus === 'NEW') nextStatus = 'CONFIRMED'
+  }
+
+  const finalCustName = (customerName || existing.customer_name || 'Walk-in Guest').trim()
+  const finalCustMobile = (customerMobile || existing.customer_mobile || '9999999999').trim()
+
+  await Order.updateOne(
+    { id: existing.id },
+    {
+      customer_id: customerId !== undefined ? customerId : existing.customer_id,
+      customer_name: finalCustName,
+      customer_mobile: finalCustMobile,
+      order_type: orderType,
+      table_or_token_no: tableOrTokenNo || '',
+      notes: notes || '',
+      subtotal: quote.subtotal,
+      takeaway_extra_total: quote.takeawayExtraTotal,
+      delivery_fee: quote.deliveryFee,
+      extra_discount: quote.extraDiscount,
+      total_amount: quote.grandTotal,
+      making_cost_total: quote.makingCostTotal,
+      parcel_cost_total: quote.parcelCostTotal,
+      gross_profit: quote.grossProfit,
+      total_royalty_points: quote.totalRoyaltyPoints,
+      payment_method: paymentMethod,
+      payment_breakdown: normalizedPaymentBreakdown,
+      payment_status: nextPaymentStatus,
+      status: nextStatus,
+      stock_reversed: 0,
+      updated_at: now,
+    }
+  )
+
+  await OrderItem.deleteMany({ order_id: existing.id })
+  const itemDocs = quote.items.map((item) => ({
+    id: `item_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+    order_id: existing.id,
+    product_id: item.productId,
+    product_name_snapshot: item.name,
+    unit_price_snapshot: item.unitPrice,
+    base_unit_price_snapshot: item.baseUnitPrice,
+    making_cost_snapshot: item.makingCost,
+    parcel_cost_snapshot: item.parcelCost,
+    takeaway_extra_snapshot: item.takeawayExtra,
+    addons_snapshot: item.addons,
+    addons_total_snapshot: item.addonsUnitTotal * item.quantity,
+    royalty_points_snapshot: item.royaltyPointsPerUnit,
+    quantity: item.quantity,
+    subtotal: item.subtotal,
+    total_points: item.totalPoints,
+  }))
+  await OrderItem.insertMany(itemDocs)
+
+  await deductCategoryStockForOrder(existing.id, existing.order_number, quote.items, orderType)
+  await Order.updateOne({ id: existing.id }, { stock_deducted: 1, updated_at: now })
+
+  await KOT.updateOne(
+    { order_id: existing.id },
+    {
+      customer_name: finalCustName,
+      customer_mobile: finalCustMobile,
+      order_type: orderType,
+      items: quote.items,
+      special_instructions: notes || '',
+      updated_at: now,
+    }
+  )
+
+  await Invoice.updateOne(
+    { order_id: existing.id },
+    {
+      customer_name: finalCustName,
+      customer_mobile: finalCustMobile,
+      subtotal: quote.subtotal,
+      takeaway_extra_total: quote.takeawayExtraTotal,
+      delivery_charge: quote.deliveryFee,
+      total_amount: quote.grandTotal,
+      payment_method: paymentMethod,
+      payment_breakdown: normalizedPaymentBreakdown,
+      payment_status: nextPaymentStatus,
+      royalty_points_earned: quote.totalRoyaltyPoints,
+    }
+  )
+
+  await OrderStatusHistory.create({
+    id: `osh_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+    order_id: existing.id,
+    status: nextStatus,
+    changed_by: 'POS_STAFF',
+    notes: 'Bill edited at POS',
+    created_at: now,
+  })
+
+  if (nextStatus === 'COMPLETED' && existing.points_credited === 0 && (customerId || existing.customer_id)) {
+    const targetCustId = customerId || existing.customer_id
+    if (quote.totalRoyaltyPoints > 0) {
+      await creditOrderPoints(targetCustId, quote.totalRoyaltyPoints, existing.id, existing.order_number)
+      await Order.updateOne({ id: existing.id }, { points_credited: 1 })
+    }
+  }
+
+  return await getOrderById(existing.id)
+}
+
+/**
  * Marks payment as FAILED on Razorpay signature mismatch or client failure callback.
  */
 export async function markPaymentFailed(orderId, failureReason = 'Payment failed or declined') {
@@ -740,6 +1412,166 @@ export async function markPaymentFailed(orderId, failureReason = 'Payment failed
   })
 
   return await getOrderById(orderId)
+}
+
+/**
+ * Updates an existing POS order (either Hold Bill or Settled Bill):
+ * reverses prior stock if deducted, recalculates totals/costs, replaces items,
+ * updates KOT & Invoice, and deducts updated stock.
+ */
+export async function updatePosOrder(
+  orderId,
+  {
+    customerId = null,
+    customerName,
+    customerMobile,
+    orderType = 'DINE_IN',
+    items,
+    extraDiscount = 0,
+    paymentMethod = 'CASH',
+    paymentBreakdown = [],
+    deferPayment = false,
+    autoComplete = false,
+    tableOrTokenNo = '',
+    notes = '',
+  }
+) {
+  const existing = await Order.findOne({ $or: [{ id: orderId }, { order_number: orderId }] }).lean()
+  if (!existing) throw new Error('Order not found')
+
+  const quote = await calculateOrderQuote({
+    items,
+    orderType,
+    customerId: customerId !== undefined ? customerId : existing.customer_id,
+    customerMobile: customerMobile || existing.customer_mobile,
+    extraDiscount,
+    strictRewardValidation: false,
+  })
+
+  const normalizedPaymentBreakdown = deferPayment
+    ? []
+    : normalizePaymentBreakdown(paymentMethod, paymentBreakdown, quote.grandTotal)
+
+  const now = new Date().toISOString()
+
+  // Reverse previously deducted stock so we can deduct fresh quantities cleanly
+  if (existing.stock_deducted === 1 && existing.stock_reversed !== 1) {
+    await reverseCategoryStockForOrder(existing)
+  }
+
+  let nextStatus = existing.status
+  let nextPaymentStatus = existing.payment_status
+
+  if (deferPayment) {
+    nextPaymentStatus = 'PENDING'
+    if (existing.status === 'COMPLETED') nextStatus = 'NEW'
+  } else if (autoComplete) {
+    nextStatus = 'COMPLETED'
+    nextPaymentStatus = 'PAID'
+  } else if (['CASH', 'UPI', 'CARD', 'SPLIT'].includes(paymentMethod)) {
+    nextPaymentStatus = 'PAID'
+    if (nextStatus === 'NEW') nextStatus = 'CONFIRMED'
+  }
+
+  const finalCustName = (customerName || existing.customer_name || 'Walk-in Guest').trim()
+  const finalCustMobile = (customerMobile || existing.customer_mobile || '9999999999').trim()
+
+  await Order.updateOne(
+    { id: existing.id },
+    {
+      customer_id: customerId !== undefined ? customerId : existing.customer_id,
+      customer_name: finalCustName,
+      customer_mobile: finalCustMobile,
+      order_type: orderType,
+      table_or_token_no: tableOrTokenNo || '',
+      notes: notes || '',
+      subtotal: quote.subtotal,
+      takeaway_extra_total: quote.takeawayExtraTotal,
+      delivery_fee: quote.deliveryFee,
+      extra_discount: quote.extraDiscount,
+      total_amount: quote.grandTotal,
+      making_cost_total: quote.makingCostTotal,
+      parcel_cost_total: quote.parcelCostTotal,
+      gross_profit: quote.grossProfit,
+      total_royalty_points: quote.totalRoyaltyPoints,
+      payment_method: paymentMethod,
+      payment_breakdown: normalizedPaymentBreakdown,
+      payment_status: nextPaymentStatus,
+      status: nextStatus,
+      stock_reversed: 0,
+      updated_at: now,
+    }
+  )
+
+  await OrderItem.deleteMany({ order_id: existing.id })
+  const itemDocs = quote.items.map((item) => ({
+    id: `item_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+    order_id: existing.id,
+    product_id: item.productId,
+    product_name_snapshot: item.name,
+    unit_price_snapshot: item.unitPrice,
+    base_unit_price_snapshot: item.baseUnitPrice,
+    making_cost_snapshot: item.makingCost,
+    parcel_cost_snapshot: item.parcelCost,
+    takeaway_extra_snapshot: item.takeawayExtra,
+    addons_snapshot: item.addons,
+    addons_total_snapshot: item.addonsUnitTotal * item.quantity,
+    royalty_points_snapshot: item.royaltyPointsPerUnit,
+    quantity: item.quantity,
+    subtotal: item.subtotal,
+    total_points: item.totalPoints,
+  }))
+  await OrderItem.insertMany(itemDocs)
+
+  await deductCategoryStockForOrder(existing.id, existing.order_number, quote.items, orderType)
+  await Order.updateOne({ id: existing.id }, { stock_deducted: 1, updated_at: now })
+
+  await KOT.updateOne(
+    { order_id: existing.id },
+    {
+      customer_name: finalCustName,
+      customer_mobile: finalCustMobile,
+      order_type: orderType,
+      items: quote.items,
+      special_instructions: notes || '',
+      updated_at: now,
+    }
+  )
+
+  await Invoice.updateOne(
+    { order_id: existing.id },
+    {
+      customer_name: finalCustName,
+      customer_mobile: finalCustMobile,
+      subtotal: quote.subtotal,
+      takeaway_extra_total: quote.takeawayExtraTotal,
+      delivery_charge: quote.deliveryFee,
+      total_amount: quote.grandTotal,
+      payment_method: paymentMethod,
+      payment_breakdown: normalizedPaymentBreakdown,
+      payment_status: nextPaymentStatus,
+      royalty_points_earned: quote.totalRoyaltyPoints,
+    }
+  )
+
+  await OrderStatusHistory.create({
+    id: `osh_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+    order_id: existing.id,
+    status: nextStatus,
+    changed_by: 'POS_STAFF',
+    notes: 'Bill edited at POS',
+    created_at: now,
+  })
+
+  if (nextStatus === 'COMPLETED' && existing.points_credited === 0 && (customerId || existing.customer_id)) {
+    const targetCustId = customerId || existing.customer_id
+    if (quote.totalRoyaltyPoints > 0) {
+      await creditOrderPoints(targetCustId, quote.totalRoyaltyPoints, existing.id, existing.order_number)
+      await Order.updateOne({ id: existing.id }, { points_credited: 1 })
+    }
+  }
+
+  return await getOrderById(existing.id)
 }
 
 /**

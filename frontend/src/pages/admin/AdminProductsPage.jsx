@@ -33,6 +33,8 @@ export default function AdminProductsPage() {
   const [formName, setFormName] = useState('')
   const [formCategoryId, setFormCategoryId] = useState('')
   const [formPrice, setFormPrice] = useState('')
+  const [formMakingCost, setFormMakingCost] = useState('')
+  const [formParcelCost, setFormParcelCost] = useState('')
   const [formTakeawayExtraCost, setFormTakeawayExtraCost] = useState('')
   const [formPoints, setFormPoints] = useState('')
   const [formDescription, setFormDescription] = useState('')
@@ -48,16 +50,40 @@ export default function AdminProductsPage() {
   const [formBestseller, setFormBestseller] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
+  // Raw Materials for Making & Packing
+  const [rawMaterials, setRawMaterials] = useState([])
+  const [formMakingMaterials, setFormMakingMaterials] = useState([]) // [{ materialId, quantity }]
+  const [formPackingMaterials, setFormPackingMaterials] = useState([]) // [{ materialId, quantity }]
+  const [pickMakingMatId, setPickMakingMatId] = useState('')
+  const [pickMakingQty, setPickMakingQty] = useState('')
+  const [pickPackingMatId, setPickPackingMatId] = useState('')
+  const [pickPackingQty, setPickPackingQty] = useState('')
+  const [showNewMatForm, setShowNewMatForm] = useState(false)
+  const [newMatName, setNewMatName] = useState('')
+  const [newMatUnit, setNewMatUnit] = useState('g')
+  const [newMatStock, setNewMatStock] = useState('')
+  const [newMatMinStock, setNewMatMinStock] = useState('')
+  const [creatingMat, setCreatingMat] = useState(false)
+
   const loadData = async () => {
     try {
-      const data = await apiRequest('/admin/products', { isAdmin: true })
+      const [data, catData, stockData] = await Promise.all([
+        apiRequest('/admin/products', { isAdmin: true }),
+        apiRequest('/products'),
+        apiRequest('/admin/stock', { isAdmin: true }).catch(() => ({ materials: [] })),
+      ])
       if (data && data.products && data.products.length > 0) {
         setProducts(data.products)
       }
-
-      const catData = await apiRequest('/products')
       if (catData && catData.categories && catData.categories.length > 0) {
         setCategoriesList(catData.categories)
+      }
+      if (Array.isArray(stockData?.materials)) {
+        setRawMaterials(stockData.materials)
+        if (stockData.materials[0]?.id) {
+          setPickMakingMatId((prev) => prev || stockData.materials[0].id)
+          setPickPackingMatId((prev) => prev || stockData.materials[0].id)
+        }
       }
     } catch (err) {
       console.warn('Backend unavailable, using rich static catalogue:', err.message)
@@ -108,12 +134,62 @@ export default function AdminProductsPage() {
     }
   }
 
+  const refreshRawMaterials = async () => {
+    try {
+      const stockData = await apiRequest('/admin/stock', { isAdmin: true })
+      if (Array.isArray(stockData?.materials)) {
+        setRawMaterials(stockData.materials)
+        if (stockData.materials[0]?.id) {
+          setPickMakingMatId((prev) => prev || stockData.materials[0].id)
+          setPickPackingMatId((prev) => prev || stockData.materials[0].id)
+        }
+      }
+    } catch {
+      // ignore background refresh error
+    }
+  }
+
+  const handleCreateRawMaterial = async () => {
+    const cleanName = newMatName.trim()
+    if (!cleanName) return alert('Please enter a raw material name')
+    try {
+      setCreatingMat(true)
+      const res = await apiRequest('/admin/stock/materials', {
+        method: 'POST',
+        isAdmin: true,
+        body: {
+          name: cleanName,
+          unit: newMatUnit,
+          currentStock: newMatStock || 0,
+          minStock: newMatMinStock || 0,
+        },
+      })
+      const created = res?.material
+      await refreshRawMaterials()
+      if (created?.id) {
+        setPickMakingMatId(created.id)
+        setPickPackingMatId(created.id)
+      }
+      setNewMatName('')
+      setNewMatStock('')
+      setNewMatMinStock('')
+      setShowNewMatForm(false)
+    } catch (err) {
+      alert(`Failed to add raw material: ${err.message}`)
+    } finally {
+      setCreatingMat(false)
+    }
+  }
+
   const openCreateModal = () => {
+    refreshRawMaterials()
     setEditingProduct(null)
     setFormName('')
     setFormCategoryId(categoriesList[0]?.id || 'cat-1')
     setFormPrice('')
-    setFormTakeawayExtraCost('0')
+    setFormMakingCost('')
+    setFormParcelCost('')
+    setFormTakeawayExtraCost('')
     setFormPoints('')
     setFormDescription('')
     setFormBadge('')
@@ -126,16 +202,23 @@ export default function AdminProductsPage() {
     setFormAvailable(true)
     setFormFeatured(false)
     setFormBestseller(false)
+    setFormMakingMaterials([])
+    setFormPackingMaterials([])
+    setPickMakingQty('')
+    setPickPackingQty('')
     setIsModalOpen(true)
     setSaveMsg('')
   }
 
   const openEditModal = (p) => {
+    refreshRawMaterials()
     setEditingProduct(p)
     setFormName(p.name)
     setFormCategoryId(p.categoryId)
     setFormPrice(p.price)
-    setFormTakeawayExtraCost(p.takeawayExtraCost || 0)
+    setFormMakingCost(p.makingCost ? String(p.makingCost) : '')
+    setFormParcelCost(p.parcelCost ? String(p.parcelCost) : '')
+    setFormTakeawayExtraCost(p.takeawayExtraCost ? String(p.takeawayExtraCost) : '')
     setFormPoints(p.royaltyPoints)
     setFormDescription(p.description || '')
     setFormBadge(p.badge || '')
@@ -148,6 +231,10 @@ export default function AdminProductsPage() {
     setFormAvailable(p.isAvailable)
     setFormFeatured(p.isFeatured)
     setFormBestseller(p.isBestseller)
+    setFormMakingMaterials(Array.isArray(p.makingMaterials) ? p.makingMaterials : [])
+    setFormPackingMaterials(Array.isArray(p.packingMaterials) ? p.packingMaterials : [])
+    setPickMakingQty('')
+    setPickPackingQty('')
     setIsModalOpen(true)
     setSaveMsg('')
   }
@@ -179,6 +266,8 @@ export default function AdminProductsPage() {
         name: formName.trim(),
         categoryId: formCategoryId,
         price: parseFloat(formPrice),
+        makingCost: parseFloat(formMakingCost) || 0,
+        parcelCost: parseFloat(formParcelCost) || 0,
         takeawayExtraCost: parseFloat(formTakeawayExtraCost) || 0,
         royaltyPoints: parseInt(formPoints, 10),
         description: formDescription.trim(),
@@ -192,6 +281,8 @@ export default function AdminProductsPage() {
         isAvailable: formAvailable,
         isFeatured: formFeatured,
         isBestseller: formBestseller,
+        makingMaterials: formMakingMaterials,
+        packingMaterials: formPackingMaterials,
       }
 
       if (editingProduct) {
@@ -250,36 +341,33 @@ export default function AdminProductsPage() {
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', gap: '14px' }}>
       
       {/* ─── STATIC TOP SECTION (Header + Today's Menu Controls + Filters) ─── */}
-      <div style={{ flexShrink: 0 }}>
+      <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {/* Header & Add Button */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
+        <div className="pos-topbar">
           <div>
-            <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.7rem', color: 'var(--cocoa-dark)', margin: 0 }}>
-              Daily Menu &amp; Products Manager
-            </h1>
-            <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>
-              Select which desserts are active on Today&apos;s Menu. Only selected active items will show in customer ordering.
-            </p>
+            <h1 className="pos-topbar__title">Daily Menu &amp; Products Manager</h1>
+            <div className="pos-topbar__crumb">Dashboard &bull; Active Store Menu &amp; Loyalty Points</div>
           </div>
 
-          <button
-            type="button"
-            className="btn btn--gold"
-            style={{ padding: '10px 20px', fontSize: '13px', fontWeight: 800 }}
-            onClick={openCreateModal}
-          >
-            + Add New Product
-          </button>
+          <div className="pos-topbar__actions">
+            <button
+              type="button"
+              className="pos-action-pill pos-action-pill--primary"
+              onClick={openCreateModal}
+            >
+              + Add New Product
+            </button>
+          </div>
         </div>
 
         {saveMsg && (
-          <div style={{ background: 'rgba(46,111,64,0.1)', color: '#2E6F40', padding: '10px 16px', borderRadius: '10px', fontWeight: 700, marginBottom: '12px', fontSize: '12px' }}>
+          <div style={{ background: '#ECFDF3', border: '1px solid #BBF7D0', color: '#15803D', padding: '10px 16px', borderRadius: '10px', fontWeight: 700, fontSize: '12.5px' }}>
             {saveMsg}
           </div>
         )}
 
         {/* ─── TODAY'S LIVE MENU CONTROLS ─── */}
-        <div style={{ background: '#FFFFFF', padding: '14px 20px', borderRadius: '16px', border: '2px solid rgba(179,123,36,0.3)', marginBottom: '14px', boxShadow: '0 4px 16px rgba(43,23,18,0.03)' }}>
+        <div className="admin-card" style={{ padding: '14px 18px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', borderBottom: '1px solid rgba(61,37,30,0.08)', paddingBottom: '10px', marginBottom: '10px' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -456,7 +544,7 @@ export default function AdminProductsPage() {
                     {Number(p.takeawayExtraCost || 0) > 0 ? `+${formatPrice(p.takeawayExtraCost)}` : 'No extra'}
                   </td>
                   <td>
-                    <span style={{ background: '#FAF0E4', color: '#B37B24', padding: '4px 10px', borderRadius: 'var(--radius-pill)', fontWeight: 900, fontSize: '13px' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', background: '#FFF7ED', color: '#C2410C', padding: '4px 10px', borderRadius: '999px', fontWeight: 700, fontSize: '12px' }}>
                       👑 {p.royaltyPoints} pts
                     </span>
                   </td>
@@ -466,29 +554,44 @@ export default function AdminProductsPage() {
                       type="button"
                       onClick={(e) => toggleTodayAvailability(p, e)}
                       style={{
-                        padding: '6px 14px',
-                        borderRadius: 'var(--radius-pill)',
-                        border: p.isAvailable ? '1px solid #2E6F40' : '1px solid rgba(61,37,30,0.2)',
-                        background: p.isAvailable ? '#E2F0E6' : '#F5F5F5',
-                        color: p.isAvailable ? '#2E6F40' : '#888888',
-                        fontWeight: 800,
+                        padding: '6px 12px',
+                        borderRadius: '999px',
+                        border: p.isAvailable ? '1px solid #BBF7D0' : '1px solid #E4E7EC',
+                        background: p.isAvailable ? '#ECFDF3' : '#F9FAFB',
+                        color: p.isAvailable ? '#15803D' : '#667085',
+                        fontWeight: 700,
                         fontSize: '12px',
                         cursor: 'pointer',
-                        display: 'flex',
+                        display: 'inline-flex',
                         alignItems: 'center',
                         gap: '6px',
+                        whiteSpace: 'nowrap',
                       }}
                       title="Click to toggle availability on customer website"
                     >
-                      <span>{p.isAvailable ? '🟢' : '⚪'}</span>
-                      <span>{p.isAvailable ? 'Active on Today\'s Menu' : 'Off Today\'s Menu'}</span>
+                      <span>{p.isAvailable ? '●' : '○'}</span>
+                      <span>{p.isAvailable ? 'Active Today' : 'Off Today'}</span>
                     </button>
                   </td>
                   <td>
-                    <div style={{ fontSize: '12px', maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div style={{ fontSize: '12px', maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       <span style={{ color: '#2E6F40', fontWeight: 700 }}>{p.dietaryInfo || '100% Veg'}</span>
                       <br />
                       <span style={{ color: 'var(--text-muted)' }}>{p.ingredients || 'Belgian Cocoa'}</span>
+                      {((p.makingMaterials?.length || 0) > 0 || (p.packingMaterials?.length || 0) > 0) && (
+                        <div style={{ marginTop: '4px', display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                          {(p.makingMaterials?.length || 0) > 0 && (
+                            <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', background: '#F2F4F7', color: '#344054' }}>
+                              🥣 {p.makingMaterials.length} making
+                            </span>
+                          )}
+                          {(p.packingMaterials?.length || 0) > 0 && (
+                            <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', background: '#FFF7F2', color: '#C2410C' }}>
+                              📦 {p.packingMaterials.length} packing
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </td>
                   <td>
@@ -541,91 +644,315 @@ export default function AdminProductsPage() {
                 {editingProduct ? `Edit: ${editingProduct.name}` : 'New Dessert Master'}
               </h2>
 
-              <form onSubmit={handleSubmit} className="admin-product-form">
+              <form onSubmit={handleSubmit} className="admin-product-form" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 
-                {/* 1. Basic Name & Category */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <label className="form-label">Product Name *</label>
-                    <input
-                      type="text"
-                      required
-                      value={formName}
-                      onChange={(e) => setFormName(e.target.value)}
-                      placeholder="e.g. Pistachio & Lotus Biscoff Salankatia"
-                      className="form-input"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="form-label">Category *</label>
-                    <select
-                      value={formCategoryId}
-                      onChange={(e) => setFormCategoryId(e.target.value)}
-                      className="form-input"
-                      style={{ background: '#FFFFFF' }}
-                    >
-                      {categoriesList.map((cat) => (
-                        <option key={cat.id} value={cat.id}>{cat.name}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="form-label">Badge Tag (Optional)</label>
-                    <input
-                      type="text"
-                      value={formBadge}
-                      onChange={(e) => setFormBadge(e.target.value)}
-                      placeholder="e.g. CHEF SPECIAL, BESTSELLER"
-                      className="form-input"
-                    />
-                  </div>
+                {/* 1. Basic Name, Category & Badge */}
+                <div>
+                  <label className="form-label">Product Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={formName}
+                    onChange={(e) => setFormName(e.target.value)}
+                    placeholder="e.g. Pistachio & Lotus Biscoff Salankatia"
+                    className="form-input"
+                  />
                 </div>
 
-                {/* 2. Price & Royalty Points */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '12px' }}>
-                  <div>
-                    <label className="form-label">Price in ₹ (INR) *</label>
-                    <input
-                      type="number"
-                      step="1"
-                      required
-                      min="1"
-                      value={formPrice}
-                      onChange={(e) => handlePriceChange(e.target.value)}
-                      placeholder="e.g. 389"
-                      className="form-input"
-                    />
+                <div>
+                  <label className="form-label">Category *</label>
+                  <select
+                    value={formCategoryId}
+                    onChange={(e) => setFormCategoryId(e.target.value)}
+                    className="form-input"
+                    style={{ background: '#FFFFFF' }}
+                  >
+                    {categoriesList.map((cat) => (
+                      <option key={cat.id} value={cat.id}>{cat.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="form-label">Badge Tag (Optional)</label>
+                  <input
+                    type="text"
+                    value={formBadge}
+                    onChange={(e) => setFormBadge(e.target.value)}
+                    placeholder="e.g. CHEF SPECIAL, BESTSELLER"
+                    className="form-input"
+                  />
+                </div>
+
+                {/* 2. Price, Making Cost, Parcel Cost & Royalty Points */}
+                <div>
+                  <label className="form-label">Selling Price (₹) *</label>
+                  <input
+                    type="number"
+                    step="1"
+                    required
+                    min="1"
+                    value={formPrice}
+                    onChange={(e) => handlePriceChange(e.target.value)}
+                    placeholder="e.g. 389"
+                    className="form-input"
+                  />
+                </div>
+
+                <div>
+                  <label className="form-label">Making Cost Expense (₹)</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    value={formMakingCost}
+                    onChange={(e) => setFormMakingCost(e.target.value)}
+                    placeholder="Enter making cost (e.g. 120)"
+                    className="form-input"
+                  />
+                  <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', display: 'block', marginTop: '4px' }}>Recipe / making cost per item.</span>
+                </div>
+
+                <div>
+                  <label className="form-label">Parcel Cost Expense (₹)</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    value={formParcelCost}
+                    onChange={(e) => setFormParcelCost(e.target.value)}
+                    placeholder="Enter parcel cost (e.g. 15)"
+                    className="form-input"
+                  />
+                  <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', display: 'block', marginTop: '4px' }}>Box / bag cost on Parcel &amp; Delivery.</span>
+                </div>
+
+                <div>
+                  <label className="form-label">Parcel Customer Extra (₹)</label>
+                  <input
+                    type="number"
+                    step="1"
+                    min="0"
+                    value={formTakeawayExtraCost}
+                    onChange={(e) => setFormTakeawayExtraCost(e.target.value)}
+                    placeholder="Enter extra customer charge (e.g. 10)"
+                    className="form-input"
+                  />
+                  <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', display: 'block', marginTop: '4px' }}>Extra charge billed to customer on Parcel.</span>
+                </div>
+
+                <div>
+                  <label className="form-label">Royalty Points Earned *</label>
+                  <input
+                    type="number"
+                    step="1"
+                    required
+                    min="0"
+                    value={formPoints}
+                    onChange={(e) => setFormPoints(e.target.value)}
+                    placeholder="e.g. 30"
+                    className="form-input"
+                  />
+                  <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', display: 'block', marginTop: '4px' }}>Earned per unit sold.</span>
+                </div>
+
+                {/* 2B. Materials Required for Making & Packing */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 700, color: '#344054' }}>
+                      Raw Materials ({rawMaterials.length} available)
+                    </span>
+                    <button
+                      type="button"
+                      className="pos-action-pill"
+                      style={{ padding: '5px 10px', fontSize: '11.5px' }}
+                      onClick={() => setShowNewMatForm((v) => !v)}
+                    >
+                      {showNewMatForm ? 'Close' : '+ Add New Raw Material'}
+                    </button>
                   </div>
 
-                  <div>
-                    <label className="form-label">Takeaway / Parcel Extra</label>
-                    <input
-                      type="number"
-                      step="1"
-                      min="0"
-                      value={formTakeawayExtraCost}
-                      onChange={(e) => setFormTakeawayExtraCost(e.target.value)}
-                      placeholder="e.g. 10"
-                      className="form-input"
-                    />
-                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Added per unit only for pickup/takeaway.</span>
+                  {showNewMatForm && (
+                    <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: '14px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <div style={{ fontSize: '12px', fontWeight: 800, color: '#15803D' }}>Quick Add Raw Material (Also saves to Stock)</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: '8px' }}>
+                        <input
+                          type="text"
+                          placeholder="Material name (e.g. Cocoa Powder, Box)"
+                          value={newMatName}
+                          onChange={(e) => setNewMatName(e.target.value)}
+                          className="form-input"
+                          style={{ background: '#FFFFFF', padding: '8px 10px', fontSize: '12px' }}
+                        />
+                        <select
+                          value={newMatUnit}
+                          onChange={(e) => setNewMatUnit(e.target.value)}
+                          className="form-input"
+                          style={{ background: '#FFFFFF', padding: '8px 8px', fontSize: '12px' }}
+                        >
+                          {['pcs', 'kg', 'g', 'ltr', 'ml', 'packet', 'box', 'bottle', 'tin', 'tray'].map((u) => (
+                            <option key={u} value={u}>{u}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '8px', alignItems: 'center' }}>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          placeholder="Opening stock (e.g. 500)"
+                          value={newMatStock}
+                          onChange={(e) => setNewMatStock(e.target.value)}
+                          className="form-input"
+                          style={{ background: '#FFFFFF', padding: '8px 10px', fontSize: '12px' }}
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          placeholder="Min alert (e.g. 50)"
+                          value={newMatMinStock}
+                          onChange={(e) => setNewMatMinStock(e.target.value)}
+                          className="form-input"
+                          style={{ background: '#FFFFFF', padding: '8px 10px', fontSize: '12px' }}
+                        />
+                        <button
+                          type="button"
+                          disabled={creatingMat}
+                          onClick={handleCreateRawMaterial}
+                          className="pos-btn pos-btn--green"
+                          style={{ padding: '8px 12px', fontSize: '12px' }}
+                        >
+                          {creatingMat ? 'Saving...' : 'Save Material'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Making Materials */}
+                  <div style={{ background: '#F9FAFB', border: '1px solid #EAECF0', borderRadius: '14px', padding: '14px' }}>
+                    <label className="form-label" style={{ display: 'block', marginBottom: '8px' }}>
+                      🥣 Materials Required for Making
+                    </label>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px auto', gap: '8px', marginBottom: '8px', alignItems: 'center' }}>
+                      <select
+                        className="form-input"
+                        value={pickMakingMatId}
+                        onChange={(e) => setPickMakingMatId(e.target.value)}
+                        style={{ padding: '7px 8px', fontSize: '12px', background: '#FFFFFF' }}
+                      >
+                        {rawMaterials.length === 0 && <option value="">No materials</option>}
+                        {rawMaterials.map((m) => (
+                          <option key={m.id} value={m.id}>{m.name} ({m.unit})</option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.001"
+                        placeholder="Qty"
+                        value={pickMakingQty}
+                        onChange={(e) => setPickMakingQty(e.target.value)}
+                        className="form-input"
+                        style={{ padding: '7px 8px', fontSize: '12px', background: '#FFFFFF' }}
+                      />
+                      <button
+                        type="button"
+                        className="pos-action-pill pos-action-pill--primary"
+                        style={{ padding: '6px 10px', fontSize: '11.5px' }}
+                        onClick={() => {
+                          const qty = Number(pickMakingQty)
+                          if (!pickMakingMatId || !(qty > 0)) return
+                          setFormMakingMaterials((prev) => {
+                            const exists = prev.some((r) => r.materialId === pickMakingMatId)
+                            return exists
+                              ? prev.map((r) => (r.materialId === pickMakingMatId ? { ...r, quantity: qty } : r))
+                              : [...prev, { materialId: pickMakingMatId, quantity: qty }]
+                          })
+                          setPickMakingQty('')
+                        }}
+                      >
+                        + Add
+                      </button>
+                    </div>
+                    {formMakingMaterials.length === 0 ? (
+                      <div style={{ fontSize: '11.5px', color: '#667085' }}>No making materials selected.</div>
+                    ) : (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                        {formMakingMaterials.map((row) => {
+                          const mat = rawMaterials.find((m) => m.id === row.materialId)
+                          return (
+                            <span key={row.materialId} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#FFFFFF', border: '1px solid #EAECF0', borderRadius: '999px', padding: '3px 9px', fontSize: '11px', fontWeight: 700, color: '#101828' }}>
+                              {mat?.name || row.materialId}: {row.quantity} {mat?.unit || ''}
+                              <button type="button" onClick={() => setFormMakingMaterials((prev) => prev.filter((r) => r.materialId !== row.materialId))} style={{ background: 'none', border: 'none', color: '#DC2626', cursor: 'pointer', fontWeight: 800, padding: 0 }}>✕</button>
+                            </span>
+                          )
+                        })}
+                      </div>
+                    )}
                   </div>
 
-                  <div>
-                    <label className="form-label">Royalty Points Earned *</label>
-                    <input
-                      type="number"
-                      step="1"
-                      required
-                      min="0"
-                      value={formPoints}
-                      onChange={(e) => setFormPoints(e.target.value)}
-                      placeholder="e.g. 30"
-                      className="form-input"
-                    />
-                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Customer earns this with every unit.</span>
+                  {/* Packing Materials */}
+                  <div style={{ background: '#FFF7F2', border: '1px solid #FED7AA', borderRadius: '14px', padding: '14px' }}>
+                    <label className="form-label" style={{ display: 'block', marginBottom: '8px' }}>
+                      📦 Materials Required for Packing
+                    </label>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px auto', gap: '8px', marginBottom: '8px', alignItems: 'center' }}>
+                      <select
+                        className="form-input"
+                        value={pickPackingMatId}
+                        onChange={(e) => setPickPackingMatId(e.target.value)}
+                        style={{ padding: '7px 8px', fontSize: '12px', background: '#FFFFFF' }}
+                      >
+                        {rawMaterials.length === 0 && <option value="">No materials</option>}
+                        {rawMaterials.map((m) => (
+                          <option key={m.id} value={m.id}>{m.name} ({m.unit})</option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.001"
+                        placeholder="Qty"
+                        value={pickPackingQty}
+                        onChange={(e) => setPickPackingQty(e.target.value)}
+                        className="form-input"
+                        style={{ padding: '7px 8px', fontSize: '12px', background: '#FFFFFF' }}
+                      />
+                      <button
+                        type="button"
+                        className="pos-action-pill pos-action-pill--primary"
+                        style={{ padding: '6px 10px', fontSize: '11.5px' }}
+                        onClick={() => {
+                          const qty = Number(pickPackingQty)
+                          if (!pickPackingMatId || !(qty > 0)) return
+                          setFormPackingMaterials((prev) => {
+                            const exists = prev.some((r) => r.materialId === pickPackingMatId)
+                            return exists
+                              ? prev.map((r) => (r.materialId === pickPackingMatId ? { ...r, quantity: qty } : r))
+                              : [...prev, { materialId: pickPackingMatId, quantity: qty }]
+                          })
+                          setPickPackingQty('')
+                        }}
+                      >
+                        + Add
+                      </button>
+                    </div>
+                    {formPackingMaterials.length === 0 ? (
+                      <div style={{ fontSize: '11.5px', color: '#667085' }}>Auto-deducted only on Parcel &amp; Delivery orders.</div>
+                    ) : (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                        {formPackingMaterials.map((row) => {
+                          const mat = rawMaterials.find((m) => m.id === row.materialId)
+                          return (
+                            <span key={row.materialId} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#FFFFFF', border: '1px solid #FED7AA', borderRadius: '999px', padding: '3px 9px', fontSize: '11px', fontWeight: 700, color: '#C2410C' }}>
+                              {mat?.name || row.materialId}: {row.quantity} {mat?.unit || ''}
+                              <button type="button" onClick={() => setFormPackingMaterials((prev) => prev.filter((r) => r.materialId !== row.materialId))} style={{ background: 'none', border: 'none', color: '#DC2626', cursor: 'pointer', fontWeight: 800, padding: 0 }}>✕</button>
+                            </span>
+                          )
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -697,7 +1024,7 @@ export default function AdminProductsPage() {
                 </div>
 
                 {/* 5. Extra Details: Ingredients, Dietary, Serving, Portion */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   <div>
                     <label className="form-label">Dietary Information</label>
                     <input

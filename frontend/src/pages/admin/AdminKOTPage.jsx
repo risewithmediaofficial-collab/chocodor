@@ -113,27 +113,23 @@ export default function AdminKOTPage() {
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', gap: '14px' }}>
       
       {/* ─── STATIC TOP CONTROLS SECTION ─── */}
-      <div style={{ flexShrink: 0 }}>
+      <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {/* Top Header & Actions Bar */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
+        <div className="pos-topbar">
           <div>
-            <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.7rem', color: 'var(--cocoa-dark)', margin: 0 }}>
-              Kitchen Order Tickets (KOT)
-            </h1>
-            <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>
-              Real-time kitchen order queue with automatic 12-second live refresh &amp; instant billing links.
-            </p>
+            <h1 className="pos-topbar__title">Kitchen Order Tickets (KOT)</h1>
+            <div className="pos-topbar__crumb">Dashboard &bull; Live 12s Kitchen Queue</div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Link to="/admin/pos" className="btn btn--gold btn--sm" style={{ padding: '8px 14px', fontWeight: 800 }}>
-              + New POS Billing ↗
+          <div className="pos-topbar__actions">
+            <Link to="/admin/pos" className="pos-action-pill pos-action-pill--primary">
+              + New POS Billing
             </Link>
-            <div style={{ background: '#FFFFFF', padding: '6px 12px', borderRadius: '12px', border: '1px solid rgba(61,37,30,0.12)', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 800 }}>
+            <div className="pos-action-pill" style={{ cursor: 'default' }}>
               <span className="pulse-indicator" />
-              Auto-Refresh: {countdown}s
+              <span>Auto-Refresh: {countdown}s</span>
             </div>
-            <button type="button" className="btn btn--outline btn--sm" onClick={() => fetchKots(true)} style={{ padding: '6px 12px' }}>
+            <button type="button" className="pos-action-pill" onClick={() => fetchKots(true)}>
               ↻ Refresh
             </button>
           </div>

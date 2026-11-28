@@ -83,30 +83,28 @@ export default function AdminSettingsPage() {
   if (loading) return <div style={{ padding: '40px' }}>Loading store settings...</div>
 
   return (
-    <div style={{ maxWidth: '800px' }}>
-      <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.8rem', color: 'var(--cocoa-dark)', margin: 0 }}>
-          Store Settings &amp; Business Rules
-        </h1>
-        <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--text-muted)' }}>
-          Configure live delivery calculations, first-order promotions, and official billing invoice details.
-        </p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '860px' }}>
+      <div className="pos-topbar">
+        <div>
+          <h1 className="pos-topbar__title">Store Settings &amp; Business Rules</h1>
+          <div className="pos-topbar__crumb">Dashboard &bull; Delivery Rules, Promotions &amp; Invoice Details</div>
+        </div>
       </div>
 
       {savedMsg && (
-        <div style={{ background: 'rgba(46,111,64,0.1)', color: '#2E6F40', padding: '12px 18px', borderRadius: '12px', fontWeight: 700, marginBottom: '20px' }}>
+        <div style={{ background: '#ECFDF3', border: '1px solid #BBF7D0', color: '#15803D', padding: '12px 16px', borderRadius: '12px', fontWeight: 700, fontSize: '13px' }}>
           {savedMsg}
         </div>
       )}
 
       {/* 1. Delivery Charge Rules */}
-      <div style={{ background: '#FFFFFF', padding: '24px', borderRadius: '20px', border: '1px solid rgba(61,37,30,0.1)', marginBottom: '28px' }}>
-        <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', color: 'var(--cocoa-dark)', margin: '0 0 16px' }}>
+      <div className="admin-card">
+        <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#101828', margin: '0 0 14px' }}>
           🛵 Delivery Pricing Rules
         </h3>
 
         <form onSubmit={handleSaveDelivery} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
             <div>
               <label className="form-label">Standard Delivery Charge (₹)</label>
               <input

@@ -95,6 +95,7 @@ export default function App() {
                   <Route index element={<Navigate to="/admin/dashboard" replace />} />
                   <Route path="dashboard" element={<AdminDashboardPage />} />
                   <Route path="pos" element={<AdminPOSPage />} />
+                  <Route path="online-orders" element={<AdminOrdersPage defaultSource="ONLINE" />} />
                   <Route path="orders" element={<AdminOrdersPage />} />
                   <Route path="orders/:id" element={<AdminOrderDetailPage />} />
                   <Route path="kot" element={<AdminKOTPage />} />

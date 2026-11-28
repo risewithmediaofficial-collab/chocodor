@@ -1,9 +1,28 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import {
+  Banknote,
+  ChefHat,
+  ClipboardList,
+  CreditCard,
+  FileText,
+  Landmark,
+  Pencil,
+  Plus,
+  Printer,
+  QrCode,
+  ReceiptText,
+  Search,
+  ShoppingBag,
+  Trash2,
+  UserCheck,
+  Wallet,
+  X,
+} from 'lucide-react'
 import { apiRequest } from '../../api/client'
 import { formatPrice } from '../../data/content'
 import InvoiceModal from '../../components/InvoiceModal'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
-
 import { PRODUCTS, CATEGORIES } from '../../data/products'
 
 const POS_ADDONS = [
@@ -14,64 +33,209 @@ const POS_ADDONS = [
 ]
 
 const ORDER_TYPES = [
-  { value: 'DINE_IN', label: 'Dine-In', icon: '🍽️' },
-  { value: 'PICKUP', label: 'Takeaway', icon: '🛍️' },
-  { value: 'DELIVERY', label: 'Delivery', icon: '🛵' },
+  { value: 'DINE_IN', label: 'Dine-In', emoji: '🍽️' },
+  { value: 'PICKUP', label: 'Parcel', emoji: '🛍️' },
+  { value: 'DELIVERY', label: 'Delivery', emoji: '🛵' },
 ]
 
 export default function AdminPOSPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
   const [categories, setCategories] = useState(CATEGORIES)
   const [products, setProducts] = useState(PRODUCTS)
   const [diningTables, setDiningTables] = useState([])
   const [activeCategory, setActiveCategory] = useState('ALL')
   const [productSearch, setProductSearch] = useState('')
   const [onlyTodayMenu, setOnlyTodayMenu] = useState(true)
+  const searchInputRef = useRef(null)
 
-  // Customer State (Step 1 of POS)
+  // Edit Bill & Recent Bills State
+  const [editingOrderId, setEditingOrderId] = useState(null)
+  const [editingOrderNumber, setEditingOrderNumber] = useState('')
+  const [recentBillsOpen, setRecentBillsOpen] = useState(false)
+  const [recentBills, setRecentBills] = useState([])
+  const [loadingRecentBills, setLoadingRecentBills] = useState(false)
+  const [onlineOrdersOpen, setOnlineOrdersOpen] = useState(false)
+  const [onlineOrders, setOnlineOrders] = useState([])
+  const [loadingOnlineOrders, setLoadingOnlineOrders] = useState(false)
+
+  // Custom Add-on Input State per item
+  const [customAddonName, setCustomAddonName] = useState('')
+  const [customAddonPrice, setCustomAddonPrice] = useState('')
+
+  // Customer State
   const [customerName, setCustomerName] = useState('')
   const [customerMobile, setCustomerMobile] = useState('')
   const [selectedCustomer, setSelectedCustomer] = useState(null)
   const [searchResults, setSearchResults] = useState([])
   const [isSearching, setIsSearching] = useState(false)
-  const [custModalOpen, setCustModalOpen] = useState(false)
   const [isWalkInGuest, setIsWalkInGuest] = useState(true)
 
   // Billing Cart State
   const [cartItems, setCartItems] = useState([])
+  const [expandedAddonItemId, setExpandedAddonItemId] = useState(null)
   const [orderType, setOrderType] = useState('DINE_IN')
   const [tableNo, setTableNo] = useState('Table 1')
-  const [paymentMethod, setPaymentMethod] = useState('UPI')
+  const [extraDiscount, setExtraDiscount] = useState(0)
+  const [editingDiscount, setEditingDiscount] = useState(false)
+  const [notes, setNotes] = useState('')
+  const [mobileCartOpen, setMobileCartOpen] = useState(false)
+
+  // Collect Payment Modal State (PetPooja / RestroBit style)
+  const [payModalOpen, setPayModalOpen] = useState(false)
+  const [paymentMethod, setPaymentMethod] = useState('CASH')
   const [isSplitPayment, setIsSplitPayment] = useState(false)
+  const [tenderedInput, setTenderedInput] = useState('')
   const [splitCash, setSplitCash] = useState('')
   const [splitUpi, setSplitUpi] = useState('')
   const [splitCard, setSplitCard] = useState('')
-  const [notes, setNotes] = useState('')
 
-  // Completed Order & QR Pass State
+  // Completed Order & Print State
   const [completedData, setCompletedData] = useState(null)
   const [activeInvoiceNumber, setActiveInvoiceNumber] = useState(null)
   const [autoPrintInvoice, setAutoPrintInvoice] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
   // Pine Labs Terminal State
-  const [pinelabsState, setPinelabsState] = useState(null) // null | 'waiting' | 'approved' | 'failed'
+  const [pinelabsState, setPinelabsState] = useState(null)
   const [pinelabsPtrid, setPinelabsPtrid] = useState('')
   const [pinelabsError, setPinelabsError] = useState('')
-  const [pinelabsPollRef, setPinelabsPollRef] = useState(null) // interval ref
+  const [pinelabsPollRef, setPinelabsPollRef] = useState(null)
 
-  useBodyScrollLock(Boolean(completedData || activeInvoiceNumber || custModalOpen || pinelabsState))
+  useBodyScrollLock(Boolean(completedData || activeInvoiceNumber || payModalOpen || pinelabsState || mobileCartOpen || recentBillsOpen))
 
-  // Load Menu Data
+  // Load Order for Editing when ?editOrderId= is present
+  const loadOrderForEdit = async (orderId) => {
+    if (!orderId) return
+    try {
+      let res = null
+      try {
+        res = await apiRequest(`/admin/orders/${orderId}`, { isAdmin: true })
+      } catch {
+        res = await apiRequest(`/pos/orders/${orderId}`, { isAdmin: true })
+      }
+      const ord = res?.order
+      if (!ord) return
+
+      setEditingOrderId(ord.id)
+      setEditingOrderNumber(ord.order_number)
+      setOrderType(ord.order_type || 'DINE_IN')
+      setTableNo(ord.table_or_token_no || 'Table 1')
+      setExtraDiscount(Number(ord.extra_discount || 0))
+      setNotes(ord.notes || '')
+      if (ord.payment_method && ord.payment_method !== 'SPLIT') {
+        setPaymentMethod(ord.payment_method)
+        setIsSplitPayment(false)
+      }
+
+      if (ord.customer_mobile && ord.customer_mobile !== '9999999999') {
+        setIsWalkInGuest(false)
+        setCustomerName(ord.customer_name || '')
+        setCustomerMobile(ord.customer_mobile || '')
+        setSelectedCustomer(ord.customer_id ? { id: ord.customer_id, name: ord.customer_name, mobile: ord.customer_mobile } : null)
+      } else {
+        setIsWalkInGuest(true)
+        setCustomerName('')
+        setCustomerMobile('')
+        setSelectedCustomer(null)
+      }
+
+      const mappedItems = (ord.items || []).map((it) => {
+        const matchedProd = products.find((p) => p.id === it.product_id) || {}
+        return {
+          ...matchedProd,
+          id: it.product_id,
+          name: it.product_name_snapshot || matchedProd.name || 'Item',
+          price: Number(it.base_unit_price_snapshot ?? matchedProd.price ?? it.unit_price_snapshot ?? 0),
+          takeawayExtraCost: Number(it.takeaway_extra_snapshot ?? matchedProd.takeawayExtraCost ?? 0),
+          royaltyPoints: Number(it.royalty_points_snapshot ?? matchedProd.royaltyPoints ?? 0),
+          quantity: Number(it.quantity || 1),
+          addons: Array.isArray(it.addons_snapshot) ? it.addons_snapshot : [],
+        }
+      })
+      setCartItems(mappedItems)
+      setRecentBillsOpen(false)
+    } catch (err) {
+      alert(`Unable to load bill for editing: ${err.message}`)
+    }
+  }
+
+  useEffect(() => {
+    const editId = searchParams.get('editOrderId')
+    if (editId) {
+      loadOrderForEdit(editId)
+    }
+  }, [searchParams])
+
+  const loadOnlineOrders = async (showSpinner = false) => {
+    if (showSpinner) setLoadingOnlineOrders(true)
+    try {
+      const res = await apiRequest('/admin/orders?source=ONLINE&limit=40', { isAdmin: true })
+      setOnlineOrders(Array.isArray(res?.orders) ? res.orders : [])
+    } catch {
+      // ignore poll error
+    } finally {
+      if (showSpinner) setLoadingOnlineOrders(false)
+    }
+  }
+
+  useEffect(() => {
+    loadOnlineOrders(false)
+    const timer = setInterval(() => loadOnlineOrders(false), 30000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const acceptOnlineOrderToKot = async (ord) => {
+    try {
+      await apiRequest(`/admin/orders/${ord.id}/status`, {
+        method: 'PATCH',
+        isAdmin: true,
+        body: { status: 'PREPARING' },
+      })
+      await loadOnlineOrders(false)
+    } catch (err) {
+      alert(`Failed to send to KOT: ${err.message}`)
+    }
+  }
+
+  const openRecentBillsModal = async () => {
+    setRecentBillsOpen(true)
+    setLoadingRecentBills(true)
+    try {
+      const [ordersRes, holdRes] = await Promise.all([
+        apiRequest('/admin/orders', { isAdmin: true }).catch(() => ({ orders: [] })),
+        apiRequest('/admin/hold-bills', { isAdmin: true }).catch(() => ({ bills: [] })),
+      ])
+      const held = (holdRes.bills || []).map((b) => ({ ...b, _isHold: true }))
+      const recent = (ordersRes.orders || []).slice(0, 20)
+      const combinedMap = new Map()
+      for (const b of [...held, ...recent]) {
+        if (!combinedMap.has(b.id)) combinedMap.set(b.id, b)
+      }
+      setRecentBills(Array.from(combinedMap.values()))
+    } finally {
+      setLoadingRecentBills(false)
+    }
+  }
+
+  // Ctrl+/ shortcut to focus product search
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === '/') {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  // Load Menu & Table Data
   useEffect(() => {
     async function loadData() {
       try {
         const prodData = await apiRequest('/products')
-        if (prodData && prodData.products && prodData.products.length > 0) {
-          setProducts(prodData.products)
-        }
-        if (prodData && prodData.categories && prodData.categories.length > 0) {
-          setCategories(prodData.categories)
-        }
+        if (prodData?.products?.length > 0) setProducts(prodData.products)
+        if (prodData?.categories?.length > 0) setCategories(prodData.categories)
         const opsData = await apiRequest('/admin/operations', { isAdmin: true })
         setDiningTables(opsData?.tables || [])
       } catch (err) {
@@ -81,13 +245,12 @@ export default function AdminPOSPage() {
     loadData()
   }, [])
 
-  // Fast Customer Search by Mobile / Name
+  // Customer Live Search
   useEffect(() => {
     if (isWalkInGuest || !customerMobile || customerMobile.trim().length < 3) {
       setSearchResults([])
       return
     }
-
     const timer = setTimeout(async () => {
       setIsSearching(true)
       try {
@@ -99,7 +262,6 @@ export default function AdminPOSPage() {
         setIsSearching(false)
       }
     }, 250)
-
     return () => clearTimeout(timer)
   }, [customerMobile, isWalkInGuest])
 
@@ -115,14 +277,6 @@ export default function AdminPOSPage() {
     setIsWalkInGuest(true)
     setSelectedCustomer(null)
     setCustomerName('')
-    setCustomerMobile('')
-    setSearchResults([])
-  }
-
-  const setWalkInGuest = () => {
-    setIsWalkInGuest(true)
-    setSelectedCustomer(null)
-    setCustomerName('Walk-in Guest')
     setCustomerMobile('')
     setSearchResults([])
   }
@@ -160,10 +314,42 @@ export default function AdminPOSPage() {
     )
   }
 
+  const removeFromCart = (productId) => {
+    setCartItems((prev) => prev.filter((i) => i.id !== productId))
+  }
+
   const clearCart = () => {
     setCartItems([])
     setNotes('')
+    setExtraDiscount(0)
+    setEditingDiscount(false)
+    setExpandedAddonItemId(null)
+    setCustomAddonName('')
+    setCustomAddonPrice('')
+    setEditingOrderId(null)
+    setEditingOrderNumber('')
+    if (searchParams.get('editOrderId')) setSearchParams({})
+    setSplitCash('')
+    setSplitUpi('')
+    setSplitCard('')
     clearCustomer()
+  }
+
+  const addCustomAddon = (productId) => {
+    const name = customAddonName.trim()
+    const price = Math.max(0, Number(customAddonPrice || 0))
+    if (!name) return
+    setCartItems((prev) =>
+      prev.map((item) => {
+        if (item.id !== productId) return item
+        return {
+          ...item,
+          addons: [...(item.addons || []), { name, price }],
+        }
+      })
+    )
+    setCustomAddonName('')
+    setCustomAddonPrice('')
   }
 
   const getItemQty = (productId) => {
@@ -174,6 +360,7 @@ export default function AdminPOSPage() {
   // Calculations
   const getAddonUnitTotal = (item) => (item.addons || []).reduce((sum, addon) => sum + Number(addon.price || 0), 0)
   const subtotal = cartItems.reduce((sum, item) => sum + (item.price + getAddonUnitTotal(item)) * item.quantity, 0)
+  const totalCartQty = cartItems.reduce((sum, item) => sum + item.quantity, 0)
   const totalRoyaltyPoints = cartItems.reduce(
     (sum, item) => sum + (item.royaltyPoints || item.royalty_points || 0) * item.quantity,
     0
@@ -183,7 +370,9 @@ export default function AdminPOSPage() {
     : 0
   const displaySubtotal = subtotal + takeawayExtraTotal
   const deliveryFee = orderType === 'DELIVERY' ? (displaySubtotal >= 500 ? 0 : 40) : 0
-  const grandTotal = displaySubtotal + deliveryFee
+  const safeDiscount = Math.min(Math.max(Number(extraDiscount) || 0, 0), displaySubtotal + deliveryFee)
+  const grandTotal = Math.max(0, displaySubtotal + deliveryFee - safeDiscount)
+
   const splitTotal = Number(splitCash || 0) + Number(splitUpi || 0) + Number(splitCard || 0)
   const splitBalance = Number((grandTotal - splitTotal).toFixed(2))
   const paymentBreakdown = [
@@ -192,40 +381,73 @@ export default function AdminPOSPage() {
     { method: 'CARD', amount: Number(splitCard || 0) },
   ].filter((entry) => entry.amount > 0)
 
-  // Submit Order, Generate Bill, & Auto-Create Account
-  const handleCheckoutBill = async ({ holdBill = false } = {}) => {
+  const openPaymentModal = () => {
     if (cartItems.length === 0) {
-      alert('Please select at least one dessert item for the bill.')
+      alert('Please select at least one item for the bill.')
+      return
+    }
+    setTenderedInput(String(Math.round(grandTotal)))
+    setPayModalOpen(true)
+  }
+
+  // Keypad helpers for Collect Payment Modal
+  const handleKeypadPress = (key) => {
+    setTenderedInput((prev) => {
+      if (key === 'BACK') return prev.slice(0, -1)
+      if (key === '.') return prev.includes('.') ? prev : `${prev || '0'}.`
+      if (prev === '0') return key
+      return `${prev}${key}`
+    })
+  }
+
+  const amountPaidNum = Number(tenderedInput || 0)
+  const dueOrChange = Number((amountPaidNum - grandTotal).toFixed(2))
+
+  // Submit Order / Hold Bill / Quick Print
+  const handleCheckoutBill = async ({ holdBill = false, quickPrint = false, overrideMethod = null } = {}) => {
+    if (cartItems.length === 0) {
+      alert('Please select at least one item for the bill.')
       return
     }
 
-    const cleanMobile = isWalkInGuest ? '' : customerMobile.replace(/\D/g, '')
+    const cleanMobile = customerMobile.replace(/\D/g, '')
+    const cleanName = customerName.trim()
     if (!holdBill && isSplitPayment && Math.abs(splitBalance) > 0.01) {
       alert(`Split payment must equal bill total. Balance: ${formatPrice(splitBalance)}`)
       return
     }
 
+    const combinedNotes = notes.trim()
+
     setSubmitting(true)
     try {
+      const activeMethod = overrideMethod || (!holdBill && isSplitPayment ? 'SPLIT' : paymentMethod)
       const payload = {
         customerId: selectedCustomer ? selectedCustomer.id : null,
-        customerName: isWalkInGuest ? 'Walk-in Guest' : customerName.trim() || 'Walk-in Guest',
+        customerName: cleanName || 'Walk-in Guest',
         customerMobile: cleanMobile || '9999999999',
         orderType,
         tableOrTokenNo: tableNo,
         items: cartItems.map((i) => ({ productId: i.id, quantity: i.quantity, addons: i.addons || [] })),
-        paymentMethod: !holdBill && isSplitPayment ? 'SPLIT' : paymentMethod,
+        extraDiscount: safeDiscount,
+        paymentMethod: activeMethod,
         paymentBreakdown: !holdBill && isSplitPayment ? paymentBreakdown : [],
-        notes,
+        notes: combinedNotes,
         autoComplete: !holdBill,
         holdBill,
       }
 
-      const res = await apiRequest('/pos/orders', {
-        method: 'POST',
-        isAdmin: true,
-        body: payload,
-      })
+      const res = editingOrderId
+        ? await apiRequest(`/pos/orders/${editingOrderId}`, {
+            method: 'PUT',
+            isAdmin: true,
+            body: payload,
+          })
+        : await apiRequest('/pos/orders', {
+            method: 'POST',
+            isAdmin: true,
+            body: payload,
+          })
 
       const selectedTable = diningTables.find((table) => table.name === tableNo)
       if (selectedTable && orderType === 'DINE_IN') {
@@ -236,7 +458,15 @@ export default function AdminPOSPage() {
         }).catch(() => {})
       }
 
-      setCompletedData({ ...res, holdBill })
+      setPayModalOpen(false)
+      setMobileCartOpen(false)
+
+      if (quickPrint && !holdBill && res.invoice?.invoice_number) {
+        setAutoPrintInvoice(true)
+        setActiveInvoiceNumber(res.invoice.invoice_number)
+      } else {
+        setCompletedData({ ...res, holdBill })
+      }
       clearCart()
     } catch (err) {
       alert(`POS Billing Error: ${err.message}`)
@@ -251,18 +481,13 @@ export default function AdminPOSPage() {
       alert('Please select at least one item before charging Pine Labs terminal.')
       return
     }
-    if (isSplitPayment && Math.abs(splitBalance) > 0.01) {
-      alert(`Split payment must equal bill total. Balance: ${formatPrice(splitBalance)}`)
-      return
-    }
-
+    setPayModalOpen(false)
     setPinelabsError('')
     setPinelabsState('waiting')
     setPinelabsPtrid('')
     setSubmitting(true)
 
     try {
-      // 1. Initiate Pine Labs transaction → get PTRID
       const initRes = await apiRequest('/pos/pinelabs/initiate', {
         method: 'POST',
         isAdmin: true,
@@ -276,8 +501,7 @@ export default function AdminPOSPage() {
       const ptrid = initRes.ptrid
       setPinelabsPtrid(ptrid)
 
-      // 2. Poll status every 4 seconds until approved or failed
-      const MAX_POLLS = 45 // 3 minutes max
+      const MAX_POLLS = 45
       let polls = 0
 
       const interval = setInterval(async () => {
@@ -297,7 +521,6 @@ export default function AdminPOSPage() {
             clearInterval(interval)
             setPinelabsState('approved')
 
-            // 3. Complete the order normally after terminal approves
             setTimeout(async () => {
               try {
                 const cleanMobile = isWalkInGuest ? '' : customerMobile.replace(/\D/g, '')
@@ -338,7 +561,6 @@ export default function AdminPOSPage() {
               }
             }, 1200)
           } else if (!statusRes.pending) {
-            // Explicitly failed (not pending, not approved)
             clearInterval(interval)
             setPinelabsState('failed')
             setPinelabsError(
@@ -346,7 +568,6 @@ export default function AdminPOSPage() {
             )
             setSubmitting(false)
           }
-          // If still pending, keep polling silently
         } catch (pollErr) {
           console.warn('[Pine Labs] Poll error (will retry):', pollErr.message)
         }
@@ -370,95 +591,281 @@ export default function AdminPOSPage() {
   }
 
   const filteredProducts = products.filter((p) => {
-    const matchCat = activeCategory === 'ALL' || p.categorySlug === activeCategory || p.category_id === activeCategory
+    const matchCat = activeCategory === 'ALL' || p.categorySlug === activeCategory || p.category_id === activeCategory || p.categoryId === activeCategory
     const matchSearch = !productSearch || p.name.toLowerCase().includes(productSearch.toLowerCase())
     const matchToday = !onlyTodayMenu || p.isAvailable
     return matchCat && matchSearch && matchToday
   })
 
   return (
-    <div style={{ width: '100%', maxWidth: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      
-      {/* ─── STEP 1: CUSTOMER ONBOARDING & IDENTIFICATION BAR ─── */}
-      <div
-        style={{
-          background: '#FFFFFF',
-          borderRadius: '20px',
-          border: '2px solid rgba(179,123,36,0.3)',
-          padding: '18px 24px',
-          boxShadow: '0 8px 24px rgba(43,23,18,0.04)',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '1.4rem' }}>👤</span>
-            <div>
-              <strong style={{ fontSize: '1.05rem', color: 'var(--cocoa-dark)' }}>
-                Step 1: Customer Details &amp; Royalty Account
-              </strong>
-              <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)' }}>
-                Enter mobile number to automatically create account &amp; generate QR login pass.
-              </span>
+    <div className="pos-shell">
+      {/* ─── TOP POS HEADER BAR (RestroBit / PetPooja Style) ─── */}
+      <div className="pos-topbar">
+        <div>
+          <h1 className="pos-topbar__title">Point of Sale (POS)</h1>
+          <div className="pos-topbar__crumb">Dashboard &bull; POS Billing</div>
+        </div>
+
+        <div className="pos-topbar__actions">
+          <button
+            type="button"
+            className="pos-action-pill pos-action-pill--primary"
+            onClick={clearCart}
+          >
+            <Plus size={14} strokeWidth={2.5} /> New
+          </button>
+          <button
+            type="button"
+            className="pos-action-pill"
+            onClick={openRecentBillsModal}
+          >
+            <Pencil size={13} strokeWidth={2.2} /> Edit / Recent Bills
+          </button>
+          <Link to="/admin/hold-bills" className="pos-action-pill">
+            <ReceiptText size={14} strokeWidth={2.1} /> Draft / Hold Bills
+          </Link>
+          <button
+            type="button"
+            className="pos-action-pill"
+            style={
+              onlineOrders.some((o) => o.status === 'NEW' || o.status === 'CONFIRMED')
+                ? { background: '#FFF7ED', borderColor: '#FF6B00', color: '#C2410C' }
+                : undefined
+            }
+            onClick={() => {
+              setOnlineOrdersOpen(true)
+              loadOnlineOrders(true)
+            }}
+          >
+            🌐 Online Orders ({onlineOrders.filter((o) => o.status === 'NEW' || o.status === 'CONFIRMED').length})
+          </button>
+          <Link to="/admin/orders" className="pos-action-pill">
+            <ClipboardList size={14} strokeWidth={2.1} /> Live Orders
+          </Link>
+          <Link to="/admin/kot" className="pos-action-pill">
+            <ChefHat size={14} strokeWidth={2.1} /> KOT Kitchen
+          </Link>
+          <button
+            type="button"
+            className={`pos-action-pill ${onlyTodayMenu ? 'pos-action-pill--active' : ''}`}
+            onClick={() => setOnlyTodayMenu(!onlyTodayMenu)}
+          >
+            {onlyTodayMenu ? '● Live Menu' : 'All Catalogue'}
+          </button>
+        </div>
+      </div>
+
+      {/* ─── MAIN SPLIT WORKSPACE ─── */}
+      <div className="pos-split-layout">
+        {/* LEFT / CENTER: PRODUCT CATALOG */}
+        <div className="pos-catalog-panel">
+          {/* Search + Category Dropdown */}
+          <div className="pos-filter-row">
+            <div className="pos-search-wrap">
+              <Search size={15} />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={productSearch}
+                onChange={(e) => setProductSearch(e.target.value)}
+                placeholder="Search in products (Ctrl+/)"
+                className="pos-search-input"
+              />
             </div>
+
+            <select
+              className="pos-select"
+              value={activeCategory}
+              onChange={(e) => setActiveCategory(e.target.value)}
+              aria-label="Filter by category"
+            >
+              <option value="ALL">All Category ({products.length})</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.slug || c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div style={{ display: 'flex', gap: '8px' }}>
+          {/* Horizontal Category Pills */}
+          <div className="pos-category-bar" style={{ marginBottom: '2px' }}>
             <button
               type="button"
-              className={`btn ${isWalkInGuest ? 'btn--gold' : 'btn--outline'} btn--sm`}
-              style={{ padding: '6px 12px', fontSize: '12px' }}
-              onClick={setWalkInGuest}
+              className={`pos-category-chip ${activeCategory === 'ALL' ? 'pos-category-chip--active' : ''}`}
+              onClick={() => setActiveCategory('ALL')}
             >
-              ⚡ Fast Walk-in Guest (No Account)
+              Show All
             </button>
-            {selectedCustomer && (
+            {categories.map((c) => (
               <button
+                key={c.id}
                 type="button"
-                className="btn btn--sm"
-                style={{ background: 'rgba(186,27,27,0.1)', color: '#BA1B1B', padding: '6px 12px', fontSize: '12px' }}
-                onClick={clearCustomer}
+                className={`pos-category-chip ${activeCategory === c.slug || activeCategory === c.id ? 'pos-category-chip--active' : ''}`}
+                onClick={() => setActiveCategory(c.slug || c.id)}
               >
-                ✕ Clear Customer
+                {c.name}
               </button>
+            ))}
+          </div>
+
+          {/* Product Grid */}
+          <div className="pos-product-grid">
+            {filteredProducts.length === 0 ? (
+              <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '48px 16px', color: '#667085', fontSize: '13px' }}>
+                No products match your search or filter.
+              </div>
+            ) : (
+              filteredProducts.map((p) => {
+                const inCartQty = getItemQty(p.id)
+                return (
+                  <div
+                    key={p.id}
+                    role="button"
+                    tabIndex={0}
+                    className={`pos-product-card ${inCartQty > 0 ? 'pos-product-card--active' : ''}`}
+                    onClick={() => addToCart(p)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        addToCart(p)
+                      }
+                    }}
+                  >
+                    <div className="pos-product-card__img-wrap">
+                      <img src={p.image} alt={p.name} loading="lazy" />
+                      {inCartQty > 0 && (
+                        <span className="pos-product-card__qty-badge">{inCartQty}</span>
+                      )}
+                    </div>
+
+                    <div>
+                      <h4 className="pos-product-card__name">{p.name}</h4>
+                      <span style={{ fontSize: '10.5px', color: '#98A2B3', fontWeight: 600 }}>
+                        +{p.royaltyPoints || p.royalty_points || 0} pts
+                      </span>
+                    </div>
+
+                    <div className="pos-product-card__footer">
+                      <span className="pos-product-card__price">{formatPrice(p.price)}</span>
+                      {inCartQty > 0 ? (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#FFFFFF', border: '1px solid #FED7AA', borderRadius: '999px', padding: '2px 4px' }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => updateQty(p.id, -1)}
+                            style={{ width: '20px', height: '20px', borderRadius: '50%', border: 'none', background: '#F2F4F7', fontWeight: 800, cursor: 'pointer', fontSize: '12px' }}
+                          >
+                            −
+                          </button>
+                          <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#101828', minWidth: '14px', textAlign: 'center' }}>
+                            {inCartQty}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateQty(p.id, 1)}
+                            style={{ width: '20px', height: '20px', borderRadius: '50%', border: 'none', background: '#FF6B00', color: '#FFFFFF', fontWeight: 800, cursor: 'pointer', fontSize: '12px' }}
+                          >
+                            +
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="pos-product-card__add-btn"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            addToCart(p)
+                          }}
+                          aria-label={`Add ${p.name}`}
+                        >
+                          <Plus size={14} strokeWidth={2.8} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })
             )}
           </div>
         </div>
 
-        {/* Customer Input Fields */}
-        <div className="pos-step-1-grid">
-          <div>
-            <label style={{ fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>
-              Customer Name *
-            </label>
-            <input
-              type="text"
-              value={customerName}
-              onChange={(e) => {
-                setIsWalkInGuest(false)
-                setCustomerName(e.target.value)
-              }}
-              placeholder="Enter customer name"
-              style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid rgba(61,37,30,0.2)', fontSize: '13px', background: '#FFFFFF' }}
-            />
-          </div>
+        {/* MOBILE BACKDROP FOR CART DRAWER */}
+        {mobileCartOpen && (
+          <div
+            className="pos-cart-drawer-backdrop"
+            onClick={() => setMobileCartOpen(false)}
+          />
+        )}
 
+        {/* RIGHT: ORDER / CART PANEL */}
+        <aside className={`pos-cart-panel ${mobileCartOpen ? 'pos-cart-panel--open' : ''}`}>
+          {/* Editing Existing Bill Banner */}
+          {editingOrderId && (
+            <div style={{ background: '#FFF7ED', border: '1.5px solid #FF6B00', borderRadius: '10px', padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 800, color: '#C2410C' }}>
+                ✎ Editing Bill: {editingOrderNumber}
+              </span>
+              <button
+                type="button"
+                onClick={clearCart}
+                style={{ background: '#FFFFFF', border: '1px solid #FED7AA', color: '#C2410C', borderRadius: '6px', padding: '3px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Cancel Edit
+              </button>
+            </div>
+          )}
+
+          {/* Customer Search / Walk-in Bar */}
           <div style={{ position: 'relative' }}>
-            <label style={{ fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>
-              Mobile Number (10 Digits) *
-            </label>
-            <input
-              type="tel"
-              maxLength={10}
-              value={customerMobile}
-              onChange={(e) => {
-                setIsWalkInGuest(false)
-                setCustomerMobile(e.target.value)
-              }}
-              placeholder="Enter 10-digit mobile number"
-              style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid rgba(61,37,30,0.2)', fontSize: '13px', background: '#FFFFFF' }}
-            />
+            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+              <div className="pos-search-wrap" style={{ flex: 1 }}>
+                <Search size={14} />
+                <input
+                  type="tel"
+                  value={customerMobile}
+                  onChange={(e) => {
+                    setIsWalkInGuest(false)
+                    setCustomerMobile(e.target.value)
+                  }}
+                  placeholder="Enter 10-digit mobile..."
+                  className="pos-search-input"
+                  style={{ paddingTop: '8px', paddingBottom: '8px', fontSize: '12.5px' }}
+                />
+              </div>
 
-            {/* Live Autocomplete Dropdown */}
+              <button
+                type="button"
+                onClick={clearCustomer}
+                title="Walk-in Guest"
+                style={{
+                  padding: '7px 10px',
+                  borderRadius: '9px',
+                  border: isWalkInGuest ? '1px solid #FF6B00' : '1px solid #E4E7EC',
+                  background: isWalkInGuest ? '#FFF7F2' : '#FFFFFF',
+                  color: isWalkInGuest ? '#FF6B00' : '#475467',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {isWalkInGuest ? '✓ Walk-in' : 'Walk-in'}
+              </button>
+
+              <button
+                type="button"
+                className="pos-cart-close-mobile"
+                onClick={() => setMobileCartOpen(false)}
+                aria-label="Close bill panel"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Autocomplete Dropdown */}
             {searchResults.length > 0 && (
               <div
                 style={{
@@ -466,13 +873,13 @@ export default function AdminPOSPage() {
                   top: '100%',
                   left: 0,
                   right: 0,
-                  zIndex: 100,
+                  zIndex: 120,
                   background: '#FFFFFF',
-                  borderRadius: '12px',
-                  boxShadow: '0 12px 32px rgba(0,0,0,0.18)',
-                  border: '1px solid rgba(61,37,30,0.15)',
+                  borderRadius: '10px',
+                  boxShadow: '0 12px 28px rgba(16, 24, 40, 0.16)',
+                  border: '1px solid #EAECF0',
                   marginTop: '4px',
-                  maxHeight: '180px',
+                  maxHeight: '170px',
                   overflowY: 'auto',
                 }}
               >
@@ -480,534 +887,685 @@ export default function AdminPOSPage() {
                   <div
                     key={c.id}
                     onClick={() => selectExistingCustomer(c)}
-                    style={{ padding: '10px 14px', borderBottom: '1px solid #EEE', cursor: 'pointer', fontSize: '12px' }}
+                    style={{ padding: '9px 12px', borderBottom: '1px solid #F2F4F7', cursor: 'pointer', fontSize: '12px' }}
                   >
-                    <strong>{c.name}</strong> • {c.mobile}
-                    <span style={{ color: '#B37B24', fontWeight: 800, marginLeft: '8px' }}>
-                      👑 {c.royalty_id} ({c.current_points || 0} pts)
+                    <strong style={{ color: '#101828' }}>{c.name}</strong> &bull; {c.mobile}
+                    <span style={{ color: '#FF6B00', fontWeight: 700, marginLeft: '6px' }}>
+                      {c.royalty_id} ({c.current_points || 0} pts)
                     </span>
                   </div>
                 ))}
               </div>
             )}
-          </div>
 
-          <div style={{ paddingTop: '10px' }}>
-            {isWalkInGuest ? (
-              <div style={{ background: '#E2F0E6', color: '#2E6F40', padding: '10px 16px', borderRadius: '10px', fontSize: '12px', fontWeight: 800 }}>
-                ✓ Walk-in Guest active. No account will be created.
-              </div>
-            ) : selectedCustomer ? (
-              <div style={{ background: '#E2F0E6', color: '#2E6F40', padding: '10px 16px', borderRadius: '10px', fontSize: '12px', fontWeight: 800 }}>
-                ✓ Existing Member: {selectedCustomer.royalty_id} ({selectedCustomer.current_points} pts)
-              </div>
-            ) : (customerMobile.replace(/\D/g, '').length === 10 && customerMobile.replace(/\D/g, '') !== '9999999999') ? (
-              <div style={{ background: '#FAF0E4', color: '#B37B24', padding: '10px 16px', borderRadius: '10px', fontSize: '12px', fontWeight: 800 }}>
-                ✨ New Customer: Account auto-created! (Login Password = Mobile No.)
-              </div>
-            ) : (
-              <div style={{ color: 'var(--text-muted)', fontSize: '12px', padding: '10px 0' }}>
-                Walk-in guest (leave empty) or enter mobile number to earn Royalty Points
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* ─── STEP 2: CATALOGUE & BILLING SPLIT SCREEN ─── */}
-      <div className="pos-split-layout">
-        
-        {/* LEFT: Menu Items Selection */}
-        <div style={{ background: '#FFFFFF', borderRadius: '20px', border: '1px solid rgba(61,37,30,0.1)', padding: '20px' }}>
-          
-          {/* Header & Controls */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '1.2rem' }}>🍫</span>
-              <strong style={{ fontSize: '1.1rem', color: 'var(--cocoa-dark)' }}>
-                Step 2: Select Confectionery Items
-              </strong>
-            </div>
-
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <button
-                type="button"
-                onClick={() => setOnlyTodayMenu(!onlyTodayMenu)}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: 'var(--radius-pill)',
-                  border: onlyTodayMenu ? '1px solid #2E6F40' : '1px solid rgba(61,37,30,0.15)',
-                  background: onlyTodayMenu ? '#E2F0E6' : '#FFFFFF',
-                  color: onlyTodayMenu ? '#2E6F40' : 'var(--text-muted)',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                {onlyTodayMenu ? '🟢 Today\'s Live Menu' : '📦 All Store Catalogue'}
-              </button>
-              <input
-                type="text"
-                value={productSearch}
-                onChange={(e) => setProductSearch(e.target.value)}
-                placeholder="🔍 Search dessert..."
-                style={{ padding: '6px 12px', borderRadius: 'var(--radius-pill)', border: '1px solid rgba(61,37,30,0.15)', fontSize: '12px', width: '160px' }}
-              />
-            </div>
-          </div>
-
-          {/* Category Chips Bar */}
-          <div className="pos-category-bar">
-            <button
-              type="button"
-              className={`pos-category-chip ${activeCategory === 'ALL' ? 'pos-category-chip--active' : ''}`}
-              onClick={() => setActiveCategory('ALL')}
-            >
-              All Items ({filteredProducts.length})
-            </button>
-            {categories.map((c) => {
-              const count = products.filter(
-                (p) =>
-                  p.categoryId === c.id ||
-                  p.category_id === c.id ||
-                  p.categorySlug === c.slug ||
-                  p.category === c.name
-              ).length
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  className={`pos-category-chip ${activeCategory === c.slug || activeCategory === c.id ? 'pos-category-chip--active' : ''}`}
-                  onClick={() => setActiveCategory(c.slug || c.id)}
-                >
-                  {c.name} {count > 0 ? `(${count})` : ''}
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Products Grid */}
-          <div className="pos-product-grid">
-            {filteredProducts.map((p) => {
-              const inCartQty = getItemQty(p.id)
-
-              return (
-                <div
-                  key={p.id}
-                  role="button"
-                  tabIndex={0}
-                  className={`pos-product-card ${inCartQty > 0 ? 'pos-product-card--active' : ''}`}
-                  onClick={() => addToCart(p)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      addToCart(p)
-                    }
-                  }}
-                  style={{
-                    background: inCartQty > 0 ? '#FFF9F0' : '#FFFFFF',
-                    borderRadius: '16px',
-                    padding: '12px',
-                    border: inCartQty > 0 ? '2px solid var(--caramel)' : '1px solid rgba(61,37,30,0.1)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    boxShadow: inCartQty > 0 ? '0 4px 16px rgba(179,123,36,0.15)' : 'none',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <div>
-                    <img
-                      src={p.image}
-                      alt={p.name}
-                      style={{ width: '100%', height: '100px', objectFit: 'cover', borderRadius: '10px', marginBottom: '8px' }}
-                    />
-                    <h4 style={{ margin: '0 0 2px', fontSize: '13px', color: 'var(--cocoa-dark)', fontWeight: 800, lineHeight: 1.2 }}>
-                      {p.name}
-                    </h4>
-                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                      {p.portionSize || '1-2 portions'}
-                    </span>
-                  </div>
-
-                  <div style={{ marginTop: '10px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                      <div>
-                        <strong style={{ fontSize: '14px', color: 'var(--cocoa-dark)' }}>{formatPrice(p.price)}</strong>
-                        {Number(p.takeawayExtraCost || 0) > 0 && (
-                          <span style={{ display: 'block', fontSize: '10px', color: '#2E6F40', fontWeight: 800 }}>
-                            Takeaway +{formatPrice(p.takeawayExtraCost)}
-                          </span>
-                        )}
-                      </div>
-                      <span style={{ background: '#FAF0E4', color: '#B37B24', padding: '2px 6px', borderRadius: 'var(--radius-pill)', fontWeight: 900, fontSize: '10px' }}>
-                        +{p.royaltyPoints || p.royalty_points || 0} pts
-                      </span>
-                    </div>
-
-                    {/* Quantity Stepper on Card */}
-                    {inCartQty > 0 ? (
-                      <div
-                        onClick={(e) => e.stopPropagation()}
-                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#FAF0E4', borderRadius: 'var(--radius-pill)', padding: '2px 4px' }}
-                      >
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            updateQty(p.id, -1)
-                          }}
-                          style={{ width: '28px', height: '28px', borderRadius: '50%', border: 'none', background: '#FFFFFF', cursor: 'pointer', fontWeight: 900, fontSize: '14px' }}
-                        >
-                          −
-                        </button>
-                        <span style={{ fontWeight: 800, fontSize: '13px', color: 'var(--cocoa-dark)' }}>
-                          {inCartQty} in Bill
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            updateQty(p.id, 1)
-                          }}
-                          style={{ width: '28px', height: '28px', borderRadius: '50%', border: 'none', background: '#FFFFFF', cursor: 'pointer', fontWeight: 900, fontSize: '14px' }}
-                        >
-                          +
-                        </button>
-                      </div>
-                    ) : (
-                      <div style={{ padding: '8px', borderRadius: 'var(--radius-pill)', background: '#FAF6F0', color: 'var(--cocoa-dark)', fontSize: '11px', fontWeight: 900, textAlign: 'center', border: '1px dashed rgba(61,37,30,0.22)' }}>
-                        Click card to add
-                      </div>
-                    )}
-                  </div>
+            {/* Selected or New Customer Name Field (Always visible for quick billing) */}
+            <div style={{ marginTop: '6px', display: 'flex', gap: '6px', alignItems: 'center' }}>
+              {selectedCustomer ? (
+                <div style={{ flex: 1, background: '#ECFDF3', color: '#15803D', padding: '5px 10px', borderRadius: '8px', fontSize: '11.5px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                    <UserCheck size={13} /> {selectedCustomer.name} ({selectedCustomer.current_points || 0} pts)
+                  </span>
+                  <button type="button" onClick={clearCustomer} style={{ background: 'none', border: 'none', color: '#15803D', cursor: 'pointer', fontWeight: 800 }}>✕</button>
                 </div>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* RIGHT: Live Bill & Settle Panel */}
-        <div
-          style={{
-            background: '#FFFFFF',
-            borderRadius: '20px',
-            border: '1px solid rgba(61,37,30,0.12)',
-            padding: '20px',
-            boxShadow: '0 12px 32px rgba(43,23,18,0.06)',
-            position: 'sticky',
-            top: '20px',
-          }}
-        >
-          {/* Bill Header */}
-          <div style={{ borderBottom: '1px solid rgba(61,37,30,0.1)', paddingBottom: '12px', marginBottom: '14px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <span style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', fontWeight: 900, color: 'var(--cocoa-dark)' }}>
-                  🧾 Active Bill Cart
-                </span>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                  Customer: <strong>{customerName || 'Walk-in Guest'}</strong> {customerMobile && `(${customerMobile})`}
-                </div>
-              </div>
-
-              {cartItems.length > 0 && (
-                <button
-                  type="button"
-                  onClick={clearCart}
-                  style={{ background: 'none', border: 'none', color: '#BA1B1B', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
-                >
-                  Clear All
-                </button>
+              ) : (
+                <input
+                  type="text"
+                  value={customerName}
+                  onChange={(e) => {
+                    setIsWalkInGuest(false)
+                    setCustomerName(e.target.value)
+                  }}
+                  placeholder={isSearching ? 'Searching...' : 'Customer Name (optional for Walk-in)'}
+                  style={{ flex: 1, padding: '6px 10px', borderRadius: '8px', border: '1px solid #E4E7EC', fontSize: '12px', background: '#FFFFFF' }}
+                />
               )}
             </div>
           </div>
 
-          {/* Order Type & Table */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 92px', gap: '8px', marginBottom: '12px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '5px', minWidth: 0 }}>
-              {ORDER_TYPES.map((type) => {
-                const active = orderType === type.value
+          {/* Big Visual Tap Buttons: Dine-In | Parcel | Delivery */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+              {ORDER_TYPES.map((t) => {
+                const active = orderType === t.value
                 return (
                   <button
-                    key={type.value}
+                    key={t.value}
                     type="button"
-                    onClick={() => setOrderType(type.value)}
+                    onClick={() => setOrderType(t.value)}
                     style={{
-                      width: '100%',
-                      minWidth: 0,
-                      padding: '8px 4px',
+                      minHeight: '44px',
+                      padding: '8px 6px',
                       borderRadius: '10px',
-                      border: active ? '1px solid var(--caramel)' : '1px solid rgba(61,37,30,0.15)',
-                      background: active ? '#F6C343' : '#FFFFFF',
-                      color: active ? 'var(--cocoa-dark)' : 'var(--cocoa)',
-                      fontSize: '10.5px',
-                      fontWeight: 900,
+                      border: active ? '1.5px solid #FF6B00' : '1.5px solid #EAECF0',
+                      background: active ? '#FF6B00' : '#FFFFFF',
+                      color: active ? '#FFFFFF' : '#101828',
+                      fontSize: '12.5px',
+                      fontWeight: 800,
                       cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '5px',
+                      boxShadow: active ? '0 3px 10px rgba(255, 107, 0, 0.25)' : 'none',
+                      transition: 'all 0.14s ease',
                     }}
                   >
-                    {type.label}
+                    <span style={{ fontSize: '15px', lineHeight: 1 }}>{t.emoji}</span>
+                    <span>{t.label}</span>
                   </button>
                 )
               })}
             </div>
-            <input
-              type="text"
-              value={tableNo}
-              onChange={(e) => setTableNo(e.target.value)}
-              list="pos-table-list"
-              placeholder={orderType === 'DINE_IN' ? 'Table #' : 'Token #'}
-              style={{ width: '92px', minWidth: 0, padding: '6px 8px', borderRadius: '8px', border: '1px solid rgba(61,37,30,0.15)', fontSize: '12px' }}
-            />
-            <datalist id="pos-table-list">
-              {diningTables.map((table) => (
-                <option key={table.id} value={table.name}>{table.status}</option>
-              ))}
-            </datalist>
-          </div>
 
-          {/* Itemized Cart List */}
-          <div style={{ maxHeight: '240px', overflowY: 'auto', marginBottom: '14px', borderBottom: '1px solid rgba(61,37,30,0.08)', paddingBottom: '8px' }}>
-            {cartItems.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '36px 0', color: 'var(--text-muted)', fontSize: '13px' }}>
-                <span style={{ fontSize: '2rem', display: 'block', marginBottom: '6px' }}>🛒</span>
-                No items added yet. Click any product card from the menu.
-              </div>
-            ) : (
-              cartItems.map((item) => (
-                <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px dashed #EEE', fontSize: '13px' }}>
-                  <div style={{ flex: 1, paddingRight: '8px' }}>
-                    <div style={{ fontWeight: 700, color: 'var(--cocoa-dark)' }}>{item.name}</div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                      {formatPrice(item.price + getAddonUnitTotal(item))}
-                      {orderType === 'PICKUP' && Number(item.takeawayExtraCost || item.takeaway_extra_cost || 0) > 0
-                        ? ` + ${formatPrice(item.takeawayExtraCost || item.takeaway_extra_cost)} parcel`
-                        : ''} × {item.quantity} (+{(item.royaltyPoints || item.royalty_points || 0) * item.quantity} pts)
-                    </div>
-                    <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '6px' }}>
-                      {POS_ADDONS.map((addon) => {
-                        const active = (item.addons || []).some((row) => row.name === addon.name)
-                        return (
-                          <button
-                            key={addon.name}
-                            type="button"
-                            onClick={() => toggleCartAddon(item.id, addon)}
-                            style={{
-                              padding: '3px 7px',
-                              borderRadius: '999px',
-                              border: active ? '1px solid #2E6F40' : '1px solid rgba(61,37,30,0.18)',
-                              background: active ? '#E2F0E6' : '#FFFFFF',
-                              color: active ? '#2E6F40' : 'var(--text-muted)',
-                              fontSize: '10px',
-                              fontWeight: 800,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {addon.name} +{formatPrice(addon.price)}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <button
-                      type="button"
-                      style={{ width: '22px', height: '22px', borderRadius: '4px', border: '1px solid #CCC', background: '#FFF', cursor: 'pointer', fontWeight: 800 }}
-                      onClick={() => updateQty(item.id, -1)}
-                    >
-                      −
-                    </button>
-                    <span style={{ minWidth: '18px', textAlign: 'center', fontWeight: 800 }}>{item.quantity}</span>
-                    <button
-                      type="button"
-                      style={{ width: '22px', height: '22px', borderRadius: '4px', border: '1px solid #CCC', background: '#FFF', cursor: 'pointer', fontWeight: 800 }}
-                      onClick={() => updateQty(item.id, 1)}
-                    >
-                      +
-                    </button>
-                    <strong style={{ minWidth: '60px', textAlign: 'right' }}>
-                      {formatPrice((item.price + getAddonUnitTotal(item) + (orderType === 'PICKUP' ? Number(item.takeawayExtraCost || item.takeaway_extra_cost || 0) : 0)) * item.quantity)}
-                    </strong>
-                  </div>
+            {orderType === 'DINE_IN' ? (
+              diningTables.length > 0 ? (
+                <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px', WebkitOverflowScrolling: 'touch' }}>
+                  {diningTables.map((t) => {
+                    const active = tableNo === t.name
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setTableNo(t.name)}
+                        style={{
+                          flexShrink: 0,
+                          padding: '7px 12px',
+                          borderRadius: '9px',
+                          border: active ? '1.5px solid #0F172A' : '1px solid #E4E7EC',
+                          background: active ? '#0F172A' : '#F9FAFB',
+                          color: active ? '#FFFFFF' : '#344054',
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                        }}
+                      >
+                        <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: t.status === 'EMPTY' ? '#16A34A' : '#F59E0B' }} />
+                        {t.name}
+                      </button>
+                    )
+                  })}
                 </div>
-              ))
+              ) : (
+                <div style={{ display: 'flex', gap: '6px', alignItems: 'center', overflowX: 'auto', paddingBottom: '2px' }}>
+                  {['Table 1', 'Table 2', 'Table 3', 'Table 4'].map((tName) => {
+                    const active = tableNo === tName
+                    return (
+                      <button
+                        key={tName}
+                        type="button"
+                        onClick={() => setTableNo(tName)}
+                        style={{
+                          flexShrink: 0,
+                          padding: '7px 11px',
+                          borderRadius: '9px',
+                          border: active ? '1.5px solid #0F172A' : '1px solid #E4E7EC',
+                          background: active ? '#0F172A' : '#F9FAFB',
+                          color: active ? '#FFFFFF' : '#344054',
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {tName}
+                      </button>
+                    )
+                  })}
+                </div>
+              )
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#F9FAFB', border: '1px solid #E4E7EC', borderRadius: '10px', padding: '6px 10px' }}>
+                <span style={{ fontSize: '12px', fontWeight: 700, color: '#475467', whiteSpace: 'nowrap' }}>
+                  {orderType === 'PICKUP' ? 'Parcel Token:' : 'Delivery Note:'}
+                </span>
+                <input
+                  type="text"
+                  value={tableNo}
+                  onChange={(e) => setTableNo(e.target.value)}
+                  placeholder={orderType === 'PICKUP' ? 'Token #1' : 'Address / Phone'}
+                  style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', fontSize: '12.5px', fontWeight: 700, color: '#101828', outline: 'none' }}
+                />
+              </div>
             )}
           </div>
 
-          {/* Totals & Calculations */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', marginBottom: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span>Subtotal:</span>
-              <strong>{formatPrice(subtotal)}</strong>
+          {/* Order Header */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '2px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+              <ShoppingBag size={16} color="#101828" />
+              <strong style={{ fontSize: '14px', color: '#101828' }}>Current Order</strong>
+              {totalRoyaltyPoints > 0 && (
+                <span style={{ background: '#FFF7ED', color: '#C2410C', padding: '2px 7px', borderRadius: '999px', fontSize: '10.5px', fontWeight: 700 }}>
+                  +{totalRoyaltyPoints} pts
+                </span>
+              )}
             </div>
-            {takeawayExtraTotal > 0 && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#2E6F40', fontWeight: 800 }}>
-                <span>Takeaway / Parcel Extra:</span>
-                <span>{formatPrice(takeawayExtraTotal)}</span>
-              </div>
-            )}
-            {deliveryFee > 0 && (
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Delivery:</span>
-                <span>{formatPrice(deliveryFee)}</span>
-              </div>
-            )}
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '17px', fontWeight: 900, color: 'var(--cocoa-dark)', borderTop: '1px solid #000', paddingTop: '6px' }}>
-              <span>Payable (Total):</span>
-              <span>{formatPrice(grandTotal)}</span>
-            </div>
-            <div style={{ fontSize: '11px', color: '#B37B24', fontWeight: 800 }}>
-              👑 Earns +{totalRoyaltyPoints} Royalty Points
-            </div>
-          </div>
-
-          {/* Payment Method */}
-          <div style={{ marginBottom: '14px' }}>
-            <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', textTransform: 'uppercase', display: 'block', marginBottom: '6px' }}>
-              Payment Method:
-            </span>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 800, marginBottom: '8px', color: 'var(--cocoa-dark)' }}>
-              <input
-                type="checkbox"
-                checked={isSplitPayment}
-                onChange={(e) => setIsSplitPayment(e.target.checked)}
-              />
-              Split payment
-            </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
-              {['UPI', 'CASH', 'CARD'].map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className={`btn btn--sm ${paymentMethod === m ? 'btn--gold' : 'btn--outline'}`}
-                  disabled={isSplitPayment}
-                  style={{ padding: '8px 4px', fontSize: '12px', fontWeight: 800, opacity: isSplitPayment ? 0.55 : 1 }}
-                  onClick={() => setPaymentMethod(m)}
-                >
-                  {m === 'UPI' ? '📱 UPI' : m === 'CASH' ? '💵 CASH' : '💳 CARD'}
-                </button>
-              ))}
+            {cartItems.length > 0 && (
               <button
                 type="button"
-                className={`btn btn--sm ${paymentMethod === 'PINE_LABS' ? 'btn--gold' : 'btn--outline'}`}
-                disabled={isSplitPayment}
-                style={{
-                  padding: '8px 4px',
-                  fontSize: '12px',
-                  fontWeight: 800,
-                  opacity: isSplitPayment ? 0.55 : 1,
-                  border: paymentMethod === 'PINE_LABS' ? '2px solid #005BAA' : undefined,
-                  background: paymentMethod === 'PINE_LABS' ? '#E8F0FB' : undefined,
-                  color: paymentMethod === 'PINE_LABS' ? '#005BAA' : undefined,
-                }}
-                onClick={() => setPaymentMethod('PINE_LABS')}
+                onClick={clearCart}
+                style={{ background: 'none', border: 'none', color: '#EF4444', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
               >
-                🏦 Pine Labs
+                Clear
               </button>
-            </div>
-            {isSplitPayment && (
-              <div style={{ marginTop: '10px', background: '#FAF6F0', borderRadius: '12px', padding: '10px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                {[
-                  ['Cash', splitCash, setSplitCash],
-                  ['UPI', splitUpi, setSplitUpi],
-                  ['Card', splitCard, setSplitCard],
-                ].map(([label, value, setter]) => (
-                  <label key={label} style={{ fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)' }}>
-                    {label}
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={value}
-                      onChange={(e) => setter(e.target.value)}
-                      placeholder="0"
-                      style={{ width: '100%', marginTop: '4px', padding: '7px 8px', borderRadius: '8px', border: '1px solid rgba(61,37,30,0.15)', fontSize: '12px' }}
-                    />
-                  </label>
-                ))}
-                <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 900, color: Math.abs(splitBalance) < 0.01 ? '#2E6F40' : '#BA1B1B' }}>
-                  <span>Split total: {formatPrice(splitTotal)} | Balance: {formatPrice(splitBalance)}</span>
-                  <button
-                    type="button"
-                    className="btn btn--outline btn--sm"
-                    style={{ padding: '4px 8px', fontSize: '11px' }}
-                    onClick={() => setSplitCash(Math.max(0, splitBalance + Number(splitCash || 0)).toFixed(0))}
-                  >
-                    Fill Cash Balance
-                  </button>
-                </div>
-              </div>
             )}
           </div>
 
-          {/* Settle Bill & Print Button */}
-          {paymentMethod === 'PINE_LABS' && !isSplitPayment ? (
+          {/* Scrollable Cart Items */}
+          <div className="pos-cart-items-list">
+            {cartItems.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '32px 12px', color: '#98A2B3', fontSize: '12.5px' }}>
+                <ShoppingBag size={28} style={{ margin: '0 auto 8px', opacity: 0.45 }} />
+                <div>Tap any product card to add items</div>
+              </div>
+            ) : (
+              cartItems.map((item) => {
+                const unitPrice = item.price + getAddonUnitTotal(item) + (orderType === 'PICKUP' ? Number(item.takeawayExtraCost || item.takeaway_extra_cost || 0) : 0)
+                const lineTotal = unitPrice * item.quantity
+                const showAddons = expandedAddonItemId === item.id
+
+                return (
+                  <div key={item.id} className="pos-cart-item-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                      <span style={{ fontSize: '13px', fontWeight: 700, color: '#101828', lineHeight: 1.25 }}>
+                        {item.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeFromCart(item.id)}
+                        style={{ width: '24px', height: '24px', borderRadius: '50%', border: 'none', background: '#FEF2F2', color: '#EF4444', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}
+                        aria-label={`Remove ${item.name}`}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+
+                    <div style={{ fontSize: '12px', color: '#667085', fontWeight: 600 }}>
+                      <span style={{ color: '#FF6B00', fontWeight: 700 }}>{formatPrice(unitPrice)}</span> &times; {item.quantity} = <strong style={{ color: '#101828' }}>{formatPrice(lineTotal)}</strong>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '2px' }}>
+                      <div className="pos-cart-stepper">
+                        <button type="button" className="pos-stepper-btn" onClick={() => updateQty(item.id, -1)}>−</button>
+                        <span style={{ fontSize: '12.5px', fontWeight: 700, minWidth: '16px', textAlign: 'center', color: '#101828' }}>{item.quantity}</span>
+                        <button type="button" className="pos-stepper-btn pos-stepper-btn--plus" onClick={() => updateQty(item.id, 1)}>+</button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setExpandedAddonItemId(showAddons ? null : item.id)}
+                        style={{
+                          padding: '4px 8px',
+                          borderRadius: '7px',
+                          border: '1px solid #EAECF0',
+                          background: (item.addons || []).length > 0 ? '#FFF7F2' : '#F9FAFB',
+                          color: (item.addons || []).length > 0 ? '#FF6B00' : '#475467',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <FileText size={11} /> {(item.addons || []).length > 0 ? `Addons (${item.addons.length})` : 'Add Notes'}
+                      </button>
+                    </div>
+
+                    {showAddons && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', paddingTop: '7px', borderTop: '1px dashed #EAECF0' }}>
+                        <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                          {POS_ADDONS.map((addon) => {
+                            const active = (item.addons || []).some((row) => row.name === addon.name)
+                            return (
+                              <button
+                                key={addon.name}
+                                type="button"
+                                onClick={() => toggleCartAddon(item.id, addon)}
+                                style={{
+                                  padding: '3px 7px',
+                                  borderRadius: '999px',
+                                  border: active ? '1px solid #16A34A' : '1px solid #E4E7EC',
+                                  background: active ? '#ECFDF3' : '#FFFFFF',
+                                  color: active ? '#15803D' : '#475467',
+                                  fontSize: '10px',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {addon.name} +{formatPrice(addon.price)}
+                              </button>
+                            )
+                          })}
+                          {/* Custom Addons Already Added */}
+                          {(item.addons || [])
+                            .filter((a) => !POS_ADDONS.some((p) => p.name === a.name))
+                            .map((custom, idx) => (
+                              <button
+                                key={`${custom.name}-${idx}`}
+                                type="button"
+                                onClick={() => toggleCartAddon(item.id, custom)}
+                                style={{
+                                  padding: '3px 7px',
+                                  borderRadius: '999px',
+                                  border: '1px solid #FF6B00',
+                                  background: '#FFF7F2',
+                                  color: '#C2410C',
+                                  fontSize: '10px',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {custom.name} +{formatPrice(custom.price)} ✕
+                              </button>
+                            ))}
+                        </div>
+
+                        {/* Custom Add-on Inline Input */}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 68px auto', gap: '4px' }}>
+                          <input
+                            type="text"
+                            value={customAddonName}
+                            onChange={(e) => setCustomAddonName(e.target.value)}
+                            placeholder="Custom add-on (e.g. Nuts)"
+                            style={{ padding: '5px 7px', borderRadius: '6px', border: '1px solid #E4E7EC', fontSize: '11px' }}
+                          />
+                          <input
+                            type="number"
+                            min="0"
+                            value={customAddonPrice}
+                            onChange={(e) => setCustomAddonPrice(e.target.value)}
+                            placeholder="₹ Price"
+                            style={{ padding: '5px 6px', borderRadius: '6px', border: '1px solid #E4E7EC', fontSize: '11px' }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => addCustomAddon(item.id)}
+                            style={{ padding: '5px 9px', borderRadius: '6px', border: 'none', background: '#0F172A', color: '#FFFFFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                          >
+                            + Add
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )
+              })
+            )}
+          </div>
+
+          {/* Summary Rows */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12.5px', paddingTop: '8px', borderTop: '1px solid #EAECF0' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475467' }}>
+              <span>Sub total :</span>
+              <strong style={{ color: '#101828' }}>{formatPrice(subtotal)}</strong>
+            </div>
+
+            {takeawayExtraTotal > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#15803D' }}>
+                <span>Parcel extra :</span>
+                <strong>{formatPrice(takeawayExtraTotal)}</strong>
+              </div>
+            )}
+
+            {deliveryFee > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475467' }}>
+                <span>Delivery fee :</span>
+                <strong>{formatPrice(deliveryFee)}</strong>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#475467' }}>
+              <span>Extra Discount :</span>
+              {editingDiscount ? (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <input
+                    type="number"
+                    min="0"
+                    value={extraDiscount}
+                    onChange={(e) => setExtraDiscount(e.target.value)}
+                    style={{ width: '68px', padding: '3px 6px', borderRadius: '6px', border: '1px solid #FF6B00', fontSize: '12px', textAlign: 'right' }}
+                    autoFocus
+                    onBlur={() => setEditingDiscount(false)}
+                    onKeyDown={(e) => e.key === 'Enter' && setEditingDiscount(false)}
+                  />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setEditingDiscount(true)}
+                  style={{ background: 'none', border: 'none', padding: 0, display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer', color: safeDiscount > 0 ? '#16A34A' : '#101828', fontWeight: 700, fontSize: '12.5px' }}
+                >
+                  <Pencil size={11} color="#667085" />
+                  {safeDiscount > 0 ? `-${formatPrice(safeDiscount)}` : formatPrice(0)}
+                </button>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '16px', fontWeight: 800, color: '#101828', paddingTop: '6px', borderTop: '1px dashed #E4E7EC' }}>
+              <span>Total :</span>
+              <span>{formatPrice(grandTotal)}</span>
+            </div>
+          </div>
+
+          {/* 4-Button PetPooja / RestroBit Action Grid */}
+          <div className="pos-action-grid">
             <button
               type="button"
-              id="pos-pinelabs-charge-btn"
               disabled={submitting || cartItems.length === 0}
-              style={{
-                width: '100%',
-                padding: '14px',
-                fontSize: '14px',
-                fontWeight: 900,
-                borderRadius: 'var(--radius-pill)',
-                border: '2px solid #005BAA',
-                background: cartItems.length === 0 || submitting
-                  ? '#E0E0E0'
-                  : 'linear-gradient(135deg, #005BAA, #003F7D)',
-                color: cartItems.length === 0 || submitting ? '#999' : '#FFFFFF',
-                cursor: cartItems.length === 0 || submitting ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                boxShadow: '0 6px 20px rgba(0,91,170,0.3)',
-                transition: 'all 0.2s',
-              }}
-              onClick={handlePineLabsPayment}
+              className="pos-btn pos-btn--navy"
+              onClick={() => handleCheckoutBill({ holdBill: true })}
             >
-              <span style={{ fontSize: '1.3rem' }}>🏦</span>
-              {submitting ? 'Connecting to Terminal...' : `Charge Pine Labs Terminal (${formatPrice(grandTotal)})`}
+              <ChefHat size={14} /> KOT &amp; Print
             </button>
-          ) : (
             <button
               type="button"
               disabled={submitting || cartItems.length === 0}
-              className="btn btn--gold btn--full"
-              style={{ padding: '14px', fontSize: '14px', fontWeight: 900 }}
-              onClick={() => handleCheckoutBill({ holdBill: false })}
+              className="pos-btn pos-btn--outline"
+              onClick={() => handleCheckoutBill({ holdBill: true })}
             >
-              {submitting ? 'Generating Bill...' : `✓ Complete Bill & Create Account (${formatPrice(grandTotal)})`}
+              <FileText size={14} /> Draft
             </button>
-          )}
+            <button
+              type="button"
+              disabled={submitting || cartItems.length === 0}
+              className="pos-btn pos-btn--orange"
+              onClick={openPaymentModal}
+            >
+              <Wallet size={14} /> Bill &amp; Payment
+            </button>
+            <button
+              type="button"
+              disabled={submitting || cartItems.length === 0}
+              className="pos-btn pos-btn--green"
+              onClick={() => handleCheckoutBill({ holdBill: false, quickPrint: true })}
+            >
+              <Printer size={14} /> Bill &amp; Print
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      {/* ─── MOBILE STICKY BOTTOM BAR (< 1024px) ─── */}
+      <div className="pos-mobile-bar">
+        <div onClick={() => setMobileCartOpen(true)} style={{ cursor: 'pointer', minWidth: 0 }}>
+          <div style={{ fontSize: '11.5px', color: '#667085', fontWeight: 700 }}>
+            {totalCartQty} {totalCartQty === 1 ? 'Item' : 'Items'} &bull; {orderType === 'DINE_IN' ? tableNo : orderType === 'PICKUP' ? 'Parcel' : 'Delivery'}
+          </div>
+          <div style={{ fontSize: '17px', fontWeight: 800, color: '#101828' }}>
+            {formatPrice(grandTotal)}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: '8px' }}>
           <button
             type="button"
-            disabled={submitting || cartItems.length === 0}
-            className="btn btn--outline btn--full"
-            style={{ padding: '12px', fontSize: '13px', fontWeight: 900, borderColor: '#2E6F40', color: '#2E6F40', marginTop: '8px' }}
-            onClick={() => handleCheckoutBill({ holdBill: true })}
+            className="pos-btn pos-btn--outline"
+            style={{ padding: '9px 14px' }}
+            onClick={() => setMobileCartOpen(true)}
           >
-            Hold Bill & Send to KOT ({formatPrice(grandTotal)})
+            View Bill
+          </button>
+          <button
+            type="button"
+            disabled={cartItems.length === 0 || submitting}
+            className="pos-btn pos-btn--orange"
+            style={{ padding: '9px 16px' }}
+            onClick={openPaymentModal}
+          >
+            Pay &rarr;
           </button>
         </div>
       </div>
 
+      {/* ─── COLLECT PAYMENT MODAL (Matching Image 2) ─── */}
+      {payModalOpen && (
+        <div className="pos-pay-overlay" onClick={() => setPayModalOpen(false)}>
+          <div className="pos-pay-modal" onClick={(e) => e.stopPropagation()}>
+            {/* Header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Wallet size={20} color="#101828" />
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#101828' }}>
+                  Collect Payment
+                </h3>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: '11px', color: '#667085', fontWeight: 600 }}>
+                  {orderType === 'DINE_IN' ? tableNo : orderType}
+                </div>
+                <div style={{ fontSize: '16px', fontWeight: 800, color: '#FF6B00' }}>
+                  {formatPrice(grandTotal)}
+                </div>
+              </div>
+            </div>
+
+            {/* Customer Mobile & Name inside Collect Payment Modal */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '12px' }}>
+              <input
+                type="tel"
+                value={customerMobile}
+                onChange={(e) => {
+                  setIsWalkInGuest(false)
+                  setCustomerMobile(e.target.value)
+                }}
+                placeholder="Customer Mobile (10-digit)"
+                style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #E4E7EC', fontSize: '12px', background: '#F9FAFB' }}
+              />
+              <input
+                type="text"
+                value={customerName}
+                onChange={(e) => {
+                  setIsWalkInGuest(false)
+                  setCustomerName(e.target.value)
+                }}
+                placeholder="Customer Name"
+                style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #E4E7EC', fontSize: '12px', background: '#F9FAFB' }}
+              />
+            </div>
+
+            {/* Full Payment | Split Bill Tabs */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '14px' }}>
+              <button
+                type="button"
+                onClick={() => setIsSplitPayment(false)}
+                className="pos-btn"
+                style={{
+                  background: !isSplitPayment ? '#FF6B00' : '#F2F4F7',
+                  color: !isSplitPayment ? '#FFFFFF' : '#344054',
+                }}
+              >
+                Full Payment
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsSplitPayment(true)}
+                className="pos-btn"
+                style={{
+                  background: isSplitPayment ? '#0F172A' : '#F2F4F7',
+                  color: isSplitPayment ? '#FFFFFF' : '#344054',
+                }}
+              >
+                Split Bill
+              </button>
+            </div>
+
+            {!isSplitPayment ? (
+              <>
+                {/* 4 Payment Method Cards */}
+                <div className="pos-pay-methods">
+                  {[
+                    { id: 'CASH', label: 'Cash', icon: Banknote },
+                    { id: 'CARD', label: 'Card', icon: CreditCard },
+                    { id: 'UPI', label: 'UPI', icon: QrCode },
+                    { id: 'PINE_LABS', label: 'Pine Labs', icon: Landmark },
+                  ].map((m) => {
+                    const Icon = m.icon
+                    const active = paymentMethod === m.id
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setPaymentMethod(m.id)}
+                        className={`pos-pay-method-btn ${active ? 'pos-pay-method-btn--active' : ''}`}
+                      >
+                        <Icon size={18} strokeWidth={2} />
+                        <span>{m.label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {/* Tendered Amount Box */}
+                <div
+                  style={{
+                    border: '1.5px solid #E4E7EC',
+                    borderRadius: '12px',
+                    padding: '10px 14px',
+                    textAlign: 'center',
+                    fontSize: '1.35rem',
+                    fontWeight: 800,
+                    color: '#101828',
+                    background: '#F9FAFB',
+                    marginBottom: '12px',
+                  }}
+                >
+                  ₹ {tenderedInput || '0'}
+                </div>
+
+                {/* Summary Details */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12.5px', marginBottom: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475467' }}>
+                    <span>Total Bill</span>
+                    <strong style={{ color: '#101828' }}>{formatPrice(grandTotal)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475467' }}>
+                    <span>Amount Paid:</span>
+                    <strong style={{ color: '#101828' }}>{formatPrice(amountPaidNum)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: dueOrChange >= 0 ? '#16A34A' : '#DC2626', fontWeight: 700 }}>
+                    <span>{dueOrChange >= 0 ? 'Change Return' : 'Due Amount'}</span>
+                    <span>{formatPrice(Math.abs(dueOrChange))}</span>
+                  </div>
+                </div>
+
+                {/* Quick Cash Denominations */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
+                  {[
+                    { label: 'Exact', val: Math.round(grandTotal) },
+                    { label: '₹100', val: 100 },
+                    { label: '₹200', val: 200 },
+                    { label: '₹500', val: 500 },
+                  ].map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      onClick={() => setTenderedInput(String(chip.val))}
+                      style={{
+                        padding: '7px 4px',
+                        borderRadius: '8px',
+                        border: '1px solid #EAECF0',
+                        background: '#FFFFFF',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        color: '#344054',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Numeric Keypad */}
+                <div className="pos-keypad">
+                  {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'BACK'].map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className="pos-keypad-btn"
+                      onClick={() => handleKeypadPress(k)}
+                    >
+                      {k === 'BACK' ? '⌫' : k}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              /* Split Bill Mode */
+              <div style={{ background: '#F9FAFB', borderRadius: '12px', padding: '14px', border: '1px solid #EAECF0', display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '12px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                  {[
+                    ['Cash (₹)', splitCash, setSplitCash],
+                    ['UPI (₹)', splitUpi, setSplitUpi],
+                    ['Card (₹)', splitCard, setSplitCard],
+                  ].map(([label, value, setter]) => (
+                    <label key={label} style={{ fontSize: '11.5px', fontWeight: 700, color: '#344054' }}>
+                      {label}
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={value}
+                        onChange={(e) => setter(e.target.value)}
+                        placeholder="0"
+                        style={{ width: '100%', marginTop: '4px', padding: '9px', borderRadius: '8px', border: '1px solid #D0D5DD', fontSize: '13px', fontWeight: 700 }}
+                      />
+                    </label>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', fontWeight: 700, color: Math.abs(splitBalance) < 0.01 ? '#16A34A' : '#DC2626' }}>
+                  <span>Split: {formatPrice(splitTotal)} | Balance: {formatPrice(splitBalance)}</span>
+                  <button
+                    type="button"
+                    className="pos-action-pill"
+                    style={{ padding: '5px 10px', fontSize: '11px' }}
+                    onClick={() => setSplitCash(Math.max(0, splitBalance + Number(splitCash || 0)).toFixed(0))}
+                  >
+                    Fill Cash
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Modal Footer */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: '10px', marginTop: '16px' }}>
+              <button
+                type="button"
+                className="pos-btn pos-btn--outline"
+                onClick={() => setPayModalOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                className="pos-btn pos-btn--orange"
+                onClick={() => {
+                  if (!isSplitPayment && paymentMethod === 'PINE_LABS') {
+                    handlePineLabsPayment()
+                  } else {
+                    handleCheckoutBill({ holdBill: false })
+                  }
+                }}
+              >
+                {submitting ? 'Processing...' : !isSplitPayment && paymentMethod === 'PINE_LABS' ? 'Charge Pine Labs' : 'Complete Payment'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ─── PINE LABS TERMINAL WAITING MODAL ─── */}
       {pinelabsState && (
-        <div
-          className="cart-drawer-overlay"
-          style={{ backdropFilter: 'blur(6px)' }}
-        >
+        <div className="cart-drawer-overlay" style={{ backdropFilter: 'blur(6px)' }}>
           <div
             className="product-modal"
             style={{
               maxWidth: '420px',
-              padding: '36px 30px',
+              padding: '32px 26px',
               textAlign: 'center',
               background: pinelabsState === 'approved'
                 ? 'linear-gradient(135deg, #E8F7EE, #FFFFFF)'
@@ -1015,191 +1573,75 @@ export default function AdminPOSPage() {
                 ? 'linear-gradient(135deg, #FEE8E8, #FFFFFF)'
                 : '#FFFFFF',
               border: pinelabsState === 'approved'
-                ? '2px solid #2E6F40'
+                ? '2px solid #16A34A'
                 : pinelabsState === 'failed'
-                ? '2px solid #BA1B1B'
+                ? '2px solid #DC2626'
                 : '2px solid #005BAA',
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* State Icon */}
-            <div style={{ fontSize: '3.5rem', marginBottom: '10px', lineHeight: 1 }}>
+            <div style={{ fontSize: '3.2rem', marginBottom: '10px', lineHeight: 1 }}>
               {pinelabsState === 'approved' ? '✅' : pinelabsState === 'failed' ? '❌' : '🏦'}
             </div>
-
-            {/* Title */}
-            <h2 style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: '1.3rem',
-              color: pinelabsState === 'approved' ? '#2E6F40'
-                : pinelabsState === 'failed' ? '#BA1B1B'
-                : '#005BAA',
-              marginBottom: '6px',
-            }}>
-              {pinelabsState === 'approved'
-                ? 'Payment Approved! 🎉'
-                : pinelabsState === 'failed'
-                ? 'Payment Failed'
-                : 'Waiting for Terminal...'}
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: pinelabsState === 'approved' ? '#16A34A' : pinelabsState === 'failed' ? '#DC2626' : '#005BAA', marginBottom: '6px' }}>
+              {pinelabsState === 'approved' ? 'Payment Approved!' : pinelabsState === 'failed' ? 'Payment Failed' : 'Waiting for Terminal...'}
             </h2>
-
-            {/* Amount */}
-            <div style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--cocoa-dark)', marginBottom: '16px' }}>
+            <div style={{ fontSize: '1.85rem', fontWeight: 800, color: '#101828', marginBottom: '14px' }}>
               {formatPrice(grandTotal)}
             </div>
 
-            {/* Waiting Spinner + Instructions */}
             {pinelabsState === 'waiting' && (
               <>
-                {/* Animated pulse ring */}
-                <div style={{ position: 'relative', width: '60px', height: '60px', margin: '0 auto 16px' }}>
-                  <div style={{
-                    position: 'absolute', inset: 0, borderRadius: '50%',
-                    border: '3px solid #005BAA',
-                    animation: 'pinelabs-pulse 1.4s ease-in-out infinite',
-                  }} />
-                  <div style={{
-                    position: 'absolute', inset: '8px', borderRadius: '50%',
-                    border: '3px solid rgba(0,91,170,0.4)',
-                    animation: 'pinelabs-pulse 1.4s ease-in-out 0.5s infinite',
-                  }} />
-                  <div style={{
-                    position: 'absolute', inset: '20px', borderRadius: '50%',
-                    background: '#005BAA',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    color: '#FFF', fontSize: '10px', fontWeight: 900,
-                  }}>
-                    💳
-                  </div>
-                </div>
-
-                <style>{`
-                  @keyframes pinelabs-pulse {
-                    0%, 100% { transform: scale(1); opacity: 1; }
-                    50% { transform: scale(1.18); opacity: 0.5; }
-                  }
-                `}</style>
-
-                <div style={{
-                  background: '#EEF4FB',
-                  borderRadius: '12px',
-                  padding: '14px 16px',
-                  marginBottom: '16px',
-                  textAlign: 'left',
-                  fontSize: '13px',
-                  lineHeight: 1.6,
-                  color: '#003F7D',
-                }}>
-                  <div style={{ fontWeight: 800, marginBottom: '6px', display: 'flex', gap: '6px', alignItems: 'center' }}>
-                    <span>📟</span> Ask the customer to:
-                  </div>
-                  <ol style={{ margin: '0 0 0 16px', padding: 0 }}>
+                <div style={{ background: '#EEF4FB', borderRadius: '12px', padding: '12px 14px', marginBottom: '14px', textAlign: 'left', fontSize: '13px', lineHeight: 1.6, color: '#003F7D' }}>
+                  <strong>Ask the customer to:</strong>
+                  <ol style={{ margin: '4px 0 0 16px', padding: 0 }}>
                     <li>Look at the Pine Labs terminal</li>
                     <li>Tap, swipe, or insert their card</li>
                     <li>Enter PIN if prompted</li>
                   </ol>
                 </div>
-
                 {pinelabsPtrid && (
-                  <div style={{
-                    background: '#F5F5F5',
-                    borderRadius: '8px',
-                    padding: '8px 12px',
-                    marginBottom: '14px',
-                    fontSize: '11px',
-                    color: '#666',
-                    fontFamily: 'monospace',
-                    wordBreak: 'break-all',
-                  }}>
+                  <div style={{ background: '#F5F5F5', borderRadius: '8px', padding: '7px 10px', marginBottom: '12px', fontSize: '11px', color: '#666', fontFamily: 'monospace', wordBreak: 'break-all' }}>
                     <strong>PTRID:</strong> {pinelabsPtrid}
                   </div>
                 )}
-
-                <button
-                  type="button"
-                  onClick={cancelPinelabs}
-                  style={{
-                    width: '100%',
-                    padding: '11px',
-                    background: 'none',
-                    border: '1px solid #BA1B1B',
-                    borderRadius: 'var(--radius-pill)',
-                    color: '#BA1B1B',
-                    fontWeight: 800,
-                    fontSize: '13px',
-                    cursor: 'pointer',
-                  }}
-                >
-                  ✕ Cancel & Use Another Method
+                <button type="button" onClick={cancelPinelabs} className="pos-btn pos-btn--outline" style={{ width: '100%', color: '#DC2626', borderColor: '#FCA5A5' }}>
+                  ✕ Cancel &amp; Use Another Method
                 </button>
               </>
             )}
 
-            {/* Approved State */}
             {pinelabsState === 'approved' && (
-              <div style={{
-                background: '#E2F0E6',
-                borderRadius: '12px',
-                padding: '14px',
-                color: '#2E6F40',
-                fontWeight: 800,
-                fontSize: '13px',
-              }}>
+              <div style={{ background: '#ECFDF3', borderRadius: '12px', padding: '12px', color: '#15803D', fontWeight: 700, fontSize: '13px' }}>
                 Terminal approved! Creating order record...
               </div>
             )}
 
-            {/* Failed State */}
             {pinelabsState === 'failed' && (
               <>
-                <div style={{
-                  background: '#FDECEA',
-                  borderRadius: '12px',
-                  padding: '12px 14px',
-                  color: '#BA1B1B',
-                  fontSize: '13px',
-                  marginBottom: '14px',
-                  textAlign: 'left',
-                }}>
+                <div style={{ background: '#FEF2F2', borderRadius: '12px', padding: '12px', color: '#DC2626', fontSize: '13px', marginBottom: '12px', textAlign: 'left' }}>
                   <strong>Error:</strong> {pinelabsError || 'Transaction failed.'}
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button
                     type="button"
-                    style={{
-                      flex: 1,
-                      padding: '11px',
-                      background: 'linear-gradient(135deg, #005BAA, #003F7D)',
-                      border: 'none',
-                      borderRadius: 'var(--radius-pill)',
-                      color: '#FFF',
-                      fontWeight: 900,
-                      fontSize: '13px',
-                      cursor: 'pointer',
-                    }}
+                    className="pos-btn pos-btn--navy"
+                    style={{ flex: 1 }}
                     onClick={() => {
                       cancelPinelabs()
                       setTimeout(() => handlePineLabsPayment(), 100)
                     }}
                   >
-                    🔄 Retry Pine Labs
+                    Retry Pine Labs
                   </button>
                   <button
                     type="button"
-                    style={{
-                      flex: 1,
-                      padding: '11px',
-                      background: 'none',
-                      border: '1px solid #666',
-                      borderRadius: 'var(--radius-pill)',
-                      color: '#444',
-                      fontWeight: 800,
-                      fontSize: '13px',
-                      cursor: 'pointer',
-                    }}
+                    className="pos-btn pos-btn--outline"
+                    style={{ flex: 1 }}
                     onClick={() => {
                       cancelPinelabs()
                       setPaymentMethod('CASH')
+                      setPayModalOpen(true)
                     }}
                   >
                     Switch to Cash
@@ -1214,63 +1656,225 @@ export default function AdminPOSPage() {
       {/* ─── SUCCESS & ACCOUNT ACTIVATION MODAL ─── */}
       {completedData && (
         <div className="cart-drawer-overlay" onClick={() => setCompletedData(null)}>
-          <div
-            className="product-modal"
-            style={{ maxWidth: '440px', padding: '30px', textAlign: 'center' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <span style={{ fontSize: '2.5rem', display: 'block', marginBottom: '6px' }}>🎉</span>
-            <span className="section-label">{completedData.holdBill ? 'BILL HELD & SENT TO KOT' : 'BILL SETTLED & ACCOUNT ACTIVATED'}</span>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.4rem', color: 'var(--cocoa-dark)', margin: '4px 0 10px' }}>
+          <div className="product-modal" style={{ maxWidth: '420px', padding: '26px', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+            <span style={{ fontSize: '2.3rem', display: 'block', marginBottom: '6px' }}>🎉</span>
+            <span className="section-label">{completedData.holdBill ? 'BILL HELD & SENT TO KOT' : 'BILL SETTLED'}</span>
+            <h2 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#101828', margin: '4px 0 12px' }}>
               {completedData.holdBill ? `KOT ${completedData.kot?.kot_number || ''}` : `Invoice ${completedData.invoice?.invoice_number}`}
             </h2>
 
-            <div style={{ background: '#FAF0E4', padding: '12px', borderRadius: '14px', marginBottom: '16px', fontSize: '13px', textAlign: 'left' }}>
+            <div style={{ background: '#F8F9FB', border: '1px solid #EAECF0', padding: '12px', borderRadius: '12px', marginBottom: '14px', fontSize: '13px', textAlign: 'left' }}>
               <div><strong>Customer:</strong> {completedData.customer?.name || customerName || 'Walk-in Guest'}</div>
               <div><strong>Mobile:</strong> {completedData.customer?.mobile || customerMobile || '—'}</div>
-              <div><strong>Royalty Member:</strong> <span style={{ color: 'var(--caramel)', fontWeight: 800 }}>{completedData.customer?.royalty_id || 'CDR-ACTIVE'}</span></div>
-              <div style={{ color: '#2E6F40', fontWeight: 800, marginTop: '4px' }}>
-                👑 Earned +{completedData.invoice?.royalty_points_earned || 0} Royalty Points on this bill!
+              <div style={{ color: '#15803D', fontWeight: 700, marginTop: '4px' }}>
+                👑 Earned +{completedData.invoice?.royalty_points_earned || 0} Royalty Points
               </div>
             </div>
 
-            {/* Customer Login Credentials Notice */}
             {completedData.customer?.mobile && completedData.customer.mobile !== '9999999999' && (
-              <div style={{ background: '#E2F0E6', border: '1px solid #2E6F40', borderRadius: '14px', padding: '12px 14px', marginBottom: '16px', fontSize: '13px', textAlign: 'left' }}>
-                <div style={{ fontWeight: 800, color: '#2E6F40', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span>📱</span> Online Account Login Credentials:
-                </div>
-                <div style={{ color: 'var(--cocoa-dark)' }}>• <strong>Username:</strong> {completedData.customer.mobile}</div>
-                <div style={{ color: 'var(--cocoa-dark)' }}>• <strong>1st Time Password:</strong> {completedData.customer.mobile}</div>
-                <div style={{ fontSize: '11px', color: '#2E6F40', marginTop: '6px', lineHeight: 1.4 }}>
-                  Customer can log in to view points, redeem rewards, and change their password anytime in their profile.
-                </div>
+              <div style={{ background: '#ECFDF3', border: '1px solid #BBF7D0', borderRadius: '12px', padding: '10px 12px', marginBottom: '14px', fontSize: '12.5px', textAlign: 'left', color: '#15803D' }}>
+                <strong>Account Login:</strong> {completedData.customer.mobile} (Password: {completedData.customer.mobile})
               </div>
             )}
 
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               <button
                 type="button"
                 disabled={completedData.holdBill}
-                className="btn btn--gold btn--full"
-                style={{ padding: '12px', fontSize: '13px' }}
+                className="pos-btn pos-btn--green"
                 onClick={() => {
                   setAutoPrintInvoice(true)
                   setActiveInvoiceNumber(completedData.invoice.invoice_number)
                   setCompletedData(null)
                 }}
               >
-                🧾 Print Receipt
+                <Printer size={14} /> Print Receipt
               </button>
               <button
                 type="button"
-                className="btn btn--outline btn--full"
-                style={{ padding: '12px', fontSize: '13px' }}
+                className="pos-btn pos-btn--orange"
                 onClick={() => setCompletedData(null)}
               >
                 + Next POS Bill
               </button>
             </div>
+            {completedData.order?.id && (
+              <button
+                type="button"
+                className="pos-btn pos-btn--outline"
+                style={{ width: '100%', marginTop: '8px' }}
+                onClick={() => {
+                  const idToEdit = completedData.order.id
+                  setCompletedData(null)
+                  loadOrderForEdit(idToEdit)
+                }}
+              >
+                <Pencil size={13} /> Edit This Bill
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ─── RECENT & HOLD BILLS QUICK EDIT MODAL ─── */}
+      {recentBillsOpen && (
+        <div className="pos-pay-overlay" onClick={() => setRecentBillsOpen(false)}>
+          <div className="pos-pay-modal" style={{ maxWidth: '560px' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#101828' }}>
+                Edit Recent or Hold Bills
+              </h3>
+              <button type="button" onClick={() => setRecentBillsOpen(false)} style={{ background: '#F2F4F7', border: 'none', width: '30px', height: '30px', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                <X size={16} />
+              </button>
+            </div>
+
+            {loadingRecentBills ? (
+              <div style={{ padding: '28px', textAlign: 'center', color: '#667085', fontSize: '13px' }}>Loading bills...</div>
+            ) : recentBills.length === 0 ? (
+              <div style={{ padding: '28px', textAlign: 'center', color: '#667085', fontSize: '13px' }}>No recent or hold bills found.</div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '62vh', overflowY: 'auto' }}>
+                {recentBills.map((bill) => (
+                  <div
+                    key={bill.id}
+                    style={{
+                      border: '1px solid #EAECF0',
+                      borderRadius: '12px',
+                      padding: '10px 12px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '10px',
+                      background: bill._isHold || bill.payment_status === 'PENDING' ? '#FFF7ED' : '#FFFFFF',
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: '13px', color: '#101828' }}>{bill.order_number}</strong>
+                        <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', background: bill.payment_status === 'PAID' ? '#ECFDF3' : '#FEF3C7', color: bill.payment_status === 'PAID' ? '#15803D' : '#B45309' }}>
+                          {bill.payment_status === 'PAID' ? 'PAID' : 'HOLD / UNPAID'}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#667085', marginTop: '2px' }}>
+                        {bill.customer_name} &bull; {bill.order_type === 'PICKUP' ? 'Parcel' : bill.order_type} &bull; <strong style={{ color: '#101828' }}>{formatPrice(bill.total_amount)}</strong>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="pos-action-pill pos-action-pill--primary"
+                      style={{ padding: '6px 12px', fontSize: '12px' }}
+                      onClick={() => loadOrderForEdit(bill.id)}
+                    >
+                      <Pencil size={12} /> Edit
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Online Web Orders Modal */}
+      {onlineOrdersOpen && (
+        <div className="cart-drawer-overlay" onClick={() => setOnlineOrdersOpen(false)} style={{ alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: 'min(100%, 620px)', background: '#FFFFFF', borderRadius: '20px', padding: '20px', boxShadow: '0 24px 54px rgba(15, 23, 42, 0.2)' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#101828' }}>
+                  🌐 Online Web Orders
+                </h3>
+                <div style={{ fontSize: '12px', color: '#667085' }}>
+                  Accept customer web orders and send directly to Kitchen KOT
+                </div>
+              </div>
+              <button type="button" onClick={() => setOnlineOrdersOpen(false)} style={{ background: '#F2F4F7', border: 'none', width: '30px', height: '30px', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                <X size={16} />
+              </button>
+            </div>
+
+            {loadingOnlineOrders ? (
+              <div style={{ padding: '28px', textAlign: 'center', color: '#667085', fontSize: '13px' }}>Loading online orders...</div>
+            ) : onlineOrders.length === 0 ? (
+              <div style={{ padding: '28px', textAlign: 'center', color: '#667085', fontSize: '13px' }}>No online web orders yet.</div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '62vh', overflowY: 'auto' }}>
+                {onlineOrders.map((ord) => {
+                  const needsAccept = ord.status === 'NEW' || ord.status === 'CONFIRMED'
+                  return (
+                    <div
+                      key={ord.id}
+                      style={{
+                        border: needsAccept ? '1.5px solid #FF6B00' : '1px solid #EAECF0',
+                        borderRadius: '14px',
+                        padding: '12px 14px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '12px',
+                        flexWrap: 'wrap',
+                        background: needsAccept ? '#FFF7ED' : '#FFFFFF',
+                      }}
+                    >
+                      <div style={{ minWidth: 0, flex: '1 1 240px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <strong style={{ fontSize: '13.5px', color: '#101828' }}>{ord.order_number}</strong>
+                          <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: needsAccept ? '#FEF3C7' : '#ECFDF3', color: needsAccept ? '#B45309' : '#15803D' }}>
+                            {ord.status.replace(/_/g, ' ')}
+                          </span>
+                          <span style={{ fontSize: '11px', fontWeight: 700, color: '#4F46E5' }}>
+                            {ord.order_type}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#475467', marginTop: '3px' }}>
+                          {ord.customer_name} ({ord.customer_mobile}) &bull; <strong style={{ color: '#101828' }}>{formatPrice(ord.total_amount)}</strong> ({ord.payment_status})
+                        </div>
+                        <div style={{ fontSize: '11.5px', color: '#667085', marginTop: '3px' }}>
+                          {ord.items?.map((i) => `${i.quantity}× ${i.product_name_snapshot}`).join(', ')}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                        {needsAccept ? (
+                          <button
+                            type="button"
+                            className="pos-btn pos-btn--green"
+                            style={{ padding: '7px 12px', fontSize: '12px' }}
+                            onClick={() => acceptOnlineOrderToKot(ord)}
+                          >
+                            ✓ Accept &amp; Send to KOT
+                          </button>
+                        ) : (
+                          <Link
+                            to="/admin/kot"
+                            className="pos-action-pill"
+                            style={{ padding: '6px 10px', fontSize: '11.5px' }}
+                            onClick={() => setOnlineOrdersOpen(false)}
+                          >
+                            View in KOT
+                          </Link>
+                        )}
+                        <button
+                          type="button"
+                          className="pos-action-pill"
+                          style={{ padding: '6px 10px', fontSize: '11.5px' }}
+                          onClick={() => {
+                            setOnlineOrdersOpen(false)
+                            loadOrderForEdit(ord.id)
+                          }}
+                        >
+                          <Pencil size={12} /> Edit
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}

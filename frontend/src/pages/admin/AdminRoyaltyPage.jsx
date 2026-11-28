@@ -43,20 +43,21 @@ export default function AdminRoyaltyPage() {
   }, [directionFilter, typeFilter, search])
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div className="pos-topbar">
         <div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.8rem', color: 'var(--cocoa-dark)', margin: 0 }}>
-            Royalty Points Ledger &amp; Audit Trail
-          </h1>
-          <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--text-muted)' }}>
-            Audit log of all point credits, debits, reward redemptions, and manual adjustments.
-          </p>
+          <h1 className="pos-topbar__title">Royalty Points Ledger &amp; Audit Trail</h1>
+          <div className="pos-topbar__crumb">Dashboard &bull; Point Credits, Debits &amp; Redemptions</div>
+        </div>
+        <div className="pos-topbar__actions">
+          <button type="button" className="pos-action-pill" onClick={loadTransactions}>
+            ↻ Refresh
+          </button>
         </div>
       </div>
 
       {/* Filter Bar */}
-      <div style={{ background: '#FFFFFF', padding: '18px 24px', borderRadius: '16px', border: '1px solid rgba(61,37,30,0.1)', marginBottom: '24px', display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="admin-card" style={{ padding: '14px 18px', display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
         <input
           type="text"
           value={search}

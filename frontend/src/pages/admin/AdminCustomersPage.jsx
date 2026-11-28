@@ -159,19 +159,20 @@ export default function AdminCustomersPage() {
       
       {/* ─── STATIC TOP SECTION ─── */}
       <div style={{ flexShrink: 0 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+        <div className="pos-topbar" style={{ marginBottom: '14px' }}>
           <div>
-            <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.7rem', color: 'var(--cocoa-dark)', margin: 0 }}>
-              Customers &amp; Royalty Accounts
-            </h1>
-            <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>
-              Manage registered customers, view digital Royalty IDs, points balances, and perform audited point adjustments.
-            </p>
+            <h1 className="pos-topbar__title">Customers &amp; Royalty Accounts</h1>
+            <div className="pos-topbar__crumb">Dashboard &bull; Loyalty Members, Points &amp; QR Passes</div>
+          </div>
+          <div className="pos-topbar__actions">
+            <button type="button" className="pos-action-pill" onClick={loadCustomers}>
+              ↻ Refresh
+            </button>
           </div>
         </div>
 
         {/* Search Bar */}
-        <div style={{ background: '#FFFFFF', padding: '12px 18px', borderRadius: '14px', border: '1px solid rgba(61,37,30,0.1)', marginBottom: '14px' }}>
+        <div className="admin-card" style={{ padding: '12px 16px', marginBottom: '14px' }}>
           <input
             type="text"
             value={search}

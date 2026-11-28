@@ -2,7 +2,7 @@ import express from 'express'
 import crypto from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { Customer, RoyaltyMember, Order, Invoice } from '../models/index.js'
-import { createOrder, updateOrderStatus, getOrderById } from '../services/orderService.js'
+import { createOrder, updatePosOrder, updateOrderStatus, getOrderById } from '../services/orderService.js'
 import { generateCustomerQR } from '../services/qrService.js'
 import {
   initiateTransaction,
@@ -154,6 +154,7 @@ router.post('/orders', async (req, res) => {
       items,
       appliedRewardCode = null,
       applyFirstOrderOffer = false,
+      extraDiscount = 0,
       paymentMethod = 'CASH',
       paymentBreakdown = [],
       posStaffId = 'COUNTER-1',
@@ -212,6 +213,7 @@ router.post('/orders', async (req, res) => {
       items,
       appliedRewardCode,
       applyFirstOrderOffer,
+      extraDiscount,
       paymentMethod,
       paymentBreakdown,
       deferPayment: holdBill,
@@ -264,6 +266,86 @@ router.post('/orders', async (req, res) => {
     })
   } catch (err) {
     res.status(500).json({ error: err.message })
+  }
+})
+
+// Fetch full POS Order for editing (Hold Bill or Settled Bill)
+router.get('/orders/:id', async (req, res) => {
+  try {
+    const order = await getOrderById(req.params.id)
+    if (!order) return res.status(404).json({ error: 'Order not found' })
+    res.json({ success: true, order })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Update / Edit an existing POS Order (Hold Bill or Settled Bill)
+router.put('/orders/:id', async (req, res) => {
+  try {
+    const {
+      customerId,
+      customerName = 'Walk-in Guest',
+      customerMobile = '9999999999',
+      orderType = 'DINE_IN',
+      items,
+      extraDiscount = 0,
+      paymentMethod = 'CASH',
+      paymentBreakdown = [],
+      tableOrTokenNo = '',
+      notes = '',
+      autoComplete = false,
+      holdBill = false,
+    } = req.body
+
+    const cleanMobile = String(customerMobile || '').replace(/\D/g, '')
+    let finalCustomerId = customerId
+
+    if (cleanMobile.length === 10 && cleanMobile !== '9999999999' && !finalCustomerId) {
+      const existingCust = await Customer.findOne({ mobile: cleanMobile }).lean()
+      if (existingCust) finalCustomerId = existingCust.id
+    }
+
+    const updatedOrder = await updatePosOrder(req.params.id, {
+      customerId: finalCustomerId,
+      customerName,
+      customerMobile: cleanMobile.length === 10 ? cleanMobile : customerMobile,
+      orderType,
+      items,
+      extraDiscount,
+      paymentMethod,
+      paymentBreakdown,
+      deferPayment: holdBill,
+      autoComplete: !holdBill && autoComplete,
+      tableOrTokenNo,
+      notes,
+    })
+
+    let customerDetails = null
+    if (updatedOrder.customer_id) {
+      const c = await Customer.findOne({ id: updatedOrder.customer_id }).lean()
+      const m = await RoyaltyMember.findOne({ customer_id: updatedOrder.customer_id }).lean()
+      if (c) {
+        customerDetails = {
+          id: c.id,
+          name: c.name,
+          mobile: c.mobile,
+          royalty_id: m?.royalty_id || '',
+          current_points: m?.current_points || 0,
+        }
+      }
+    }
+
+    res.json({
+      success: true,
+      order: updatedOrder,
+      invoice: updatedOrder.invoice,
+      kot: updatedOrder.kot,
+      customer: customerDetails,
+    })
+  } catch (err) {
+    console.error('POS Order update error:', err)
+    res.status(400).json({ error: err.message })
   }
 })
 

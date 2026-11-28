@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { apiRequest } from '../../api/client'
 import { formatPrice } from '../../data/content'
 import InvoiceModal from '../../components/InvoiceModal'
@@ -79,37 +80,35 @@ export default function AdminHoldBillsPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+      <div className="pos-topbar">
         <div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.7rem', color: 'var(--cocoa-dark)', margin: 0 }}>
-            Hold Bills Dashboard
-          </h1>
-          <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>
-            Unpaid walk-in bills sent to KOT. Settle after kitchen marks the ticket completed.
-          </p>
+          <h1 className="pos-topbar__title">Hold Bills Dashboard</h1>
+          <div className="pos-topbar__crumb">Dashboard &bull; Unpaid Walk-in Bills &amp; KOT</div>
         </div>
-        <button type="button" className="btn btn--outline btn--sm" style={{ padding: '8px 14px', fontWeight: 800 }} onClick={loadBills}>
-          Refresh
-        </button>
+        <div className="pos-topbar__actions">
+          <button type="button" className="pos-action-pill" onClick={loadBills}>
+            ↻ Refresh
+          </button>
+        </div>
       </div>
 
       {error && (
-        <div style={{ background: '#FFF1F0', border: '1px solid #FFCCC7', borderRadius: '12px', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ color: '#CF1322', fontSize: '13px', fontWeight: 600 }}>⚠️ {error}</span>
-          <button type="button" className="btn btn--outline btn--sm" onClick={loadBills}>Retry</button>
+        <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '12px', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ color: '#DC2626', fontSize: '13px', fontWeight: 600 }}>⚠️ {error}</span>
+          <button type="button" className="pos-action-pill" onClick={loadBills}>Retry</button>
         </div>
       )}
 
-      <div className="table-responsive admin-scroll-panel admin-scroll-panel--lg" style={{ background: '#FFFFFF', borderRadius: '18px', border: '1px solid rgba(61,37,30,0.1)' }}>
+      <div className="table-responsive admin-scroll-panel admin-scroll-panel--lg" style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #EAECF0' }}>
         {loading ? (
-          <div style={{ padding: '60px', textAlign: 'center' }}>Loading held bills...</div>
+          <div style={{ padding: '60px', textAlign: 'center', color: '#667085' }}>Loading held bills...</div>
         ) : bills.length === 0 ? (
-          <div style={{ padding: '60px', textAlign: 'center', color: 'var(--text-muted)' }}>
+          <div style={{ padding: '60px', textAlign: 'center', color: '#667085' }}>
             No held bills pending payment.
           </div>
         ) : (
           <table className="admin-table" style={{ margin: 0, minWidth: '900px' }}>
-            <thead style={{ position: 'sticky', top: 0, background: '#FAF6F0', zIndex: 3 }}>
+            <thead style={{ position: 'sticky', top: 0, zIndex: 3 }}>
               <tr>
                 <th>Bill</th>
                 <th>Customer</th>
@@ -201,16 +200,25 @@ export default function AdminHoldBillsPage() {
                             ))}
                           </div>
                         )}
-                        <button
-                          type="button"
-                          className={kotDone ? 'btn btn--gold btn--sm' : 'btn btn--outline btn--sm'}
-                          disabled={!kotDone || settlingId === bill.id}
-                          style={{ padding: '7px 12px', fontSize: '12px', fontWeight: 900 }}
-                          onClick={() => settleBill(bill)}
-                          title={kotDone ? 'Settle payment and print bill' : 'Complete KOT before billing'}
-                        >
-                          {settlingId === bill.id ? 'Settling...' : 'Settle & Print'}
-                        </button>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                          <Link
+                            to={`/admin/pos?editOrderId=${bill.id}`}
+                            className="pos-action-pill"
+                            style={{ padding: '6px 10px', fontSize: '12px' }}
+                          >
+                            ✎ Open &amp; Edit Bill
+                          </Link>
+                          <button
+                            type="button"
+                            className={kotDone ? 'btn btn--gold btn--sm' : 'btn btn--outline btn--sm'}
+                            disabled={!kotDone || settlingId === bill.id}
+                            style={{ padding: '7px 12px', fontSize: '12px', fontWeight: 900 }}
+                            onClick={() => settleBill(bill)}
+                            title={kotDone ? 'Settle payment and print bill' : 'Complete KOT before billing'}
+                          >
+                            {settlingId === bill.id ? 'Settling...' : 'Settle & Print'}
+                          </button>
+                        </div>
                       </div>
                     </td>
                   </tr>

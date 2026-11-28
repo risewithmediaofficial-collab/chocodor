@@ -104,28 +104,25 @@ export default function AdminRewardsPage() {
   }
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div className="pos-topbar">
         <div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.8rem', color: 'var(--cocoa-dark)', margin: 0 }}>
-            Royalty Rewards &amp; Redemptions Manager
-          </h1>
-          <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--text-muted)' }}>
-            Configure points required for discount vouchers and track customer coupon redemptions.
-          </p>
+          <h1 className="pos-topbar__title">Royalty Rewards &amp; Redemptions Manager</h1>
+          <div className="pos-topbar__crumb">Dashboard &bull; Discount Vouchers &amp; Customer Redemptions</div>
         </div>
-
-        <button type="button" className="btn btn--gold btn--sm" onClick={() => setModalOpen(true)}>
-          + Create New Reward
-        </button>
+        <div className="pos-topbar__actions">
+          <button type="button" className="pos-action-pill pos-action-pill--primary" onClick={() => setModalOpen(true)}>
+            + Create New Reward
+          </button>
+        </div>
       </div>
 
       {/* Rewards Catalog */}
-      <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', color: 'var(--cocoa-dark)', marginBottom: '16px' }}>
+      <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#101828', margin: '4px 0 0' }}>
         Configured Reward Definitions
       </h3>
 
-      <div className="table-responsive admin-scroll-panel admin-scroll-panel--md" style={{ background: '#FFFFFF', borderRadius: '20px', border: '1px solid rgba(61,37,30,0.1)', marginBottom: '24px' }}>
+      <div className="table-responsive admin-scroll-panel admin-scroll-panel--md" style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #EAECF0' }}>
         {loading ? (
           <div style={{ padding: '40px', textAlign: 'center' }}>Loading rewards...</div>
         ) : (

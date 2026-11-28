@@ -629,7 +629,7 @@ export default function AccountPage() {
             {rewardsData.myRedemptions?.length === 0 ? (
               <p style={{ color: 'var(--text-muted)' }}>You have not redeemed any reward coupons yet.</p>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: '16px' }}>
                 {rewardsData.myRedemptions?.map((coupon) => (
                   <div key={coupon.id} style={{ background: coupon.isUsed ? '#F5F2EC' : '#FFFFFF', padding: '18px', borderRadius: '16px', border: '1px solid rgba(61,37,30,0.1)', opacity: coupon.isUsed ? 0.6 : 1 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>

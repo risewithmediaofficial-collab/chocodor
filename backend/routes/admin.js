@@ -49,6 +49,10 @@ function getEffectivePermissions(admin) {
   return DEFAULT_ROLE_PERMISSIONS[admin.role] || ['dashboard']
 }
 
+function isAdminRole(role) {
+  return role === 'SUPER_ADMIN' || role === 'ADMIN'
+}
+
 function superAdminOnly(req, res, next) {
   if (req.admin?.role !== 'SUPER_ADMIN') {
     return res.status(403).json({ error: 'Only super admin can manage staff access' })
@@ -197,9 +201,10 @@ router.get('/me', adminAuth, async (req, res) => {
 router.get('/staff', adminAuth, superAdminOnly, async (req, res) => {
   try {
     const today = new Date().toISOString().slice(0, 10)
+    const selectedDate = req.query.date || today
     const [staff, attendance] = await Promise.all([
       Admin.find().sort({ created_at: -1 }).lean(),
-      StaffAttendance.find().sort({ date: -1, created_at: -1 }).limit(120).lean(),
+      StaffAttendance.find().sort({ date: -1, created_at: -1 }).limit(300).lean(),
     ])
     res.json({
       staff: staff.map((member) => ({
@@ -213,8 +218,26 @@ router.get('/staff', adminAuth, superAdminOnly, async (req, res) => {
         createdAt: member.created_at,
       })),
       attendance,
-      today,
+      today: selectedDate,
+      serverToday: today,
     })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// Self attendance status & recent history for any logged-in non-admin staff member
+router.get('/staff/me/attendance', adminAuth, async (req, res) => {
+  try {
+    const today = new Date().toISOString().slice(0, 10)
+    if (isAdminRole(req.admin?.role)) {
+      return res.json({ today, exempt: true, attendance: null, history: [] })
+    }
+    const [todayRow, history] = await Promise.all([
+      StaffAttendance.findOne({ staff_id: req.admin.id, date: today }).lean(),
+      StaffAttendance.find({ staff_id: req.admin.id }).sort({ date: -1 }).limit(15).lean(),
+    ])
+    res.json({ today, exempt: false, attendance: todayRow || null, history })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -302,6 +325,9 @@ router.post('/staff/:id/attendance', adminAuth, async (req, res) => {
 
     const staff = await Admin.findOne({ id: targetStaffId }).lean()
     if (!staff) return res.status(404).json({ error: 'Staff not found' })
+    if (isAdminRole(staff.role)) {
+      return res.status(400).json({ error: 'Attendance is not required for Admin accounts' })
+    }
 
     const { action = 'CHECK_IN', date = new Date().toISOString().slice(0, 10), notes = '', status = 'PRESENT' } = req.body
     const now = new Date().toISOString()
@@ -313,7 +339,7 @@ router.post('/staff/:id/attendance', adminAuth, async (req, res) => {
         staff_id: staff.id,
         staff_name: staff.name,
         date,
-        check_in: action === 'CHECK_OUT' ? null : now,
+        check_in: action === 'CHECK_IN' ? now : null,
         check_out: action === 'CHECK_OUT' ? now : null,
         status,
         notes: notes.trim(),
@@ -400,15 +426,18 @@ router.get('/dashboard', adminAuth, async (req, res) => {
     const periodPointsIssued = periodPointAgg.length > 0 ? periodPointAgg[0].points : 0
 
     const recentOrders = await getLiveOrders({ fromDate: startDate, toDate: endDate, limit: 8 })
-    const [materials, stockMovements, operationsExpenses, purchases, wastage, staffCount, todayAttendance] = await Promise.all([
+    const [materials, stockMovements, operationsExpenses, purchases, wastage, trackableStaff, rawTodayAttendance] = await Promise.all([
       RawMaterial.find({ is_active: 1 }).sort({ name: 1 }).lean(),
       StockMovement.find().sort({ created_at: -1 }).limit(10).lean(),
       Expense.find({ date: { $gte: startDate, $lte: endDate } }).lean(),
       PurchaseEntry.find({ purchased_at: dateFilter }).lean(),
       WastageEntry.find({ wasted_at: dateFilter }).lean(),
-      Admin.countDocuments({ is_active: { $ne: 0 } }),
+      Admin.find({ is_active: { $ne: 0 }, role: { $nin: ['SUPER_ADMIN', 'ADMIN'] } }, { id: 1 }).lean(),
       StaffAttendance.find({ date: today }).lean(),
     ])
+    const trackableIds = new Set(trackableStaff.map((s) => s.id))
+    const staffCount = trackableStaff.length
+    const todayAttendance = rawTodayAttendance.filter((row) => trackableIds.has(row.staff_id))
 
     const lowStock = materials.filter((m) => Number(m.current_stock || 0) <= Number(m.min_stock || 0))
     const expenseTotal = operationsExpenses.reduce((sum, row) => sum + Number(row.amount || 0), 0)
@@ -431,6 +460,10 @@ router.get('/dashboard', adminAuth, async (req, res) => {
         paymentBreakdown[order.payment_method] += order.total_amount || 0
       }
     }
+
+    const makingCostTotal = periodOrders.reduce((sum, o) => sum + Number(o.making_cost_total || 0), 0)
+    const parcelCostTotal = periodOrders.reduce((sum, o) => sum + Number(o.parcel_cost_total || 0), 0)
+    const grossProfit = todaySales - makingCostTotal - parcelCostTotal
 
     res.json({
       todayOrders,
@@ -457,8 +490,11 @@ router.get('/dashboard', adminAuth, async (req, res) => {
       operationsSummary: {
         expenses: expenseTotal,
         purchases: purchaseTotal,
+        makingCost: makingCostTotal,
+        parcelCost: parcelCostTotal,
+        grossProfit,
         wastageQuantity: wastageCount,
-        estimatedProfit: todaySales - expenseTotal - purchaseTotal,
+        estimatedProfit: grossProfit - expenseTotal - purchaseTotal,
       },
       staffSummary: {
         activeStaff: staffCount,
@@ -479,8 +515,8 @@ router.get('/dashboard', adminAuth, async (req, res) => {
 // Orders List with polling support
 router.get('/orders', adminAuth, async (req, res) => {
   try {
-    const { since, status, search, fromDate, toDate, limit = 100 } = req.query
-    const orders = await getLiveOrders({ since, status, search, fromDate, toDate, limit: parseInt(limit, 10) })
+    const { since, status, source, search, fromDate, toDate, limit = 100 } = req.query
+    const orders = await getLiveOrders({ since, status, source, search, fromDate, toDate, limit: parseInt(limit, 10) })
     res.json({ orders, timestamp: new Date().toISOString() })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -802,6 +838,9 @@ router.get('/operations', adminAuth, async (req, res) => {
     for (const material of materials) materialMap[material.id] = material
     const todayOrderIds = new Set(orders.map((order) => order.id))
     const revenue = orders.reduce((sum, order) => sum + Number(order.total_amount || 0), 0)
+    const makingCostTotal = orders.reduce((sum, order) => sum + Number(order.making_cost_total || 0), 0)
+    const parcelCostTotal = orders.reduce((sum, order) => sum + Number(order.parcel_cost_total || 0), 0)
+    const grossProfit = revenue - makingCostTotal - parcelCostTotal
     const todayExpenses = expenses
       .filter((expense) => String(expense.date || '').startsWith(today))
       .reduce((sum, expense) => sum + Number(expense.amount || 0), 0)
@@ -823,9 +862,12 @@ router.get('/operations', adminAuth, async (req, res) => {
       profit: {
         date: today,
         revenue,
+        makingCost: makingCostTotal,
+        parcelCost: parcelCostTotal,
+        grossProfit,
         expenses: todayExpenses,
         purchases: todayPurchases,
-        estimatedProfit: revenue - todayExpenses - todayPurchases,
+        estimatedProfit: grossProfit - todayExpenses - todayPurchases,
         unitsSold,
       },
     })
@@ -1026,16 +1068,62 @@ router.post('/operations/feedback', adminAuth, async (req, res) => {
   }
 })
 
+async function syncProductMaterials(productId, makingMaterials, packingMaterials) {
+  if (makingMaterials === undefined && packingMaterials === undefined) return
+  await CategoryMaterial.deleteMany({ product_id: productId })
+  const now = new Date().toISOString()
+  const docs = []
+
+  for (const row of makingMaterials || []) {
+    if (!row.materialId || !(Number(row.quantity) > 0)) continue
+    docs.push({
+      id: `cm_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+      category_id: null,
+      product_id: productId,
+      material_id: row.materialId,
+      usage_type: 'MAKING',
+      quantity_per_item: Number(row.quantity),
+      created_at: now,
+    })
+  }
+  for (const row of packingMaterials || []) {
+    if (!row.materialId || !(Number(row.quantity) > 0)) continue
+    docs.push({
+      id: `cm_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+      category_id: null,
+      product_id: productId,
+      material_id: row.materialId,
+      usage_type: 'PACKING',
+      quantity_per_item: Number(row.quantity),
+      created_at: now,
+    })
+  }
+
+  if (docs.length > 0) {
+    await CategoryMaterial.insertMany(docs)
+  }
+}
+
 // Manage Products
 router.get('/products', adminAuth, async (req, res) => {
   try {
-    const categories = await Category.find().lean()
+    const [categories, products, productRecipes] = await Promise.all([
+      Category.find().lean(),
+      Product.find().sort({ name: 1 }).lean(),
+      CategoryMaterial.find({ product_id: { $ne: null } }).lean(),
+    ])
     const catMap = {}
     for (const c of categories) {
       catMap[c.id] = c.name
     }
 
-    const products = await Product.find().sort({ name: 1 }).lean()
+    const recipeByProduct = {}
+    for (const r of productRecipes) {
+      if (!recipeByProduct[r.product_id]) recipeByProduct[r.product_id] = { making: [], packing: [] }
+      const entry = { materialId: r.material_id, quantity: r.quantity_per_item }
+      if (r.usage_type === 'PACKING') recipeByProduct[r.product_id].packing.push(entry)
+      else recipeByProduct[r.product_id].making.push(entry)
+    }
 
     res.json({
       products: products.map((p) => ({
@@ -1044,7 +1132,11 @@ router.get('/products', adminAuth, async (req, res) => {
         category: catMap[p.category_id] || 'Desserts',
         name: p.name,
         price: p.price,
+        makingCost: p.making_cost || 0,
+        parcelCost: p.parcel_cost || 0,
         takeawayExtraCost: p.takeaway_extra_cost || 0,
+        makingMaterials: recipeByProduct[p.id]?.making || [],
+        packingMaterials: recipeByProduct[p.id]?.packing || [],
         royaltyPoints: p.royalty_points,
         description: p.description,
         badge: p.badge,
@@ -1072,6 +1164,8 @@ router.post('/products', adminAuth, async (req, res) => {
       name,
       categoryId,
       price,
+      makingCost = 0,
+      parcelCost = 0,
       takeawayExtraCost = 0,
       royaltyPoints,
       description,
@@ -1086,6 +1180,8 @@ router.post('/products', adminAuth, async (req, res) => {
       isAvailable,
       isFeatured,
       isBestseller,
+      makingMaterials,
+      packingMaterials,
     } = req.body
 
     if (!name || !name.trim()) return res.status(400).json({ error: 'Product name is required' })
@@ -1103,6 +1199,8 @@ router.post('/products', adminAuth, async (req, res) => {
       category_id: categoryId,
       name: name.trim(),
       price: numPrice,
+      making_cost: Math.max(0, parseFloat(makingCost) || 0),
+      parcel_cost: Math.max(0, parseFloat(parcelCost) || 0),
       takeaway_extra_cost: Math.max(0, parseFloat(takeawayExtraCost) || 0),
       royalty_points: numPoints,
       description: description || '',
@@ -1120,6 +1218,8 @@ router.post('/products', adminAuth, async (req, res) => {
       created_at: now,
     })
 
+    await syncProductMaterials(id, makingMaterials, packingMaterials)
+
     res.json({ success: true, message: 'Product created successfully', productId: id })
   } catch (err) {
     res.status(400).json({ error: err.message })
@@ -1135,6 +1235,8 @@ router.patch('/products/:id', adminAuth, async (req, res) => {
     const updateFields = {}
     if (req.body.name !== undefined) updateFields.name = req.body.name.trim()
     if (req.body.price !== undefined) updateFields.price = parseFloat(req.body.price)
+    if (req.body.makingCost !== undefined) updateFields.making_cost = Math.max(0, parseFloat(req.body.makingCost) || 0)
+    if (req.body.parcelCost !== undefined) updateFields.parcel_cost = Math.max(0, parseFloat(req.body.parcelCost) || 0)
     if (req.body.takeawayExtraCost !== undefined) updateFields.takeaway_extra_cost = Math.max(0, parseFloat(req.body.takeawayExtraCost) || 0)
     if (req.body.royaltyPoints !== undefined) updateFields.royalty_points = parseInt(req.body.royaltyPoints, 10)
     if (req.body.isAvailable !== undefined) updateFields.is_available = req.body.isAvailable ? 1 : 0
@@ -1152,6 +1254,7 @@ router.patch('/products/:id', adminAuth, async (req, res) => {
     if (req.body.extraImages !== undefined) updateFields.extra_images = req.body.extraImages
 
     await Product.updateOne({ id: req.params.id }, updateFields)
+    await syncProductMaterials(req.params.id, req.body.makingMaterials, req.body.packingMaterials)
 
     res.json({ success: true, message: 'Product updated successfully' })
   } catch (err) {
@@ -1586,6 +1689,8 @@ router.get('/products', adminAuth, async (req, res) => {
         category: cInfo.name,
         name: p.name,
         price: p.price,
+        makingCost: p.making_cost || 0,
+        parcelCost: p.parcel_cost || 0,
         takeawayExtraCost: p.takeaway_extra_cost || 0,
         royaltyPoints: p.royalty_points,
         description: p.description || '',
@@ -1624,6 +1729,8 @@ router.post('/products', adminAuth, async (req, res) => {
       name,
       categoryId,
       price,
+      makingCost = 0,
+      parcelCost = 0,
       takeawayExtraCost = 0,
       royaltyPoints,
       description = '',

@@ -30,19 +30,19 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#FAF6F0', padding: '20px' }}>
-      <div style={{ width: '100%', maxWidth: '420px', background: '#FFFFFF', padding: '36px', borderRadius: '24px', boxShadow: '0 16px 48px rgba(43,23,18,0.1)', border: '1px solid rgba(61,37,30,0.1)' }}>
-        <div style={{ textAlign: 'center', marginBottom: '28px' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F8F9FB', padding: '20px' }}>
+      <div style={{ width: '100%', maxWidth: '420px', background: '#FFFFFF', padding: '32px', borderRadius: '20px', boxShadow: '0 20px 50px rgba(16,24,40,0.08)', border: '1px solid #EAECF0' }}>
+        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
           <img
             src={logoImg}
             alt="Choco D'or"
-            style={{ width: '72px', height: '72px', borderRadius: '16px', margin: '0 auto 12px', display: 'block', objectFit: 'cover', boxShadow: '0 8px 24px rgba(43,23,18,0.15)' }}
+            style={{ width: '64px', height: '64px', borderRadius: '14px', margin: '0 auto 12px', display: 'block', objectFit: 'cover', boxShadow: '0 6px 18px rgba(16,24,40,0.12)' }}
           />
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.6rem', color: 'var(--cocoa-dark)', margin: 0 }}>
-            CHOCO D&apos;OR ADMIN
+          <h2 style={{ fontFamily: 'var(--font-body)', fontSize: '1.45rem', fontWeight: 800, color: '#101828', margin: 0 }}>
+            Choco D&apos;or POS &amp; Admin
           </h2>
-          <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
-            Krishnagiri Store Management &amp; Royalty Portal
+          <p style={{ fontSize: '13px', color: '#667085', marginTop: '4px' }}>
+            Krishnagiri Store Management &amp; Billing Portal
           </p>
         </div>
 
@@ -85,8 +85,8 @@ export default function AdminLoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="btn btn--gold btn--full"
-            style={{ marginTop: '8px', padding: '14px' }}
+            className="pos-btn pos-btn--orange"
+            style={{ marginTop: '8px', padding: '13px', width: '100%', fontSize: '14px' }}
           >
             {loading ? 'Authenticating...' : 'Sign In to Admin Portal →'}
           </button>

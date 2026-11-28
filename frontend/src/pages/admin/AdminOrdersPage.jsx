@@ -6,12 +6,13 @@ import { formatPrice } from '../../data/content'
 import InvoiceModal from '../../components/InvoiceModal'
 import DateRangeFilter from '../../components/admin/DateRangeFilter'
 
-export default function AdminOrdersPage() {
+export default function AdminOrdersPage({ defaultSource = '' }) {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [sourceFilter, setSourceFilter] = useState(defaultSource) // '' | 'ONLINE' | 'OFFLINE'
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [newOrderAlert, setNewOrderAlert] = useState(null)
@@ -28,6 +29,7 @@ export default function AdminOrdersPage() {
       setError(null)
       const params = new URLSearchParams()
       if (statusFilter) params.append('status', statusFilter)
+      if (sourceFilter) params.append('source', sourceFilter)
       if (search) params.append('search', search)
       if (fromDate) params.append('fromDate', fromDate)
       if (toDate) params.append('toDate', toDate)
@@ -65,7 +67,12 @@ export default function AdminOrdersPage() {
     } finally {
       if (!isBackground) setLoading(false)
     }
-  }, [statusFilter, search, fromDate, toDate])
+  }, [statusFilter, sourceFilter, search, fromDate, toDate])
+
+  // Sync source filter when navigating between /admin/online-orders and /admin/orders
+  useEffect(() => {
+    setSourceFilter(defaultSource)
+  }, [defaultSource])
 
   // Initial load & filter change
   useEffect(() => {
@@ -118,30 +125,28 @@ export default function AdminOrdersPage() {
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', gap: '14px' }}>
       
       {/* ─── STATIC TOP CONTROLS ─── */}
-      <div style={{ flexShrink: 0 }}>
+      <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {/* Top Header & 30s Polling Monitor */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
+        <div className="pos-topbar">
           <div>
-            <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.7rem', color: 'var(--cocoa-dark)', margin: 0 }}>
-              Live Orders Management
+            <h1 className="pos-topbar__title">
+              {sourceFilter === 'ONLINE' ? 'Online Web Orders' : 'Live Orders Management'}
             </h1>
-            <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>
-              Real-time kitchen &amp; delivery workflow with automatic 30-second live polling.
-            </p>
+            <div className="pos-topbar__crumb">
+              {sourceFilter === 'ONLINE'
+                ? 'Dashboard • Customer Web Store Orders (Accept & Send to KOT)'
+                : 'Dashboard • Kitchen & Delivery Workflow'}
+            </div>
           </div>
 
-          {/* Polling Indicator */}
-          <div style={{ background: '#FFFFFF', padding: '8px 14px', borderRadius: '12px', border: '1px solid rgba(61,37,30,0.12)', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div className="pos-topbar__actions">
+            <div className="pos-action-pill" style={{ cursor: 'default' }}>
               <span className="pulse-indicator" />
-              <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--cocoa-dark)' }}>
-                Live Polling: Next check in {countdown}s
-              </span>
+              <span>Polling: {countdown}s</span>
             </div>
             <button
               type="button"
-              className="btn btn--outline btn--sm"
-              style={{ padding: '4px 8px', fontSize: '11px' }}
+              className="pos-action-pill"
               onClick={() => fetchOrders(true)}
             >
               ↻ Refresh
@@ -150,9 +155,9 @@ export default function AdminOrdersPage() {
         </div>
 
         {error && (
-          <div style={{ background: '#FFF1F0', border: '1px solid #FFCCC7', borderRadius: '12px', padding: '12px 16px', marginBottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ color: '#CF1322', fontSize: '13px', fontWeight: 600 }}>⚠️ {error}</span>
-            <button type="button" className="btn btn--outline btn--sm" onClick={() => fetchOrders(false)}>Retry</button>
+          <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '12px', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ color: '#DC2626', fontSize: '13px', fontWeight: 600 }}>⚠️ {error}</span>
+            <button type="button" className="pos-action-pill" onClick={() => fetchOrders(false)}>Retry</button>
           </div>
         )}
 
@@ -204,6 +209,24 @@ export default function AdminOrdersPage() {
 
         {/* Filter & Search Bar */}
         <div style={{ background: '#FFFFFF', padding: '12px 18px', borderRadius: '14px', border: '1px solid rgba(61,37,30,0.1)', marginBottom: '14px', display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {[
+              ['', 'All Orders'],
+              ['ONLINE', '🌐 Online Web Orders'],
+              ['OFFLINE', '🖥️ POS Counter'],
+            ].map(([val, label]) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => setSourceFilter(val)}
+                className={`pos-action-pill ${sourceFilter === val ? 'pos-action-pill--primary' : ''}`}
+                style={{ padding: '6px 12px', fontSize: '12px' }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           <input
             type="text"
             value={search}
@@ -260,8 +283,13 @@ export default function AdminOrdersPage() {
                     <Link to={`/admin/orders/${ord.id}`} style={{ fontWeight: 800, color: 'var(--cocoa-dark)', textDecoration: 'underline' }}>
                       {ord.order_number}
                     </Link>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      {new Date(ord.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '10px', fontWeight: 800, padding: '2px 7px', borderRadius: '999px', background: ord.order_source === 'ONLINE' ? '#EEF2FF' : '#F2F4F7', color: ord.order_source === 'ONLINE' ? '#4F46E5' : '#475467' }}>
+                        {ord.order_source === 'ONLINE' ? '🌐 ONLINE WEB' : 'POS'}
+                      </span>
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                        {new Date(ord.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
                     </div>
                   </td>
 
@@ -305,24 +333,14 @@ export default function AdminOrdersPage() {
 
                   <td>
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                      {ord.status === 'NEW' && (
+                      {(ord.status === 'NEW' || ord.status === 'CONFIRMED') && (
                         <button
                           type="button"
-                          className="btn btn--gold btn--sm"
-                          style={{ padding: '4px 8px', fontSize: '11px' }}
-                          onClick={() => handleStatusChange(ord.id, 'CONFIRMED')}
-                        >
-                          Confirm
-                        </button>
-                      )}
-                      {ord.status === 'CONFIRMED' && (
-                        <button
-                          type="button"
-                          className="btn btn--gold btn--sm"
-                          style={{ padding: '4px 8px', fontSize: '11px' }}
+                          className="pos-btn pos-btn--green"
+                          style={{ padding: '5px 10px', fontSize: '11px' }}
                           onClick={() => handleStatusChange(ord.id, 'PREPARING')}
                         >
-                          Preparing
+                          ✓ Accept &amp; Send to KOT
                         </button>
                       )}
                       {ord.status === 'PREPARING' && (
@@ -365,6 +383,13 @@ export default function AdminOrdersPage() {
                           ✓ Complete &amp; Credit Points
                         </button>
                       )}
+                      <Link
+                        to={`/admin/pos?editOrderId=${ord.id}`}
+                        className="btn btn--outline btn--sm"
+                        style={{ padding: '4px 8px', fontSize: '11px', color: '#FF6B00', borderColor: '#FED7AA' }}
+                      >
+                        ✎ Edit Bill
+                      </Link>
                       <button
                         type="button"
                         className="btn btn--outline btn--sm"

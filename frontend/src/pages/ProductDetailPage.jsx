@@ -191,7 +191,7 @@ export default function ProductDetailPage() {
         </AnimatePresence>
 
         {/* Main Product Two-Column Layout */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '40px', alignItems: 'start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 'clamp(20px, 4vw, 40px)', alignItems: 'start' }}>
           
           {/* Left Column: Image Showcase */}
           <div>
@@ -540,7 +540,7 @@ export default function ProductDetailPage() {
               </button>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: '16px' }}>
               {product.reviews.map((rev) => (
                 <div
                   key={rev.id}
