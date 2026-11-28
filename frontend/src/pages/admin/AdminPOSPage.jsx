@@ -22,6 +22,7 @@ import {
 import { apiRequest } from '../../api/client'
 import { formatPrice } from '../../data/content'
 import InvoiceModal from '../../components/InvoiceModal'
+import { isPrinterConnected, printInvoiceDirect } from '../../utils/thermalPrinter'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { PRODUCTS, CATEGORIES } from '../../data/products'
 
@@ -462,8 +463,19 @@ export default function AdminPOSPage() {
       setMobileCartOpen(false)
 
       if (quickPrint && !holdBill && res.invoice?.invoice_number) {
-        setAutoPrintInvoice(true)
-        setActiveInvoiceNumber(res.invoice.invoice_number)
+        if (isPrinterConnected()) {
+          try {
+            const invData = await apiRequest(`/orders/invoice/${res.invoice.invoice_number}`)
+            await printInvoiceDirect(invData)
+            setCompletedData({ ...res, holdBill })
+          } catch {
+            setAutoPrintInvoice(true)
+            setActiveInvoiceNumber(res.invoice.invoice_number)
+          }
+        } else {
+          setAutoPrintInvoice(true)
+          setActiveInvoiceNumber(res.invoice.invoice_number)
+        }
       } else {
         setCompletedData({ ...res, holdBill })
       }
@@ -1691,9 +1703,20 @@ export default function AdminPOSPage() {
                 type="button"
                 disabled={completedData.holdBill}
                 className="pos-btn pos-btn--green"
-                onClick={() => {
+                onClick={async () => {
+                  const invNo = completedData.invoice.invoice_number
+                  if (isPrinterConnected()) {
+                    try {
+                      const invData = await apiRequest(`/orders/invoice/${invNo}`)
+                      await printInvoiceDirect(invData)
+                      setCompletedData(null)
+                      return
+                    } catch {
+                      // fallback to modal print
+                    }
+                  }
                   setAutoPrintInvoice(true)
-                  setActiveInvoiceNumber(completedData.invoice.invoice_number)
+                  setActiveInvoiceNumber(invNo)
                   setCompletedData(null)
                 }}
               >

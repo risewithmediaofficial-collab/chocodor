@@ -34,7 +34,7 @@ export async function seedDefaultData() {
     name: "Choco D'or",
     tagline: "A Little Luxury In Every Bite",
     location: "Krishnagiri",
-    phone: "+91 94880 54036",
+    phone: "+91 7200121907",
     email: "contact@chocodor.com",
     address: "Royakottai flyover, near SBI Bank, Londenpet, Krishnagiri, Bayanapalli, Tamil Nadu 635001",
     enableGst: false,

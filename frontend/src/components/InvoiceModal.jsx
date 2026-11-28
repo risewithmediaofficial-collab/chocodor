@@ -3,6 +3,7 @@ import { apiRequest } from '../api/client'
 import { formatPrice } from '../data/content'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { printElement } from '../utils/printHelper'
+import { connectThermalPrinter, isDirectPrintSupported, isPrinterConnected, printInvoiceDirect } from '../utils/thermalPrinter'
 import logoImg from '../assets/logo.jpg'
 
 export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrint = false }) {
@@ -10,6 +11,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
   const [invoiceData, setInvoiceData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [printLayout, setPrintLayout] = useState('thermal') // 'thermal' | 'a4'
+  const [printerConnected, setPrinterConnected] = useState(() => isPrinterConnected())
 
   // Close on Escape key
   useEffect(() => {
@@ -36,17 +38,43 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
     loadInvoice()
   }, [orderId, invoiceNumber])
 
-  const handlePrint = () => {
+  const handleConnectUsbPrinter = async () => {
+    try {
+      await connectThermalPrinter()
+      setPrinterConnected(true)
+    } catch (err) {
+      alert(err.message || 'Could not connect thermal printer')
+    }
+  }
+
+  const handlePrint = async () => {
+    if (isPrinterConnected() && invoiceData?.invoice) {
+      try {
+        await printInvoiceDirect(invoiceData)
+        return
+      } catch (err) {
+        console.warn('Direct USB print failed, falling back to browser print:', err)
+      }
+    }
     printElement('printable-invoice', `Invoice_${invoiceData?.invoice?.invoice_number || 'ChocoDor'}`, printLayout)
   }
 
   useEffect(() => {
     if (!autoPrint || loading || !invoiceData?.invoice) return
-    const timer = setTimeout(() => {
+    const timer = setTimeout(async () => {
+      if (isPrinterConnected()) {
+        try {
+          await printInvoiceDirect(invoiceData)
+          onClose()
+          return
+        } catch (err) {
+          console.warn('Direct auto-print failed, falling back to browser print:', err)
+        }
+      }
       printElement('printable-invoice', `Invoice_${invoiceData.invoice.invoice_number || 'ChocoDor'}`, printLayout)
-    }, 450)
+    }, 350)
     return () => clearTimeout(timer)
-  }, [autoPrint, loading, invoiceData, printLayout])
+  }, [autoPrint, loading, invoiceData, printLayout, onClose])
 
   if (loading) {
     return (
@@ -84,7 +112,10 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
   const storeAddress =
     business.address ||
     'Royakottai flyover, near SBI Bank, Londenpet, Krishnagiri, Bayanapalli, Tamil Nadu 635001'
-  const storePhone = business.phone || '+91 94880 54036'
+  const storePhone =
+    !business.phone || business.phone === '+91 94880 54036'
+      ? '+91 7200121907'
+      : business.phone
   const storeGst = business.gst || '33ADEPA2229C2ZG'
   const storeFssai = business.fssai || '22418107000384'
 
@@ -167,6 +198,17 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
               >
                 📄 A4 Format
               </button>
+              {isDirectPrintSupported() && (
+                <button
+                  type="button"
+                  className={`btn btn--sm ${printerConnected ? 'btn--gold' : 'btn--outline'}`}
+                  style={{ padding: '6px 10px', fontSize: '11px', fontWeight: 700 }}
+                  onClick={handleConnectUsbPrinter}
+                  title="Pair USB/Serial Thermal Printer for direct printing without dialog"
+                >
+                  {printerConnected ? '✓ USB Printer Ready' : '🔌 Pair USB Printer'}
+                </button>
+              )}
             </div>
 
             <button
