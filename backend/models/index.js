@@ -157,7 +157,7 @@ const orderSchema = new mongoose.Schema({
   stock_deducted: { type: Number, default: 0 },
   stock_reversed: { type: Number, default: 0 },
   status: { type: String, default: 'NEW', index: true }, // 'NEW' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'READY_FOR_PICKUP' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'COMPLETED' | 'CANCELLED'
-  payment_status: { type: String, default: 'PENDING' }, // 'PENDING' | 'PAID' | 'COD_PENDING' | 'COD_CONFIRMED' | 'FAILED'
+  payment_status: { type: String, default: 'PENDING', index: true }, // 'PENDING' | 'PAID' | 'COD_PENDING' | 'COD_CONFIRMED' | 'FAILED'
   payment_method: { type: String, default: 'COD' }, // 'COD' | 'RAZORPAY' | 'CASH' | 'UPI' | 'CARD' | 'SPLIT'
   payment_breakdown: { type: Array, default: [] },
   razorpay_order_id: { type: String, default: null },
@@ -201,7 +201,7 @@ const kotSchema = new mongoose.Schema({
   order_type: { type: String, default: 'DELIVERY' },
   items: { type: mongoose.Schema.Types.Mixed, required: true },
   special_instructions: { type: String, default: '' },
-  status: { type: String, default: 'NEW' }, // 'NEW' | 'PREPARING' | 'READY' | 'COMPLETED'
+  status: { type: String, default: 'NEW', index: true }, // 'NEW' | 'PREPARING' | 'READY' | 'COMPLETED'
   created_at: { type: String, default: () => new Date().toISOString(), index: true },
   updated_at: { type: String, default: () => new Date().toISOString() },
 })

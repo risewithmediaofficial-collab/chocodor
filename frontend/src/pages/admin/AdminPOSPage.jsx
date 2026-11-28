@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   Banknote,
@@ -603,12 +603,15 @@ export default function AdminPOSPage() {
     setSubmitting(false)
   }
 
-  const filteredProducts = products.filter((p) => {
-    const matchCat = activeCategory === 'ALL' || p.categorySlug === activeCategory || p.category_id === activeCategory || p.categoryId === activeCategory
-    const matchSearch = !productSearch || p.name.toLowerCase().includes(productSearch.toLowerCase())
-    const matchToday = !onlyTodayMenu || p.isAvailable
-    return matchCat && matchSearch && matchToday
-  })
+  const filteredProducts = useMemo(() => {
+    const q = productSearch.toLowerCase()
+    return products.filter((p) => {
+      const matchCat = activeCategory === 'ALL' || p.categorySlug === activeCategory || p.category_id === activeCategory || p.categoryId === activeCategory
+      const matchSearch = !q || p.name.toLowerCase().includes(q)
+      const matchToday = !onlyTodayMenu || p.isAvailable
+      return matchCat && matchSearch && matchToday
+    })
+  }, [products, activeCategory, productSearch, onlyTodayMenu])
 
   return (
     <div className="pos-shell">
@@ -746,7 +749,7 @@ export default function AdminPOSPage() {
                     }}
                   >
                     <div className="pos-product-card__img-wrap">
-                      <img src={p.image} alt={p.name} loading="lazy" />
+                      <img src={p.image} alt={p.name} loading="lazy" decoding="async" />
                       {inCartQty > 0 && (
                         <span className="pos-product-card__qty-badge">{inCartQty}</span>
                       )}

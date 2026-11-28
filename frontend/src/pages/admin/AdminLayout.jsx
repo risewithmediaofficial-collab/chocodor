@@ -46,22 +46,13 @@ export default function AdminLayout() {
   useEffect(() => {
     if (!admin) return
     const loadBadges = () => {
-      Promise.all([
-        apiRequest('/admin/orders?source=ONLINE&limit=30', { isAdmin: true }).catch(() => null),
-        apiRequest('/admin/hold-bills', { isAdmin: true }).catch(() => null),
-        apiRequest('/kot', { isAdmin: true }).catch(() => null),
-      ]).then(([onlineRes, holdRes, kotRes]) => {
-        if (onlineRes?.orders) {
-          setOnlineOrderBadge(onlineRes.orders.filter((o) => o.status === 'NEW' || o.status === 'CONFIRMED').length)
-        }
-        if (Array.isArray(holdRes?.bills)) {
-          setHoldBillsBadge(holdRes.bills.length)
-        }
-        const kotList = Array.isArray(kotRes?.kots) ? kotRes.kots : Array.isArray(kotRes) ? kotRes : null
-        if (kotList) {
-          setKotBadge(kotList.filter((k) => !['COMPLETED', 'CANCELLED'].includes(k.status)).length)
-        }
-      })
+      apiRequest('/admin/nav-badges', { isAdmin: true })
+        .then((res) => {
+          if (typeof res?.onlineOrders === 'number') setOnlineOrderBadge(res.onlineOrders)
+          if (typeof res?.holdBills === 'number') setHoldBillsBadge(res.holdBills)
+          if (typeof res?.activeKots === 'number') setKotBadge(res.activeKots)
+        })
+        .catch(() => {})
     }
     loadBadges()
     window.addEventListener('chocodor:refresh-nav-badges', loadBadges)

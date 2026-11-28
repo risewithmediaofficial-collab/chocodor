@@ -512,6 +512,24 @@ router.get('/dashboard', adminAuth, async (req, res) => {
   }
 })
 
+// Lightweight Nav Badge Counts (Hold Bills, Online Orders, Active KOTs)
+router.get('/nav-badges', adminAuth, async (req, res) => {
+  try {
+    const [onlineOrders, holdBills, activeKots] = await Promise.all([
+      Order.countDocuments({ order_source: 'ONLINE', status: { $in: ['NEW', 'CONFIRMED'] } }),
+      Order.countDocuments({
+        order_source: 'OFFLINE',
+        payment_status: 'PENDING',
+        status: { $ne: 'CANCELLED' },
+      }),
+      KOT.countDocuments({ status: { $nin: ['COMPLETED', 'CANCELLED'] } }),
+    ])
+    res.json({ onlineOrders, holdBills, activeKots })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 // Orders List with polling support
 router.get('/orders', adminAuth, async (req, res) => {
   try {
