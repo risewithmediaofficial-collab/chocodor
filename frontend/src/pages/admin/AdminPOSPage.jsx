@@ -59,16 +59,6 @@ export default function AdminPOSPage() {
   const [onlineOrders, setOnlineOrders] = useState([])
   const [loadingOnlineOrders, setLoadingOnlineOrders] = useState(false)
 
-  useBodyScrollLock(
-    payModalOpen ||
-      recentBillsOpen ||
-      onlineOrdersOpen ||
-      Boolean(completedData) ||
-      Boolean(pinelabsState) ||
-      Boolean(activeInvoiceNumber) ||
-      mobileCartOpen
-  )
-
   // Custom Add-on Input State per item
   const [customAddonName, setCustomAddonName] = useState('')
   const [customAddonPrice, setCustomAddonPrice] = useState('')
@@ -112,7 +102,7 @@ export default function AdminPOSPage() {
   const [pinelabsError, setPinelabsError] = useState('')
   const [pinelabsPollRef, setPinelabsPollRef] = useState(null)
 
-  useBodyScrollLock(Boolean(completedData || activeInvoiceNumber || payModalOpen || pinelabsState || mobileCartOpen || recentBillsOpen))
+  useBodyScrollLock(Boolean(completedData || activeInvoiceNumber || payModalOpen || pinelabsState || mobileCartOpen || recentBillsOpen || onlineOrdersOpen))
 
   // Load Order for Editing when ?editOrderId= is present
   const loadOrderForEdit = async (orderId) => {
