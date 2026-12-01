@@ -169,6 +169,7 @@ export default function AdminDashboardPage() {
     { label: 'UPI', value: paymentBreakdown.UPI || 0, display: formatPrice(paymentBreakdown.UPI || 0), color: '#FF6B00' },
     { label: 'Card', value: paymentBreakdown.CARD || 0, display: formatPrice(paymentBreakdown.CARD || 0), color: '#0F172A' },
     { label: 'Split', value: paymentBreakdown.SPLIT || 0, display: formatPrice(paymentBreakdown.SPLIT || 0), color: '#6366F1' },
+    { label: 'Hold / Unpaid', value: paymentBreakdown.HOLD || 0, display: formatPrice(paymentBreakdown.HOLD || 0), color: '#F59E0B' },
   ]
   const stockSegments = [
     { label: 'Healthy Stock', value: healthyStockCount, color: '#16A34A' },
@@ -183,7 +184,7 @@ export default function AdminDashboardPage() {
     {
       label: `${periodLabel} Revenue`,
       value: formatPrice(stats?.todaySales || 0),
-      sub: `Lifetime ${formatPrice(stats?.totalSales || 0)}`,
+      sub: `Paid ${formatPrice(stats?.paidRevenue ?? stats?.todaySales ?? 0)} • Hold ${formatPrice(stats?.holdRevenue || 0)} • Lifetime ${formatPrice(stats?.totalSales || 0)}`,
       icon: IndianRupee,
       tint: '#FFF7F2',
       accent: '#FF6B00',

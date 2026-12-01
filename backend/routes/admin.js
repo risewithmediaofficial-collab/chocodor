@@ -365,13 +365,14 @@ router.use(adminAuth, enforceStaffPermission)
 // Dashboard Stats
 router.get('/dashboard', adminAuth, async (req, res) => {
   try {
-    const today = new Date().toISOString().split('T')[0]
+    const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000)
+    const today = istNow.toISOString().split('T')[0]
     const { fromDate, toDate } = req.query
     const startDate = fromDate || today
     const endDate = toDate || fromDate || today
     const dateFilter = {
-      $gte: `${startDate}T00:00:00.000Z`,
-      $lte: `${endDate}T23:59:59.999Z`,
+      $gte: new Date(`${startDate}T00:00:00.000+05:30`).toISOString(),
+      $lte: new Date(`${endDate}T23:59:59.999+05:30`).toISOString(),
     }
 
     const totalOrders = await Order.countDocuments()
@@ -443,21 +444,25 @@ router.get('/dashboard', adminAuth, async (req, res) => {
     const expenseTotal = operationsExpenses.reduce((sum, row) => sum + Number(row.amount || 0), 0)
     const purchaseTotal = purchases.reduce((sum, row) => sum + Number(row.total_cost || 0), 0)
     const wastageCount = wastage.reduce((sum, row) => sum + Number(row.quantity || 0), 0)
-    const paidTodayOrders = await Order.find({
-      created_at: dateFilter,
-      status: { $ne: 'CANCELLED' },
-      payment_status: 'PAID',
-    }).lean()
-    const paymentBreakdown = { CASH: 0, UPI: 0, CARD: 0, SPLIT: 0 }
-    for (const order of paidTodayOrders) {
+    const paymentBreakdown = { CASH: 0, UPI: 0, CARD: 0, SPLIT: 0, HOLD: 0 }
+    let paidRevenue = 0
+    let holdRevenue = 0
+    for (const order of periodOrders) {
+      const amt = Number(order.total_amount || 0)
+      if (order.payment_status === 'PENDING') {
+        paymentBreakdown.HOLD += amt
+        holdRevenue += amt
+        continue
+      }
+      paidRevenue += amt
       if (order.payment_method === 'SPLIT' && Array.isArray(order.payment_breakdown)) {
-        paymentBreakdown.SPLIT += order.total_amount || 0
+        paymentBreakdown.SPLIT += amt
         for (const part of order.payment_breakdown) {
           const method = part.method
           if (paymentBreakdown[method] !== undefined) paymentBreakdown[method] += Number(part.amount || 0)
         }
       } else if (paymentBreakdown[order.payment_method] !== undefined) {
-        paymentBreakdown[order.payment_method] += order.total_amount || 0
+        paymentBreakdown[order.payment_method] += amt
       }
     }
 
@@ -468,6 +473,8 @@ router.get('/dashboard', adminAuth, async (req, res) => {
     res.json({
       todayOrders,
       todaySales,
+      paidRevenue,
+      holdRevenue,
       totalOrders,
       totalSales,
       pendingOrders,

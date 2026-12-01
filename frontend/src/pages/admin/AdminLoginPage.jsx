@@ -20,8 +20,21 @@ export default function AdminLoginPage() {
     setLoading(true)
 
     try {
-      await login(email, password)
-      navigate('/admin/dashboard')
+      const res = await login(email, password)
+      const user = res?.admin
+      const perms = Array.isArray(user?.permissions) ? user.permissions : []
+      const hasAll = user?.role === 'SUPER_ADMIN' || perms.includes('*')
+      if (hasAll || perms.includes('dashboard')) {
+        navigate('/admin/dashboard')
+      } else if (perms.includes('pos')) {
+        navigate('/admin/pos')
+      } else if (perms.includes('kot')) {
+        navigate('/admin/kot')
+      } else if (perms.includes('orders')) {
+        navigate('/admin/orders')
+      } else {
+        navigate('/admin/dashboard')
+      }
     } catch (err) {
       setError(err.message || 'Invalid administrator credentials')
     } finally {

@@ -5,6 +5,7 @@ import { CartProvider } from './context/CartContext'
 import { AdminAuthProvider } from './context/AdminAuthContext'
 import AuthModal from './components/AuthModal'
 import Layout from './components/Layout'
+import RouteSEO from './components/RouteSEO'
 
 // Lazy Loaded Customer Pages
 const HomePage = lazy(() => import('./pages/HomePage'))
@@ -27,6 +28,7 @@ const AdminLoginPage = lazy(() => import('./pages/admin/AdminLoginPage'))
 const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'))
 const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'))
 const AdminPOSPage = lazy(() => import('./pages/admin/AdminPOSPage'))
+const AdminBillsPage = lazy(() => import('./pages/admin/AdminBillsPage'))
 const AdminOrdersPage = lazy(() => import('./pages/admin/AdminOrdersPage'))
 const AdminOrderDetailPage = lazy(() => import('./pages/admin/AdminOrderDetailPage'))
 const AdminKOTPage = lazy(() => import('./pages/admin/AdminKOTPage'))
@@ -59,6 +61,7 @@ export default function App() {
       <AuthProvider>
         <CartProvider>
           <BrowserRouter>
+            <RouteSEO />
             <AuthModal />
             <Suspense fallback={<PageLoadingFallback />}>
               <Routes>
@@ -95,6 +98,7 @@ export default function App() {
                   <Route index element={<Navigate to="/admin/dashboard" replace />} />
                   <Route path="dashboard" element={<AdminDashboardPage />} />
                   <Route path="pos" element={<AdminPOSPage />} />
+                  <Route path="bills" element={<AdminBillsPage />} />
                   <Route path="online-orders" element={<AdminOrdersPage defaultSource="ONLINE" />} />
                   <Route path="orders" element={<AdminOrdersPage />} />
                   <Route path="orders/:id" element={<AdminOrderDetailPage />} />

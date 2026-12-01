@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Clock,
   ExternalLink,
+  FileSpreadsheet,
   Gift,
   Globe,
   LayoutDashboard,
@@ -97,6 +98,7 @@ export default function AdminLayout() {
   const navItems = [
     { key: 'dashboard', label: 'Dashboard', to: '/admin/dashboard', icon: LayoutDashboard, group: 'main' },
     { key: 'pos', label: 'POS / Billing', to: '/admin/pos', icon: ShoppingCart, group: 'main' },
+    { key: 'bills', permission: 'orders', label: 'Bills', to: '/admin/bills', icon: FileSpreadsheet, group: 'main' },
     { key: 'hold-bills', label: 'Hold Bills', to: '/admin/hold-bills', icon: ReceiptText, group: 'main', badge: holdBillsBadge, badgeColor: '#D97706' },
     { key: 'online-orders', permission: 'orders', label: 'Online Orders', to: '/admin/online-orders', icon: Globe, group: 'main', badge: onlineOrderBadge, badgeColor: '#4F46E5' },
     { key: 'orders', label: 'Live Orders', to: '/admin/orders', icon: ClipboardList, group: 'main' },
@@ -117,13 +119,14 @@ export default function AdminLayout() {
     return admin.role === 'SUPER_ADMIN' || admin.permissions?.includes('*') || admin.permissions?.includes(permKey)
   }
   const visibleNavItems = navItems.filter(canAccess)
-  const currentItem = navItems.find((n) => location.pathname.startsWith(n.to)) || navItems[0]
-  const currentAllowed = currentItem.key === 'dashboard' || canAccess(currentItem)
+  const defaultAllowedRoute = visibleNavItems[0]?.to || '/admin/dashboard'
+  const currentItem = navItems.find((n) => location.pathname === n.to || location.pathname.startsWith(`${n.to}/`)) || visibleNavItems[0] || navItems[0]
+  const currentAllowed = visibleNavItems.length === 0 ? true : canAccess(currentItem)
   const isPosPage = location.pathname.startsWith('/admin/pos')
   const initials = (admin.name || 'CD').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
 
-  if (!currentAllowed) {
-    return <Navigate to="/admin/dashboard" replace />
+  if (!currentAllowed && location.pathname !== defaultAllowedRoute) {
+    return <Navigate to={defaultAllowedRoute} replace />
   }
 
   return (
@@ -150,6 +153,32 @@ export default function AdminLayout() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {!isAdminUser && (
+            <button
+              type="button"
+              onClick={handleSelfAttendance}
+              disabled={attLoading}
+              className="pos-action-pill"
+              style={{
+                padding: '4px 9px',
+                fontSize: '11px',
+                background: myAttendance?.check_in && !myAttendance?.check_out ? '#ECFDF3' : '#FFF7F2',
+                borderColor: myAttendance?.check_in && !myAttendance?.check_out ? '#BBF7D0' : '#FED7AA',
+                color: myAttendance?.check_in && !myAttendance?.check_out ? '#15803D' : '#C2410C',
+              }}
+            >
+              <Clock size={12} strokeWidth={2.2} />
+              <span>
+                {attLoading
+                  ? '...'
+                  : myAttendance?.check_out
+                  ? 'Out'
+                  : myAttendance?.check_in
+                  ? 'Check Out'
+                  : 'Check In'}
+              </span>
+            </button>
+          )}
           <Link
             to="/"
             target="_blank"
