@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { apiRequest } from '../../api/client'
 import { formatPrice } from '../../data/content'
 import InvoiceModal from '../../components/InvoiceModal'
+import { isPrinterConnected, printInvoiceDirect } from '../../utils/thermalPrinter'
 
 export default function AdminHoldBillsPage() {
   const [bills, setBills] = useState([])
@@ -55,7 +56,18 @@ export default function AdminHoldBillsPage() {
         isAdmin: true,
         body: { paymentMethod, paymentBreakdown },
       })
-      setActiveInvoiceNumber(data.invoice?.invoice_number || bill.invoice_number)
+      const invNo = data.invoice?.invoice_number || bill.invoice_number
+      window.dispatchEvent(new Event('chocodor:refresh-nav-badges'))
+      if (isPrinterConnected() && invNo) {
+        try {
+          const invData = await apiRequest(`/orders/invoice/${invNo}`)
+          await printInvoiceDirect(invData)
+        } catch {
+          setActiveInvoiceNumber(invNo)
+        }
+      } else {
+        setActiveInvoiceNumber(invNo)
+      }
       await loadBills()
     } catch (err) {
       alert(`Settle failed: ${err.message}`)
@@ -210,11 +222,11 @@ export default function AdminHoldBillsPage() {
                           </Link>
                           <button
                             type="button"
-                            className={kotDone ? 'btn btn--gold btn--sm' : 'btn btn--outline btn--sm'}
-                            disabled={!kotDone || settlingId === bill.id}
+                            className="btn btn--gold btn--sm"
+                            disabled={settlingId === bill.id}
                             style={{ padding: '7px 12px', fontSize: '12px', fontWeight: 900 }}
                             onClick={() => settleBill(bill)}
-                            title={kotDone ? 'Settle payment and print bill' : 'Complete KOT before billing'}
+                            title="Settle payment and print bill"
                           >
                             {settlingId === bill.id ? 'Settling...' : 'Settle & Print'}
                           </button>
@@ -230,7 +242,7 @@ export default function AdminHoldBillsPage() {
       </div>
 
       {activeInvoiceNumber && (
-        <InvoiceModal invoiceNumber={activeInvoiceNumber} onClose={() => setActiveInvoiceNumber(null)} />
+        <InvoiceModal invoiceNumber={activeInvoiceNumber} autoPrint={true} onClose={() => setActiveInvoiceNumber(null)} />
       )}
     </div>
   )

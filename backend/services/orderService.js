@@ -746,10 +746,8 @@ export async function updatePosOrder(
   })
 
   if (nextStatus === 'COMPLETED' && existing.points_credited === 0 && (customerId || existing.customer_id)) {
-    const targetCustId = customerId || existing.customer_id
     if (quote.totalRoyaltyPoints > 0) {
-      await creditOrderPoints(targetCustId, quote.totalRoyaltyPoints, existing.id, existing.order_number)
-      await Order.updateOne({ id: existing.id }, { points_credited: 1 })
+      await creditOrderPoints(existing.id, 'POS_STAFF')
     }
   }
 
