@@ -472,6 +472,21 @@ export default function AdminPOSPage() {
     clearCustomer()
   }
 
+  const handleClearAllClick = async () => {
+    if (editingOrderId) {
+      try {
+        await apiRequest(`/admin/orders/${editingOrderId}`, {
+          method: 'DELETE',
+          isAdmin: true,
+        })
+        window.dispatchEvent(new Event('chocodor:refresh-nav-badges'))
+      } catch (err) {
+        console.error('Failed to remove held bill on clear all:', err)
+      }
+    }
+    clearCart()
+  }
+
   const addCustomAddon = (cartKey) => {
     const name = customAddonName.trim()
     const price = Math.max(0, Number(customAddonPrice || 0))
@@ -1030,7 +1045,7 @@ export default function AdminPOSPage() {
             {cartItems.length > 0 && (
               <button
                 type="button"
-                onClick={clearCart}
+                onClick={handleClearAllClick}
                 style={{ background: 'none', border: 'none', color: '#EA580C', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
               >
                 Clear all
