@@ -448,36 +448,36 @@ export default function AdminProductsPage() {
         )}
 
         {/* ─── TODAY'S LIVE MENU CONTROLS ─── */}
-        <div className="admin-card" style={{ padding: '14px 18px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', borderBottom: '1px solid rgba(61,37,30,0.08)', paddingBottom: '10px', marginBottom: '10px' }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '1.2rem' }}>📅</span>
-                <strong style={{ fontSize: '1rem', color: 'var(--cocoa-dark)' }}>
+        <div className="admin-card" style={{ padding: '14px 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px', borderBottom: '1px solid rgba(61,37,30,0.08)', paddingBottom: '10px', marginBottom: '10px' }}>
+            <div style={{ minWidth: 0, flex: '1 1 240px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '1.1rem' }}>📅</span>
+                <strong style={{ fontSize: '15px', color: 'var(--cocoa-dark)', lineHeight: 1.3 }}>
                   Today&apos;s Live Menu Selection
                 </strong>
-                <span style={{ background: '#E2F0E6', color: '#2E6F40', padding: '2px 10px', borderRadius: 'var(--radius-pill)', fontWeight: 800, fontSize: '11px' }}>
+                <span style={{ background: '#E2F0E6', color: '#2E6F40', padding: '3px 10px', borderRadius: '999px', fontWeight: 800, fontSize: '11px', whiteSpace: 'nowrap' }}>
                   🟢 {activeTodayCount} / {products.length} Active Today
                 </span>
               </div>
-              <p style={{ margin: '2px 0 0', fontSize: '11px', color: 'var(--text-muted)' }}>
+              <p style={{ margin: '4px 0 0', fontSize: '11.5px', lineHeight: 1.45, color: 'var(--text-muted)' }}>
                 Enable or disable desserts for today. Changes take effect instantly across customer store &amp; POS.
               </p>
             </div>
 
-            <div style={{ display: 'flex', gap: '6px' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <button
                 type="button"
-                className="btn btn--sm"
-                style={{ background: '#2E6F40', color: '#FFFFFF', padding: '6px 12px', fontSize: '11px', fontWeight: 800 }}
+                className="pos-action-pill"
+                style={{ background: '#2E6F40', borderColor: '#2E6F40', color: '#FFFFFF', padding: '7px 14px', fontSize: '11.5px', fontWeight: 800, whiteSpace: 'nowrap' }}
                 onClick={() => handleBulkDailyMenu('SET_ALL', null, true)}
               >
                 ✓ Select All for Today
               </button>
               <button
                 type="button"
-                className="btn btn--outline btn--sm"
-                style={{ padding: '6px 12px', fontSize: '11px', fontWeight: 800 }}
+                className="pos-action-pill"
+                style={{ padding: '7px 14px', fontSize: '11.5px', fontWeight: 800, whiteSpace: 'nowrap' }}
                 onClick={() => handleBulkDailyMenu('SET_ALL', null, false)}
               >
                 ✕ Clear All / Deselect
@@ -525,12 +525,15 @@ export default function AdminProductsPage() {
         </div>
 
         {/* Category Order & Click-to-Filter Panel */}
-        <div style={{ background: '#FFFFFF', padding: '14px 18px', borderRadius: '14px', border: '1px solid rgba(61,37,30,0.1)', marginBottom: '14px' }}>
+        <div style={{ background: '#FFFFFF', padding: '14px 16px', borderRadius: '14px', border: '1px solid rgba(61,37,30,0.1)', marginBottom: '14px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
             <div>
-              <strong style={{ fontSize: '13px', color: 'var(--cocoa-dark)' }}>
-                📂 Categories (Click to filter products • Use ↑↓ or Serial # to reorder POS sidebar)
+              <strong style={{ fontSize: '14px', color: 'var(--cocoa-dark)', display: 'block', lineHeight: 1.3 }}>
+                📂 Categories &amp; POS Order
               </strong>
+              <span style={{ fontSize: '11.5px', color: '#667085', display: 'block', marginTop: '2px' }}>
+                Tap a category to filter • Use ↑↓ or Serial # to reorder POS sidebar
+              </span>
             </div>
             <button
               type="button"
