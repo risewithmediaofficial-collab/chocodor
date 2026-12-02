@@ -1,12 +1,18 @@
 const PRIMARY_BASE_URL = '/api'
 
+function isLocalDevHost() {
+  if (typeof window === 'undefined') return false
+  const h = window.location.hostname || ''
+  return h === 'localhost' || h === '127.0.0.1'
+}
+
 function getFallbackBaseUrl() {
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && isLocalDevHost()) {
     const protocol = window.location.protocol || 'http:'
     const hostname = window.location.hostname || 'localhost'
     return `${protocol}//${hostname}:5008/api`
   }
-  return 'http://localhost:5008/api'
+  return null
 }
 
 function getAuthToken(isAdmin = false) {
@@ -69,10 +75,10 @@ export async function apiRequest(endpoint, options = {}) {
       throw new Error(data.error || 'Invalid or expired session')
     }
 
-    // 2. If Nginx returned 502/503/504 gateway error or 404 (proxy misrouting), retry on exposed backend port with 3s timeout
-    if (res.status === 404 || res.status >= 500) {
+    // 2. If local dev proxy returned 502/503/504/404, retry on local backend port :5008
+    const fallbackUrl = getFallbackBaseUrl()
+    if (fallbackUrl && (res.status === 404 || res.status >= 500)) {
       try {
-        const fallbackUrl = getFallbackBaseUrl()
         const controller = new AbortController()
         const timeoutId = setTimeout(() => controller.abort(new Error('Fallback backend connection timed out')), 2500)
 
@@ -108,10 +114,10 @@ export async function apiRequest(endpoint, options = {}) {
       throw err
     }
 
-    // If initial fetch connection threw network error, attempt direct backend fallback with 3s timeout
-    if (!err.message || (!err.message.includes('status') && !err.message.includes('already exists'))) {
+    // If initial fetch connection threw network error on local dev, attempt direct backend fallback
+    const fallbackUrl = getFallbackBaseUrl()
+    if (fallbackUrl && (!err.message || (!err.message.includes('status') && !err.message.includes('already exists')))) {
       try {
-        const fallbackUrl = getFallbackBaseUrl()
         const controller = new AbortController()
         const timeoutId = setTimeout(() => controller.abort(new Error('Fallback backend connection timed out')), 2500)
 

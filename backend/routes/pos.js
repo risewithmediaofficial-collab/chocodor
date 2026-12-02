@@ -467,7 +467,9 @@ router.post('/print-tcp', async (req, res) => {
     await sendTcpEscPos(String(host).trim(), Number(port) || 9100, buffer)
     res.json({ success: true, host, port: Number(port) || 9100, bytes: buffer.length })
   } catch (err) {
-    res.status(502).json({ error: err.message })
+    res.status(422).json({
+      error: `${err.message}. Note: Cloud server cannot reach private LAN IP (${req.body?.host || '192.168.1.100'}) directly — use Browser 80mm/AirPrint on iPad, RawBT/BLE on Android, or run backend on your shop LAN.`,
+    })
   }
 })
 
@@ -493,7 +495,9 @@ router.post('/test-tcp', async (req, res) => {
     await sendTcpEscPos(String(host).trim(), Number(port) || 9100, testSlip)
     res.json({ success: true, message: `Connected to ${host}:${port}` })
   } catch (err) {
-    res.status(502).json({ error: err.message })
+    res.status(422).json({
+      error: `${err.message}. Note: Cloud server cannot reach private LAN IP (${req.body?.host || '192.168.1.100'}) directly — use Browser 80mm/AirPrint on iPad, RawBT/BLE on Android, or run backend on your shop LAN.`,
+    })
   }
 })
 
