@@ -1564,30 +1564,33 @@ export default function AdminPOSPage() {
 
       {/* ─── MOBILE STICKY BOTTOM BAR (< 1024px) ─── */}
       <div className="pos-mobile-bar">
-        <div onClick={() => setMobileCartOpen(true)} style={{ cursor: 'pointer', minWidth: 0 }}>
-          <div style={{ fontSize: '11.5px', color: '#667085', fontWeight: 700 }}>
+        <div
+          onClick={() => setMobileCartOpen(true)}
+          style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}
+        >
+          <span style={{ fontSize: '12px', color: '#475467', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {totalCartQty} {totalCartQty === 1 ? 'Item' : 'Items'} &bull; {orderType === 'DINE_IN' ? tableNo : orderType === 'PICKUP' ? 'Parcel' : 'Delivery'}
-          </div>
-          <div style={{ fontSize: '17px', fontWeight: 800, color: '#101828' }}>
+          </span>
+          <strong style={{ fontSize: '16px', fontWeight: 800, color: '#101828', whiteSpace: 'nowrap' }}>
             {formatPrice(grandTotal)}
-          </div>
+          </strong>
         </div>
 
-        <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexShrink: 0 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '6px' }}>
           <button
             type="button"
             disabled={submitting || cartItems.length === 0}
             onClick={() => handleCheckoutBill({ holdBill: true, skipKot: true })}
             title="Hold Bill (Without KOT)"
             style={{
-              height: '36px', padding: '0 9px', borderRadius: '10px',
+              height: '36px', padding: '0 6px', borderRadius: '10px',
               border: '1px solid #FDE68A', background: '#FFFBEB', color: '#B45309',
               fontSize: '11.5px', fontWeight: 800,
-              display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px', cursor: 'pointer',
               opacity: cartItems.length === 0 ? 0.45 : 1,
             }}
           >
-            <Hand size={14} /> Hold
+            <Hand size={13} /> Hold
           </button>
           <button
             type="button"
@@ -1595,19 +1598,19 @@ export default function AdminPOSPage() {
             onClick={() => handleCheckoutBill({ holdBill: true, skipKot: false })}
             title="Send to KOT Kitchen"
             style={{
-              height: '36px', padding: '0 9px', borderRadius: '10px',
+              height: '36px', padding: '0 6px', borderRadius: '10px',
               border: '1px solid #E4E7EC', background: '#F8FAFC', color: '#0F172A',
               fontSize: '11.5px', fontWeight: 800,
-              display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px', cursor: 'pointer',
               opacity: cartItems.length === 0 ? 0.45 : 1,
             }}
           >
-            <ChefHat size={14} /> KOT
+            <ChefHat size={13} /> KOT
           </button>
           <button
             type="button"
             className="pos-btn pos-btn--outline"
-            style={{ padding: '8px 10px', fontSize: '12px' }}
+            style={{ height: '36px', padding: '0 6px', fontSize: '11.5px', justifyContent: 'center' }}
             onClick={() => setMobileCartOpen(true)}
           >
             Bill
@@ -1616,7 +1619,7 @@ export default function AdminPOSPage() {
             type="button"
             disabled={cartItems.length === 0 || submitting}
             className="pos-btn pos-btn--orange"
-            style={{ padding: '8px 12px', fontSize: '12px' }}
+            style={{ height: '36px', padding: '0 6px', fontSize: '11.5px', justifyContent: 'center' }}
             onClick={openPaymentModal}
           >
             Pay &rarr;

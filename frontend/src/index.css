@@ -4303,6 +4303,7 @@ body.modal-open {
 
   .pos-catalog-panel {
     padding: 12px;
+    padding-bottom: 108px;
     height: auto;
     max-height: none;
     overflow-y: visible;
@@ -4372,6 +4373,8 @@ body.modal-open {
 
   .pos-mobile-bar {
     display: flex !important;
+    flex-direction: column;
+    align-items: stretch;
     position: fixed;
     left: 0;
     right: 0;
@@ -4379,11 +4382,20 @@ body.modal-open {
     z-index: 200;
     background: #FFFFFF;
     border-top: 1px solid #EAECF0;
-    padding: 10px 14px;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
+    padding: 9px 12px calc(9px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
     box-shadow: 0 -8px 24px rgba(16, 24, 40, 0.08);
+  }
+
+  .pos-product-card--simple {
+    padding: 10px !important;
+  }
+  .pos-product-card--simple .pos-product-card__title {
+    font-size: 12.5px;
+    line-height: 1.28;
+  }
+  .pos-product-card--simple .pos-product-card__price {
+    font-size: 13px;
   }
 
   .pos-pay-modal {
