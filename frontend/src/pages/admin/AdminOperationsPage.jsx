@@ -354,10 +354,8 @@ export default function AdminOperationsPage() {
         })}
       </div>
 
-      {/* ─── 2-COLUMN GRID: FLOOR TABLES + RECENT OPERATIONS LOGS ─── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '16px', alignItems: 'start' }}>
-        {/* Floor Tables Grid */}
-        <section className="admin-card">
+      {/* ─── FLOOR TABLES (Full Width) ─── */}
+      <section className="admin-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
             <div>
               <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#101828' }}>Floor Tables</h3>
@@ -431,8 +429,9 @@ export default function AdminOperationsPage() {
           )}
         </section>
 
-        {/* Separate Inline-Scrollable Dashboards for Purchases, Expenses, Wastage, Shifts & Feedback */}
-        <section className="admin-card">
+      {/* ─── PURCHASES & EXPENSES DASHBOARDS (Balanced 2-Col Desktop / Stacked Tablet & Mobile) ─── */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: '16px', alignItems: 'stretch' }}>
+        <section className="admin-card" style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
             <div>
               <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#101828' }}>📦 Purchases Dashboard</h3>
@@ -615,8 +614,8 @@ export default function AdminOperationsPage() {
         </section>
       </div>
 
-      {/* Wastage, Shift Handovers & Customer Feedback Dashboards (Inline Scroll, Responsive Grid) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: '16px' }}>
+      {/* ─── WASTAGE & CASHIER SHIFTS (Balanced 2-Col Desktop / Stacked Tablet & Mobile) ─── */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', gap: '16px', alignItems: 'stretch' }}>
         {/* Wastage Log Dashboard */}
         <section className="admin-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
@@ -734,9 +733,10 @@ export default function AdminOperationsPage() {
             </table>
           </div>
         </section>
+      </div>
 
-        {/* Customer Feedback Dashboard */}
-        <section className="admin-card">
+      {/* ─── CUSTOMER FEEDBACK DASHBOARD (Full Width) ─── */}
+      <section className="admin-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
             <div>
               <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#101828' }}>⭐ Customer Feedback</h3>
@@ -794,7 +794,6 @@ export default function AdminOperationsPage() {
             </table>
           </div>
         </section>
-      </div>
 
       {/* ─── FORM MODALS ─── */}
       {activeModal && (
