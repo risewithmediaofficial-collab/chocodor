@@ -4,6 +4,7 @@ import {
   Clock,
   MessageSquareHeart,
   PackagePlus,
+  Pencil,
   Plus,
   Receipt,
   RefreshCw,
@@ -47,7 +48,11 @@ export default function AdminOperationsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [activeModal, setActiveModal] = useState(null) // 'table' | 'expense' | 'purchase' | 'wastage' | 'shift' | 'feedback' | null
-  const [logFilter, setLogFilter] = useState('ALL') // 'ALL' | 'Purchase' | 'Wastage' | 'Expense' | 'Feedback'
+  const [editingEntry, setEditingEntry] = useState(null) // { type, id } | null
+  const [expenseSearch, setExpenseSearch] = useState('')
+  const [purchaseSearch, setPurchaseSearch] = useState('')
+  const [confirmOpDelete, setConfirmOpDelete] = useState(null)
+  const [deletingOp, setDeletingOp] = useState(false)
 
   const [tableForm, setTableForm] = useState({ name: '', capacity: 2, notes: '' })
   const [expenseForm, setExpenseForm] = useState({
@@ -102,14 +107,76 @@ export default function AdminOperationsPage() {
     load()
   }, [])
 
-  const submit = async (endpoint, body, reset) => {
+  const submit = async (endpoint, body, reset, method = 'POST') => {
     try {
-      await apiRequest(endpoint, { method: 'POST', isAdmin: true, body })
+      await apiRequest(endpoint, { method, isAdmin: true, body })
       if (reset) reset()
+      setEditingEntry(null)
       setActiveModal(null)
       await load()
     } catch (err) {
       alert(err.message)
+    }
+  }
+
+  const openNewModal = (type) => {
+    setEditingEntry(null)
+    setActiveModal(type)
+  }
+
+  const openEditModal = (type, item) => {
+    setEditingEntry({ type, id: item.id })
+    if (type === 'expense') {
+      const isPreset = EXPENSE_CATEGORIES.includes(item.category)
+      setExpenseForm({
+        date: String(item.date || today()).slice(0, 10),
+        category: isPreset ? item.category : 'Other (Custom)',
+        customCategory: isPreset ? '' : item.category || '',
+        amount: String(item.amount ?? ''),
+        paidBy: item.paid_by || 'CASH',
+        notes: item.notes || '',
+      })
+    } else if (type === 'purchase') {
+      setPurchaseForm({
+        materialId: item.material_id || materials[0]?.id || '',
+        vendor: item.vendor || '',
+        invoiceNo: item.invoice_no || '',
+        quantity: String(item.quantity ?? ''),
+        unitCost: String(item.unit_cost ?? ''),
+      })
+    } else if (type === 'wastage') {
+      setWastageForm({
+        materialId: item.material_id || materials[0]?.id || '',
+        quantity: String(item.quantity ?? ''),
+        reason: item.reason || '',
+      })
+    } else if (type === 'shift') {
+      setShiftForm({
+        staffName: item.staff_name || '',
+        openingCash: String(item.opening_cash ?? ''),
+      })
+    } else if (type === 'feedback') {
+      setFeedbackForm({
+        customerName: item.customer_name || '',
+        mobile: item.mobile || '',
+        rating: Number(item.rating || 5),
+        feedback: item.feedback || '',
+      })
+    }
+    setActiveModal(type)
+  }
+
+  const executeOpDelete = async () => {
+    if (!confirmOpDelete) return
+    try {
+      setDeletingOp(true)
+      await apiRequest(confirmOpDelete.endpoint, { method: 'DELETE', isAdmin: true })
+      setConfirmOpDelete(null)
+      await load()
+    } catch (err) {
+      alert(`Delete failed: ${err.message}`)
+    } finally {
+      setDeletingOp(false)
     }
   }
 
@@ -393,74 +460,361 @@ export default function AdminOperationsPage() {
           )}
         </section>
 
-        {/* Recent Operations Logs */}
+        {/* Separate Inline-Scrollable Dashboards for Purchases, Expenses, Wastage, Shifts & Feedback */}
         <section className="admin-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#101828' }}>Recent Operations Logs</h3>
-              <span style={{ fontSize: '12px', color: '#667085' }}>Expenses, purchases, wastage &amp; feedback</span>
+              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#101828' }}>📦 Purchases Dashboard</h3>
+              <span style={{ fontSize: '12px', color: '#667085' }}>
+                Total Purchases: <strong style={{ color: '#15803D' }}>{formatPrice((data.purchases || []).reduce((s, p) => s + Number(p.total_cost || 0), 0))}</strong> ({(data.purchases || []).length} entries)
+              </span>
             </div>
-            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-              {['ALL', 'Expense', 'Purchase', 'Wastage', 'Feedback'].map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setLogFilter(tab)}
-                  style={{
-                    padding: '4px 9px',
-                    borderRadius: '8px',
-                    border: logFilter === tab ? '1px solid #FF6B00' : '1px solid #EAECF0',
-                    background: logFilter === tab ? '#FF6B00' : '#FFFFFF',
-                    color: logFilter === tab ? '#FFFFFF' : '#475467',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {tab}
-                </button>
-              ))}
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                value={purchaseSearch}
+                onChange={(e) => setPurchaseSearch(e.target.value)}
+                placeholder="Search material, vendor, invoice..."
+                className="pos-search-input"
+                style={{ padding: '6px 10px', fontSize: '12px', minWidth: '180px' }}
+              />
+              <button type="button" className="pos-btn pos-btn--green" style={{ padding: '6px 11px', fontSize: '11.5px' }} onClick={() => openNewModal('purchase')}>
+                + Purchase
+              </button>
             </div>
           </div>
 
-          <div className="table-responsive admin-scroll-panel admin-scroll-panel--md">
-            <table className="admin-table" style={{ margin: 0, minWidth: '480px' }}>
+          <div className="table-responsive admin-scroll-panel admin-scroll-panel--sm">
+            <table className="admin-table" style={{ margin: 0 }}>
               <thead>
                 <tr>
-                  <th>Type</th>
-                  <th>Details</th>
-                  <th>Amount / Qty</th>
-                  <th>Time</th>
+                  <th>Material</th>
+                  <th>Vendor / Invoice</th>
+                  <th>Qty</th>
+                  <th>Total</th>
+                  <th>Date</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {visibleLogs.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} style={{ textAlign: 'center', padding: '28px', color: '#667085' }}>
-                      No logs recorded for this filter yet.
-                    </td>
-                  </tr>
-                ) : (
-                  visibleLogs.map((row, idx) => (
-                    <tr key={`${row.type}-${idx}`}>
+                {(() => {
+                  const q = purchaseSearch.trim().toLowerCase()
+                  const list = (data.purchases || []).filter((p) =>
+                    !q ||
+                    String(p.material?.name || '').toLowerCase().includes(q) ||
+                    String(p.vendor || '').toLowerCase().includes(q) ||
+                    String(p.invoice_no || '').toLowerCase().includes(q)
+                  )
+                  if (list.length === 0) {
+                    return (
+                      <tr>
+                        <td colSpan={6} style={{ textAlign: 'center', padding: '24px', color: '#667085' }}>
+                          No purchase entries found.
+                        </td>
+                      </tr>
+                    )
+                  }
+                  return list.map((p) => (
+                    <tr key={p.id}>
+                      <td><strong>{p.material?.name || 'Material'}</strong></td>
+                      <td style={{ fontSize: '12px', color: '#475467' }}>
+                        {p.vendor || 'Direct'}{p.invoice_no ? ` • ${p.invoice_no}` : ''}
+                      </td>
+                      <td>{p.quantity} {p.material?.unit || ''}</td>
+                      <td style={{ fontWeight: 700 }}>{formatPrice(p.total_cost)}</td>
+                      <td style={{ fontSize: '11.5px', color: '#667085', whiteSpace: 'nowrap' }}>
+                        {new Date(p.purchased_at).toLocaleDateString()}
+                      </td>
                       <td>
-                        <span
-                          style={{
-                            fontSize: '11px',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: '999px',
-                            background: row.type === 'Expense' ? '#FEF2F2' : row.type === 'Purchase' ? '#ECFDF3' : row.type === 'Wastage' ? '#FEF3C7' : '#EEF2FF',
-                            color: row.type === 'Expense' ? '#DC2626' : row.type === 'Purchase' ? '#15803D' : row.type === 'Wastage' ? '#B45309' : '#4F46E5',
-                          }}
-                        >
-                          {row.type}
+                        <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                          <button type="button" className="pos-action-pill" style={{ padding: '4px 8px', fontSize: '11px' }} onClick={() => openEditModal('purchase', p)}>
+                            <Pencil size={11} /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="pos-action-pill"
+                            style={{ padding: '4px 8px', fontSize: '11px', background: '#FEF2F2', borderColor: '#FECACA', color: '#DC2626' }}
+                            onClick={() => setConfirmOpDelete({
+                              title: 'Delete Purchase Entry',
+                              message: `Delete purchase of ${p.quantity} ${p.material?.unit || ''} ${p.material?.name || 'material'} (${formatPrice(p.total_cost)})? Stock will be adjusted.`,
+                              endpoint: `/admin/operations/purchases/${p.id}`,
+                            })}
+                          >
+                            <Trash2 size={11} /> Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                })()}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="admin-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#101828' }}>💸 Expenses Dashboard</h3>
+              <span style={{ fontSize: '12px', color: '#667085' }}>
+                Total Expenses: <strong style={{ color: '#DC2626' }}>{formatPrice((data.expenses || []).reduce((s, e) => s + Number(e.amount || 0), 0))}</strong> ({(data.expenses || []).length} entries)
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                value={expenseSearch}
+                onChange={(e) => setExpenseSearch(e.target.value)}
+                placeholder="Search category, notes..."
+                className="pos-search-input"
+                style={{ padding: '6px 10px', fontSize: '12px', minWidth: '170px' }}
+              />
+              <button type="button" className="pos-btn pos-btn--orange" style={{ padding: '6px 11px', fontSize: '11.5px' }} onClick={() => openNewModal('expense')}>
+                + Expense
+              </button>
+            </div>
+          </div>
+
+          <div className="table-responsive admin-scroll-panel admin-scroll-panel--sm">
+            <table className="admin-table" style={{ margin: 0 }}>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Category</th>
+                  <th>Paid By</th>
+                  <th>Notes</th>
+                  <th>Amount</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(() => {
+                  const q = expenseSearch.trim().toLowerCase()
+                  const list = (data.expenses || []).filter((e) =>
+                    !q ||
+                    String(e.category || '').toLowerCase().includes(q) ||
+                    String(e.notes || '').toLowerCase().includes(q) ||
+                    String(e.paid_by || '').toLowerCase().includes(q)
+                  )
+                  if (list.length === 0) {
+                    return (
+                      <tr>
+                        <td colSpan={6} style={{ textAlign: 'center', padding: '24px', color: '#667085' }}>
+                          No expenses recorded yet.
+                        </td>
+                      </tr>
+                    )
+                  }
+                  return list.map((exp) => (
+                    <tr key={exp.id}>
+                      <td style={{ fontSize: '11.5px', color: '#667085', whiteSpace: 'nowrap' }}>{exp.date}</td>
+                      <td><strong>{exp.category}</strong></td>
+                      <td>
+                        <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', background: '#F2F4F7', color: '#344054' }}>
+                          {exp.paid_by || 'CASH'}
                         </span>
                       </td>
-                      <td style={{ whiteSpace: 'normal', minWidth: '160px' }}>{row.details}</td>
-                      <td style={{ fontWeight: 700 }}>{row.amount}</td>
-                      <td style={{ fontSize: '11.5px', color: '#667085', whiteSpace: 'nowrap' }}>
-                        {new Date(row.time).toLocaleString()}
+                      <td style={{ fontSize: '12px', color: '#475467', whiteSpace: 'normal', maxWidth: '180px' }}>{exp.notes || '—'}</td>
+                      <td style={{ fontWeight: 700, color: '#DC2626' }}>{formatPrice(exp.amount)}</td>
+                      <td>
+                        <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                          <button type="button" className="pos-action-pill" style={{ padding: '4px 8px', fontSize: '11px' }} onClick={() => openEditModal('expense', exp)}>
+                            <Pencil size={11} /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="pos-action-pill"
+                            style={{ padding: '4px 8px', fontSize: '11px', background: '#FEF2F2', borderColor: '#FECACA', color: '#DC2626' }}
+                            onClick={() => setConfirmOpDelete({
+                              title: 'Delete Expense',
+                              message: `Delete expense "${exp.category}" (${formatPrice(exp.amount)})?`,
+                              endpoint: `/admin/operations/expenses/${exp.id}`,
+                            })}
+                          >
+                            <Trash2 size={11} /> Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                })()}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      {/* Wastage, Shift Handovers & Customer Feedback Dashboards (Inline Scroll, Responsive Grid) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: '16px' }}>
+        {/* Wastage Log Dashboard */}
+        <section className="admin-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#101828' }}>🗑️ Wastage Log</h3>
+              <span style={{ fontSize: '12px', color: '#667085' }}>{(data.wastage || []).length} entries</span>
+            </div>
+            <button type="button" className="pos-action-pill" style={{ padding: '5px 10px', fontSize: '11.5px' }} onClick={() => openNewModal('wastage')}>
+              + Wastage
+            </button>
+          </div>
+          <div className="table-responsive admin-scroll-panel admin-scroll-panel--sm">
+            <table className="admin-table" style={{ margin: 0 }}>
+              <thead>
+                <tr>
+                  <th>Material</th>
+                  <th>Qty</th>
+                  <th>Reason</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(data.wastage || []).length === 0 ? (
+                  <tr><td colSpan={4} style={{ textAlign: 'center', padding: '22px', color: '#667085' }}>No wastage logged.</td></tr>
+                ) : (
+                  (data.wastage || []).map((w) => (
+                    <tr key={w.id}>
+                      <td><strong>{w.material?.name || 'Material'}</strong></td>
+                      <td>{w.quantity} {w.material?.unit || ''}</td>
+                      <td style={{ fontSize: '12px', color: '#475467' }}>{w.reason || '—'}</td>
+                      <td>
+                        <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                          <button type="button" className="pos-action-pill" style={{ padding: '4px 8px', fontSize: '11px' }} onClick={() => openEditModal('wastage', w)}>
+                            <Pencil size={11} /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="pos-action-pill"
+                            style={{ padding: '4px 8px', fontSize: '11px', background: '#FEF2F2', borderColor: '#FECACA', color: '#DC2626' }}
+                            onClick={() => setConfirmOpDelete({
+                              title: 'Delete Wastage Entry',
+                              message: `Delete wastage entry for ${w.material?.name || 'material'} (${w.quantity})? Stock will be restored.`,
+                              endpoint: `/admin/operations/wastage/${w.id}`,
+                            })}
+                          >
+                            <Trash2 size={11} /> Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Cashier Shifts Dashboard */}
+        <section className="admin-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#101828' }}>🧑‍💼 Cashier Shifts</h3>
+              <span style={{ fontSize: '12px', color: '#667085' }}>{openShifts.length} open • {(data.shifts || []).length} total</span>
+            </div>
+            <button type="button" className="pos-action-pill" style={{ padding: '5px 10px', fontSize: '11.5px' }} onClick={() => openNewModal('shift')}>
+              + Shift
+            </button>
+          </div>
+          <div className="table-responsive admin-scroll-panel admin-scroll-panel--sm">
+            <table className="admin-table" style={{ margin: 0 }}>
+              <thead>
+                <tr>
+                  <th>Staff</th>
+                  <th>Opening</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(data.shifts || []).length === 0 ? (
+                  <tr><td colSpan={4} style={{ textAlign: 'center', padding: '22px', color: '#667085' }}>No cashier shifts recorded.</td></tr>
+                ) : (
+                  (data.shifts || []).map((s) => (
+                    <tr key={s.id}>
+                      <td><strong>{s.staff_name}</strong></td>
+                      <td>{formatPrice(s.opening_cash)}</td>
+                      <td>
+                        <span style={{ fontSize: '10.5px', fontWeight: 800, padding: '2px 8px', borderRadius: '999px', background: s.status === 'OPEN' ? '#ECFDF3' : '#F2F4F7', color: s.status === 'OPEN' ? '#15803D' : '#475467' }}>
+                          {s.status}
+                        </span>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                          <button type="button" className="pos-action-pill" style={{ padding: '4px 8px', fontSize: '11px' }} onClick={() => openEditModal('shift', s)}>
+                            <Pencil size={11} /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="pos-action-pill"
+                            style={{ padding: '4px 8px', fontSize: '11px', background: '#FEF2F2', borderColor: '#FECACA', color: '#DC2626' }}
+                            onClick={() => setConfirmOpDelete({
+                              title: 'Delete Shift',
+                              message: `Delete cashier shift for "${s.staff_name}"?`,
+                              endpoint: `/admin/operations/shifts/${s.id}`,
+                            })}
+                          >
+                            <Trash2 size={11} /> Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Customer Feedback Dashboard */}
+        <section className="admin-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#101828' }}>⭐ Customer Feedback</h3>
+              <span style={{ fontSize: '12px', color: '#667085' }}>{(data.feedback || []).length} reviews</span>
+            </div>
+            <button type="button" className="pos-action-pill" style={{ padding: '5px 10px', fontSize: '11.5px' }} onClick={() => openNewModal('feedback')}>
+              + Feedback
+            </button>
+          </div>
+          <div className="table-responsive admin-scroll-panel admin-scroll-panel--sm">
+            <table className="admin-table" style={{ margin: 0 }}>
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Rating</th>
+                  <th>Comment</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(data.feedback || []).length === 0 ? (
+                  <tr><td colSpan={4} style={{ textAlign: 'center', padding: '22px', color: '#667085' }}>No customer feedback yet.</td></tr>
+                ) : (
+                  (data.feedback || []).map((f) => (
+                    <tr key={f.id}>
+                      <td>
+                        <strong>{f.customer_name || 'Guest'}</strong>
+                        {f.mobile && <div style={{ fontSize: '11px', color: '#667085' }}>{f.mobile}</div>}
+                      </td>
+                      <td style={{ fontWeight: 800, color: '#D97706' }}>{f.rating}★</td>
+                      <td style={{ fontSize: '12px', color: '#475467', whiteSpace: 'normal', maxWidth: '180px' }}>{f.feedback || '—'}</td>
+                      <td>
+                        <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                          <button type="button" className="pos-action-pill" style={{ padding: '4px 8px', fontSize: '11px' }} onClick={() => openEditModal('feedback', f)}>
+                            <Pencil size={11} /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="pos-action-pill"
+                            style={{ padding: '4px 8px', fontSize: '11px', background: '#FEF2F2', borderColor: '#FECACA', color: '#DC2626' }}
+                            onClick={() => setConfirmOpDelete({
+                              title: 'Delete Feedback',
+                              message: `Delete feedback from "${f.customer_name || 'Guest'}"?`,
+                              endpoint: `/admin/operations/feedback/${f.id}`,
+                            })}
+                          >
+                            <Trash2 size={11} /> Delete
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -478,13 +832,13 @@ export default function AdminOperationsPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#101828' }}>
                 {activeModal === 'table' && '🪑 Add New Floor Table'}
-                {activeModal === 'expense' && '💸 Record Store Expense'}
-                {activeModal === 'purchase' && '📦 Purchase Entry (Stock In)'}
-                {activeModal === 'wastage' && '🗑️ Record Wastage (Stock Out)'}
-                {activeModal === 'shift' && '🧑‍💼 Cashier Shift Handover'}
-                {activeModal === 'feedback' && '⭐ Customer Feedback'}
+                {activeModal === 'expense' && (editingEntry?.type === 'expense' ? '✏️ Edit Store Expense' : '💸 Record Store Expense')}
+                {activeModal === 'purchase' && (editingEntry?.type === 'purchase' ? '✏️ Edit Purchase Entry' : '📦 Purchase Entry (Stock In)')}
+                {activeModal === 'wastage' && (editingEntry?.type === 'wastage' ? '✏️ Edit Wastage Entry' : '🗑️ Record Wastage (Stock Out)')}
+                {activeModal === 'shift' && (editingEntry?.type === 'shift' ? '✏️ Edit Cashier Shift' : '🧑‍💼 Cashier Shift Handover')}
+                {activeModal === 'feedback' && (editingEntry?.type === 'feedback' ? '✏️ Edit Customer Feedback' : '⭐ Customer Feedback')}
               </h3>
-              <button type="button" onClick={() => setActiveModal(null)} style={{ background: '#F2F4F7', border: 'none', width: '30px', height: '30px', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+              <button type="button" onClick={() => { setActiveModal(null); setEditingEntry(null) }} style={{ background: '#F2F4F7', border: 'none', width: '30px', height: '30px', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
                 <X size={16} />
               </button>
             </div>
@@ -520,8 +874,9 @@ export default function AdminOperationsPage() {
                   const finalCategory = expenseForm.category === 'Other (Custom)'
                     ? (expenseForm.customCategory.trim() || 'Miscellaneous')
                     : expenseForm.category
+                  const isEdit = editingEntry?.type === 'expense'
                   submit(
-                    '/admin/operations/expenses',
+                    isEdit ? `/admin/operations/expenses/${editingEntry.id}` : '/admin/operations/expenses',
                     {
                       date: expenseForm.date,
                       category: finalCategory,
@@ -529,7 +884,8 @@ export default function AdminOperationsPage() {
                       paidBy: expenseForm.paidBy,
                       notes: expenseForm.notes,
                     },
-                    () => setExpenseForm({ date: today(), category: EXPENSE_CATEGORIES[0], customCategory: '', amount: '', paidBy: 'CASH', notes: '' })
+                    () => setExpenseForm({ date: today(), category: EXPENSE_CATEGORIES[0], customCategory: '', amount: '', paidBy: 'CASH', notes: '' }),
+                    isEdit ? 'PUT' : 'POST'
                   )
                 }}
                 style={{ display: 'grid', gap: '12px' }}
@@ -588,7 +944,13 @@ export default function AdminOperationsPage() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
-                  submit('/admin/operations/purchases', purchaseForm, () => setPurchaseForm((p) => ({ ...p, vendor: '', invoiceNo: '', quantity: '', unitCost: '' })))
+                  const isEdit = editingEntry?.type === 'purchase'
+                  submit(
+                    isEdit ? `/admin/operations/purchases/${editingEntry.id}` : '/admin/operations/purchases',
+                    purchaseForm,
+                    () => setPurchaseForm((p) => ({ ...p, vendor: '', invoiceNo: '', quantity: '', unitCost: '' })),
+                    isEdit ? 'PUT' : 'POST'
+                  )
                 }}
                 style={{ display: 'grid', gap: '12px' }}
               >
@@ -628,7 +990,13 @@ export default function AdminOperationsPage() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
-                  submit('/admin/operations/wastage', wastageForm, () => setWastageForm((p) => ({ ...p, quantity: '', reason: '' })))
+                  const isEdit = editingEntry?.type === 'wastage'
+                  submit(
+                    isEdit ? `/admin/operations/wastage/${editingEntry.id}` : '/admin/operations/wastage',
+                    wastageForm,
+                    () => setWastageForm((p) => ({ ...p, quantity: '', reason: '' })),
+                    isEdit ? 'PUT' : 'POST'
+                  )
                 }}
                 style={{ display: 'grid', gap: '12px' }}
               >
@@ -657,11 +1025,17 @@ export default function AdminOperationsPage() {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault()
-                    submit('/admin/operations/shifts', shiftForm, () => setShiftForm({ staffName: '', openingCash: '' }))
+                    const isEdit = editingEntry?.type === 'shift'
+                    submit(
+                      isEdit ? `/admin/operations/shifts/${editingEntry.id}` : '/admin/operations/shifts',
+                      shiftForm,
+                      () => setShiftForm({ staffName: '', openingCash: '' }),
+                      isEdit ? 'PUT' : 'POST'
+                    )
                   }}
                   style={{ display: 'grid', gap: '10px', paddingBottom: '14px', borderBottom: '1px solid #EAECF0' }}
                 >
-                  <strong style={{ fontSize: '13px', color: '#101828' }}>Open New Shift</strong>
+                  <strong style={{ fontSize: '13px', color: '#101828' }}>{editingEntry?.type === 'shift' ? 'Edit Shift' : 'Open New Shift'}</strong>
                   <input className="form-input" placeholder="Cashier / Staff name" value={shiftForm.staffName} onChange={(e) => setShiftForm((p) => ({ ...p, staffName: e.target.value }))} required />
                   <input className="form-input" type="number" min="0" placeholder="Opening cash (₹)" value={shiftForm.openingCash} onChange={(e) => setShiftForm((p) => ({ ...p, openingCash: e.target.value }))} />
                   <button className="pos-btn pos-btn--navy" type="submit">Open Shift</button>
@@ -695,7 +1069,13 @@ export default function AdminOperationsPage() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
-                  submit('/admin/operations/feedback', feedbackForm, () => setFeedbackForm({ customerName: '', mobile: '', rating: 5, feedback: '' }))
+                  const isEdit = editingEntry?.type === 'feedback'
+                  submit(
+                    isEdit ? `/admin/operations/feedback/${editingEntry.id}` : '/admin/operations/feedback',
+                    feedbackForm,
+                    () => setFeedbackForm({ customerName: '', mobile: '', rating: 5, feedback: '' }),
+                    isEdit ? 'PUT' : 'POST'
+                  )
                 }}
                 style={{ display: 'grid', gap: '12px' }}
               >
@@ -735,6 +1115,15 @@ export default function AdminOperationsPage() {
         loading={deletingTable}
         onCancel={() => setConfirmTable(null)}
         onConfirm={executeRemoveTable}
+      />
+
+      <ConfirmModal
+        open={Boolean(confirmOpDelete)}
+        title={confirmOpDelete?.title || 'Confirm Delete'}
+        message={confirmOpDelete?.message || ''}
+        loading={deletingOp}
+        onCancel={() => setConfirmOpDelete(null)}
+        onConfirm={executeOpDelete}
       />
     </div>
   )

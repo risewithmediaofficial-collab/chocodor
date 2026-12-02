@@ -5,16 +5,17 @@ import jwt from 'jsonwebtoken'
 import { Customer, RoyaltyMember, QRToken } from '../models/index.js'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'chocodor_royalty_secret_jwt_2026'
+const PUBLIC_BASE_URL = (process.env.FRONTEND_URL || process.env.PUBLIC_URL || 'https://chocodor.in').replace(/\/+$/, '')
 
 /**
  * Generates a secure, cryptographically random, revocable QR token for a customer.
  */
-export async function generateCustomerQR(customerId, baseUrl = 'http://localhost:5176') {
+export async function generateCustomerQR(customerId, baseUrl = PUBLIC_BASE_URL) {
   const customer = await Customer.findOne({ id: customerId }).lean()
   if (!customer) throw new Error('Customer not found')
 
   const member = await RoyaltyMember.findOne({ customer_id: customerId }).lean()
-  if (!member) throw new Error('Customer is not a Royalty member')
+  if (!member) throw new Error('Customer is not a Loyalty member')
 
   // Revoke existing active tokens for this customer
   await QRToken.updateMany({ customer_id: customerId, status: 'ACTIVE' }, { status: 'REVOKED' })

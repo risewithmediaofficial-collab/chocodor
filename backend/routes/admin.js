@@ -1076,6 +1076,210 @@ router.post('/operations/wastage', adminAuth, async (req, res) => {
   }
 })
 
+// ─── Operations Edit & Delete Routes (Expenses, Purchases, Wastage, Shifts, Feedback) ───
+router.put('/operations/expenses/:id', adminAuth, async (req, res) => {
+  try {
+    const { date, category, amount, paidBy = 'CASH', notes = '' } = req.body
+    const existing = await Expense.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Expense not found' })
+    await Expense.updateOne(
+      { id: existing.id },
+      {
+        date: date || existing.date,
+        category: String(category || existing.category).trim(),
+        amount: Number(amount ?? existing.amount),
+        paid_by: paidBy || existing.paid_by,
+        notes: String(notes || '').trim(),
+      }
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.delete('/operations/expenses/:id', adminAuth, async (req, res) => {
+  try {
+    const existing = await Expense.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Expense not found' })
+    await Expense.deleteOne({ id: existing.id })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.put('/operations/purchases/:id', adminAuth, async (req, res) => {
+  try {
+    const { materialId, vendor = '', invoiceNo = '', quantity, unitCost = 0 } = req.body
+    const existing = await PurchaseEntry.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Purchase entry not found' })
+
+    const nextQty = Number(quantity ?? existing.quantity)
+    if (nextQty <= 0) return res.status(400).json({ error: 'Purchase quantity must be greater than 0' })
+    const nextUnitCost = Number(unitCost ?? existing.unit_cost)
+    const nextMaterialId = materialId || existing.material_id
+    const now = new Date().toISOString()
+
+    // Adjust material stock for quantity / material changes
+    if (nextMaterialId === existing.material_id) {
+      const diff = nextQty - Number(existing.quantity || 0)
+      if (diff !== 0) {
+        await RawMaterial.updateOne({ id: nextMaterialId }, { $inc: { current_stock: diff }, updated_at: now })
+      }
+    } else {
+      await RawMaterial.updateOne({ id: existing.material_id }, { $inc: { current_stock: -Number(existing.quantity || 0) }, updated_at: now })
+      await RawMaterial.updateOne({ id: nextMaterialId }, { $inc: { current_stock: nextQty }, updated_at: now })
+    }
+
+    await PurchaseEntry.updateOne(
+      { id: existing.id },
+      {
+        material_id: nextMaterialId,
+        vendor: String(vendor || '').trim(),
+        invoice_no: String(invoiceNo || '').trim(),
+        quantity: nextQty,
+        unit_cost: nextUnitCost,
+        total_cost: nextQty * nextUnitCost,
+      }
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.delete('/operations/purchases/:id', adminAuth, async (req, res) => {
+  try {
+    const existing = await PurchaseEntry.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Purchase entry not found' })
+    const now = new Date().toISOString()
+    if (existing.material_id && Number(existing.quantity || 0) > 0) {
+      await RawMaterial.updateOne(
+        { id: existing.material_id },
+        { $inc: { current_stock: -Number(existing.quantity || 0) }, updated_at: now }
+      )
+    }
+    await PurchaseEntry.deleteOne({ id: existing.id })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.put('/operations/wastage/:id', adminAuth, async (req, res) => {
+  try {
+    const { materialId, quantity, reason = '' } = req.body
+    const existing = await WastageEntry.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Wastage entry not found' })
+
+    const nextQty = Number(quantity ?? existing.quantity)
+    if (nextQty <= 0) return res.status(400).json({ error: 'Wastage quantity must be greater than 0' })
+    const nextMaterialId = materialId || existing.material_id
+    const now = new Date().toISOString()
+
+    if (nextMaterialId === existing.material_id) {
+      const diff = nextQty - Number(existing.quantity || 0)
+      if (diff !== 0) {
+        await RawMaterial.updateOne({ id: nextMaterialId }, { $inc: { current_stock: -diff }, updated_at: now })
+      }
+    } else {
+      await RawMaterial.updateOne({ id: existing.material_id }, { $inc: { current_stock: Number(existing.quantity || 0) }, updated_at: now })
+      await RawMaterial.updateOne({ id: nextMaterialId }, { $inc: { current_stock: -nextQty }, updated_at: now })
+    }
+
+    await WastageEntry.updateOne(
+      { id: existing.id },
+      {
+        material_id: nextMaterialId,
+        quantity: nextQty,
+        reason: String(reason || '').trim(),
+      }
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.delete('/operations/wastage/:id', adminAuth, async (req, res) => {
+  try {
+    const existing = await WastageEntry.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Wastage entry not found' })
+    const now = new Date().toISOString()
+    if (existing.material_id && Number(existing.quantity || 0) > 0) {
+      await RawMaterial.updateOne(
+        { id: existing.material_id },
+        { $inc: { current_stock: Number(existing.quantity || 0) }, updated_at: now }
+      )
+    }
+    await WastageEntry.deleteOne({ id: existing.id })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.put('/operations/shifts/:id', adminAuth, async (req, res) => {
+  try {
+    const { staffName, openingCash = 0 } = req.body
+    const existing = await CashierShift.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Shift not found' })
+    await CashierShift.updateOne(
+      { id: existing.id },
+      {
+        staff_name: String(staffName || existing.staff_name).trim(),
+        opening_cash: Number(openingCash ?? existing.opening_cash),
+      }
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.delete('/operations/shifts/:id', adminAuth, async (req, res) => {
+  try {
+    const existing = await CashierShift.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Shift not found' })
+    await CashierShift.deleteOne({ id: existing.id })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.put('/operations/feedback/:id', adminAuth, async (req, res) => {
+  try {
+    const { customerName = 'Guest', mobile = '', rating, feedback = '' } = req.body
+    const existing = await CustomerFeedback.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Feedback not found' })
+    await CustomerFeedback.updateOne(
+      { id: existing.id },
+      {
+        customer_name: String(customerName || 'Guest').trim(),
+        mobile: String(mobile || '').trim(),
+        rating: Number(rating ?? existing.rating),
+        feedback: String(feedback || '').trim(),
+      }
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.delete('/operations/feedback/:id', adminAuth, async (req, res) => {
+  try {
+    const existing = await CustomerFeedback.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Feedback not found' })
+    await CustomerFeedback.deleteOne({ id: existing.id })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
 router.post('/operations/shifts', adminAuth, async (req, res) => {
   try {
     const { staffName, openingCash = 0 } = req.body
@@ -1127,6 +1331,414 @@ router.post('/operations/feedback', adminAuth, async (req, res) => {
       feedback: feedback.trim(),
     })
     res.status(201).json({ success: true, entry })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+// ─── Operations Edit & Delete Routes (Expenses, Purchases, Wastage, Shifts, Feedback) ───
+router.put('/operations/expenses/:id', adminAuth, async (req, res) => {
+  try {
+    const { date, category, amount, paidBy = 'CASH', notes = '' } = req.body
+    const existing = await Expense.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Expense not found' })
+    await Expense.updateOne(
+      { id: existing.id },
+      {
+        date: date || existing.date,
+        category: String(category || existing.category).trim(),
+        amount: Number(amount ?? existing.amount),
+        paid_by: paidBy || existing.paid_by,
+        notes: String(notes || '').trim(),
+      }
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.delete('/operations/expenses/:id', adminAuth, async (req, res) => {
+  try {
+    const existing = await Expense.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Expense not found' })
+    await Expense.deleteOne({ id: existing.id })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.put('/operations/purchases/:id', adminAuth, async (req, res) => {
+  try {
+    const { materialId, vendor = '', invoiceNo = '', quantity, unitCost = 0 } = req.body
+    const existing = await PurchaseEntry.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Purchase entry not found' })
+
+    const nextQty = Number(quantity ?? existing.quantity)
+    if (nextQty <= 0) return res.status(400).json({ error: 'Purchase quantity must be greater than 0' })
+    const nextUnitCost = Number(unitCost ?? existing.unit_cost)
+    const nextMaterialId = materialId || existing.material_id
+    const now = new Date().toISOString()
+
+    // Adjust material stock for quantity / material changes
+    if (nextMaterialId === existing.material_id) {
+      const diff = nextQty - Number(existing.quantity || 0)
+      if (diff !== 0) {
+        await RawMaterial.updateOne({ id: nextMaterialId }, { $inc: { current_stock: diff }, updated_at: now })
+      }
+    } else {
+      await RawMaterial.updateOne({ id: existing.material_id }, { $inc: { current_stock: -Number(existing.quantity || 0) }, updated_at: now })
+      await RawMaterial.updateOne({ id: nextMaterialId }, { $inc: { current_stock: nextQty }, updated_at: now })
+    }
+
+    await PurchaseEntry.updateOne(
+      { id: existing.id },
+      {
+        material_id: nextMaterialId,
+        vendor: String(vendor || '').trim(),
+        invoice_no: String(invoiceNo || '').trim(),
+        quantity: nextQty,
+        unit_cost: nextUnitCost,
+        total_cost: nextQty * nextUnitCost,
+      }
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.delete('/operations/purchases/:id', adminAuth, async (req, res) => {
+  try {
+    const existing = await PurchaseEntry.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Purchase entry not found' })
+    const now = new Date().toISOString()
+    if (existing.material_id && Number(existing.quantity || 0) > 0) {
+      await RawMaterial.updateOne(
+        { id: existing.material_id },
+        { $inc: { current_stock: -Number(existing.quantity || 0) }, updated_at: now }
+      )
+    }
+    await PurchaseEntry.deleteOne({ id: existing.id })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.put('/operations/wastage/:id', adminAuth, async (req, res) => {
+  try {
+    const { materialId, quantity, reason = '' } = req.body
+    const existing = await WastageEntry.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Wastage entry not found' })
+
+    const nextQty = Number(quantity ?? existing.quantity)
+    if (nextQty <= 0) return res.status(400).json({ error: 'Wastage quantity must be greater than 0' })
+    const nextMaterialId = materialId || existing.material_id
+    const now = new Date().toISOString()
+
+    if (nextMaterialId === existing.material_id) {
+      const diff = nextQty - Number(existing.quantity || 0)
+      if (diff !== 0) {
+        await RawMaterial.updateOne({ id: nextMaterialId }, { $inc: { current_stock: -diff }, updated_at: now })
+      }
+    } else {
+      await RawMaterial.updateOne({ id: existing.material_id }, { $inc: { current_stock: Number(existing.quantity || 0) }, updated_at: now })
+      await RawMaterial.updateOne({ id: nextMaterialId }, { $inc: { current_stock: -nextQty }, updated_at: now })
+    }
+
+    await WastageEntry.updateOne(
+      { id: existing.id },
+      {
+        material_id: nextMaterialId,
+        quantity: nextQty,
+        reason: String(reason || '').trim(),
+      }
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.delete('/operations/wastage/:id', adminAuth, async (req, res) => {
+  try {
+    const existing = await WastageEntry.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Wastage entry not found' })
+    const now = new Date().toISOString()
+    if (existing.material_id && Number(existing.quantity || 0) > 0) {
+      await RawMaterial.updateOne(
+        { id: existing.material_id },
+        { $inc: { current_stock: Number(existing.quantity || 0) }, updated_at: now }
+      )
+    }
+    await WastageEntry.deleteOne({ id: existing.id })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.put('/operations/shifts/:id', adminAuth, async (req, res) => {
+  try {
+    const { staffName, openingCash = 0 } = req.body
+    const existing = await CashierShift.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Shift not found' })
+    await CashierShift.updateOne(
+      { id: existing.id },
+      {
+        staff_name: String(staffName || existing.staff_name).trim(),
+        opening_cash: Number(openingCash ?? existing.opening_cash),
+      }
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.delete('/operations/shifts/:id', adminAuth, async (req, res) => {
+  try {
+    const existing = await CashierShift.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Shift not found' })
+    await CashierShift.deleteOne({ id: existing.id })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.put('/operations/feedback/:id', adminAuth, async (req, res) => {
+  try {
+    const { customerName = 'Guest', mobile = '', rating, feedback = '' } = req.body
+    const existing = await CustomerFeedback.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Feedback not found' })
+    await CustomerFeedback.updateOne(
+      { id: existing.id },
+      {
+        customer_name: String(customerName || 'Guest').trim(),
+        mobile: String(mobile || '').trim(),
+        rating: Number(rating ?? existing.rating),
+        feedback: String(feedback || '').trim(),
+      }
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.delete('/operations/feedback/:id', adminAuth, async (req, res) => {
+  try {
+    const existing = await CustomerFeedback.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Feedback not found' })
+    await CustomerFeedback.deleteOne({ id: existing.id })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+// ─── Operations Edit & Delete Routes (Expenses, Purchases, Wastage, Shifts, Feedback) ───
+router.put('/operations/expenses/:id', adminAuth, async (req, res) => {
+  try {
+    const { date, category, amount, paidBy = 'CASH', notes = '' } = req.body
+    const existing = await Expense.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Expense not found' })
+    await Expense.updateOne(
+      { id: existing.id },
+      {
+        date: date || existing.date,
+        category: String(category || existing.category).trim(),
+        amount: Number(amount ?? existing.amount),
+        paid_by: paidBy || existing.paid_by,
+        notes: String(notes || '').trim(),
+      }
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.delete('/operations/expenses/:id', adminAuth, async (req, res) => {
+  try {
+    const existing = await Expense.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Expense not found' })
+    await Expense.deleteOne({ id: existing.id })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.put('/operations/purchases/:id', adminAuth, async (req, res) => {
+  try {
+    const { materialId, vendor = '', invoiceNo = '', quantity, unitCost = 0 } = req.body
+    const existing = await PurchaseEntry.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Purchase entry not found' })
+
+    const nextQty = Number(quantity ?? existing.quantity)
+    if (nextQty <= 0) return res.status(400).json({ error: 'Purchase quantity must be greater than 0' })
+    const nextUnitCost = Number(unitCost ?? existing.unit_cost)
+    const nextMaterialId = materialId || existing.material_id
+    const now = new Date().toISOString()
+
+    // Adjust material stock for quantity / material changes
+    if (nextMaterialId === existing.material_id) {
+      const diff = nextQty - Number(existing.quantity || 0)
+      if (diff !== 0) {
+        await RawMaterial.updateOne({ id: nextMaterialId }, { $inc: { current_stock: diff }, updated_at: now })
+      }
+    } else {
+      await RawMaterial.updateOne({ id: existing.material_id }, { $inc: { current_stock: -Number(existing.quantity || 0) }, updated_at: now })
+      await RawMaterial.updateOne({ id: nextMaterialId }, { $inc: { current_stock: nextQty }, updated_at: now })
+    }
+
+    await PurchaseEntry.updateOne(
+      { id: existing.id },
+      {
+        material_id: nextMaterialId,
+        vendor: String(vendor || '').trim(),
+        invoice_no: String(invoiceNo || '').trim(),
+        quantity: nextQty,
+        unit_cost: nextUnitCost,
+        total_cost: nextQty * nextUnitCost,
+      }
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.delete('/operations/purchases/:id', adminAuth, async (req, res) => {
+  try {
+    const existing = await PurchaseEntry.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Purchase entry not found' })
+    const now = new Date().toISOString()
+    if (existing.material_id && Number(existing.quantity || 0) > 0) {
+      await RawMaterial.updateOne(
+        { id: existing.material_id },
+        { $inc: { current_stock: -Number(existing.quantity || 0) }, updated_at: now }
+      )
+    }
+    await PurchaseEntry.deleteOne({ id: existing.id })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.put('/operations/wastage/:id', adminAuth, async (req, res) => {
+  try {
+    const { materialId, quantity, reason = '' } = req.body
+    const existing = await WastageEntry.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Wastage entry not found' })
+
+    const nextQty = Number(quantity ?? existing.quantity)
+    if (nextQty <= 0) return res.status(400).json({ error: 'Wastage quantity must be greater than 0' })
+    const nextMaterialId = materialId || existing.material_id
+    const now = new Date().toISOString()
+
+    if (nextMaterialId === existing.material_id) {
+      const diff = nextQty - Number(existing.quantity || 0)
+      if (diff !== 0) {
+        await RawMaterial.updateOne({ id: nextMaterialId }, { $inc: { current_stock: -diff }, updated_at: now })
+      }
+    } else {
+      await RawMaterial.updateOne({ id: existing.material_id }, { $inc: { current_stock: Number(existing.quantity || 0) }, updated_at: now })
+      await RawMaterial.updateOne({ id: nextMaterialId }, { $inc: { current_stock: -nextQty }, updated_at: now })
+    }
+
+    await WastageEntry.updateOne(
+      { id: existing.id },
+      {
+        material_id: nextMaterialId,
+        quantity: nextQty,
+        reason: String(reason || '').trim(),
+      }
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.delete('/operations/wastage/:id', adminAuth, async (req, res) => {
+  try {
+    const existing = await WastageEntry.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Wastage entry not found' })
+    const now = new Date().toISOString()
+    if (existing.material_id && Number(existing.quantity || 0) > 0) {
+      await RawMaterial.updateOne(
+        { id: existing.material_id },
+        { $inc: { current_stock: Number(existing.quantity || 0) }, updated_at: now }
+      )
+    }
+    await WastageEntry.deleteOne({ id: existing.id })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.put('/operations/shifts/:id', adminAuth, async (req, res) => {
+  try {
+    const { staffName, openingCash = 0 } = req.body
+    const existing = await CashierShift.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Shift not found' })
+    await CashierShift.updateOne(
+      { id: existing.id },
+      {
+        staff_name: String(staffName || existing.staff_name).trim(),
+        opening_cash: Number(openingCash ?? existing.opening_cash),
+      }
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.delete('/operations/shifts/:id', adminAuth, async (req, res) => {
+  try {
+    const existing = await CashierShift.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Shift not found' })
+    await CashierShift.deleteOne({ id: existing.id })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.put('/operations/feedback/:id', adminAuth, async (req, res) => {
+  try {
+    const { customerName = 'Guest', mobile = '', rating, feedback = '' } = req.body
+    const existing = await CustomerFeedback.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Feedback not found' })
+    await CustomerFeedback.updateOne(
+      { id: existing.id },
+      {
+        customer_name: String(customerName || 'Guest').trim(),
+        mobile: String(mobile || '').trim(),
+        rating: Number(rating ?? existing.rating),
+        feedback: String(feedback || '').trim(),
+      }
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.delete('/operations/feedback/:id', adminAuth, async (req, res) => {
+  try {
+    const existing = await CustomerFeedback.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Feedback not found' })
+    await CustomerFeedback.deleteOne({ id: existing.id })
+    res.json({ success: true })
   } catch (err) {
     res.status(400).json({ error: err.message })
   }

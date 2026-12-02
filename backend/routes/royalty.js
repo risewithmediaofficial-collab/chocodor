@@ -31,7 +31,8 @@ router.get('/card', authMiddleware, async (req, res) => {
     let activeToken = await QRToken.findOne({ customer_id: req.user.id, status: 'ACTIVE' }).lean()
     let qrDetails
     if (activeToken) {
-      const scanUrl = `http://localhost:5176/royalty/scan/${activeToken.token}`
+      const publicBaseUrl = (process.env.FRONTEND_URL || process.env.PUBLIC_URL || 'https://chocodor.in').replace(/\/+$/, '')
+      const scanUrl = `${publicBaseUrl}/royalty/scan/${activeToken.token}`
       const QRCode = (await import('qrcode')).default
       const qrImage = await QRCode.toDataURL(scanUrl, {
         width: 320,
