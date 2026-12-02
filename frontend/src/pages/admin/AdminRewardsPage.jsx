@@ -247,7 +247,7 @@ export default function AdminRewardsPage() {
 
       {/* Create Modal */}
       {modalOpen && (
-        <div className="cart-drawer-overlay" onClick={() => setModalOpen(false)}>
+        <div className="cart-drawer-overlay">
           <div className="product-modal" style={{ maxWidth: '440px' }} onClick={(e) => e.stopPropagation()}>
             <button type="button" className="product-modal__close" onClick={() => setModalOpen(false)}>
               ✕

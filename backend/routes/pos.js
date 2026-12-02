@@ -162,6 +162,7 @@ router.post('/orders', async (req, res) => {
       notes = '',
       autoComplete = false,
       holdBill = false,
+      skipKot = false,
     } = req.body
 
     const cleanMobile = String(customerMobile).replace(/\D/g, '')
@@ -217,6 +218,7 @@ router.post('/orders', async (req, res) => {
       paymentMethod,
       paymentBreakdown,
       deferPayment: holdBill,
+      skipKot,
       posStaffId,
       tableOrTokenNo,
       notes: holdBill ? `${notes || ''}${notes ? '\n' : ''}Bill held at POS - unpaid walk-in / settle after KOT.` : notes,
@@ -296,6 +298,7 @@ router.put('/orders/:id', async (req, res) => {
       notes = '',
       autoComplete = false,
       holdBill = false,
+      skipKot = false,
     } = req.body
 
     const cleanMobile = String(customerMobile || '').replace(/\D/g, '')
@@ -317,6 +320,7 @@ router.put('/orders/:id', async (req, res) => {
       paymentBreakdown,
       deferPayment: holdBill,
       autoComplete: !holdBill && autoComplete,
+      skipKot: Boolean(skipKot),
       tableOrTokenNo,
       notes,
     })

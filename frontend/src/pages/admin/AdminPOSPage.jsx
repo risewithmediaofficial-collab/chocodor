@@ -3,15 +3,19 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   Banknote,
   ChefHat,
-  ClipboardList,
+  ChevronDown,
+  ChevronUp,
   CreditCard,
   FileText,
+  Hand,
   Landmark,
+  Package,
   Pencil,
+  Percent,
+  Phone,
   Plus,
   Printer,
   QrCode,
-  ReceiptText,
   Search,
   ShoppingBag,
   Trash2,
@@ -80,6 +84,9 @@ export default function AdminPOSPage() {
   const [editingDiscount, setEditingDiscount] = useState(false)
   const [notes, setNotes] = useState('')
   const [mobileCartOpen, setMobileCartOpen] = useState(false)
+  const [showCustomerBox, setShowCustomerBox] = useState(false)
+  const [showDiscountBox, setShowDiscountBox] = useState(false)
+  const [showSummaryDetails, setShowSummaryDetails] = useState(true)
 
   // Collect Payment Modal State (PetPooja / RestroBit style)
   const [payModalOpen, setPayModalOpen] = useState(false)
@@ -96,13 +103,18 @@ export default function AdminPOSPage() {
   const [autoPrintInvoice, setAutoPrintInvoice] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
+  // Split Quantity Popup & Kitchen Ready Notification State
+  const [splitModalItem, setSplitModalItem] = useState(null)
+  const [splitQtyInput, setSplitQtyInput] = useState('1')
+  const [readyKotNotice, setReadyKotNotice] = useState([])
+
   // Pine Labs Terminal State
   const [pinelabsState, setPinelabsState] = useState(null)
   const [pinelabsPtrid, setPinelabsPtrid] = useState('')
   const [pinelabsError, setPinelabsError] = useState('')
   const [pinelabsPollRef, setPinelabsPollRef] = useState(null)
 
-  useBodyScrollLock(Boolean(completedData || activeInvoiceNumber || payModalOpen || pinelabsState || mobileCartOpen || recentBillsOpen || onlineOrdersOpen))
+  useBodyScrollLock(Boolean(completedData || activeInvoiceNumber || payModalOpen || pinelabsState || mobileCartOpen || recentBillsOpen || onlineOrdersOpen || splitModalItem))
 
   // Load Order for Editing when ?editOrderId= is present
   const loadOrderForEdit = async (orderId) => {
@@ -142,10 +154,18 @@ export default function AdminPOSPage() {
 
       const mappedItems = (ord.items || []).map((it) => {
         const matchedProd = products.find((p) => p.id === it.product_id) || {}
+        const rawName = it.product_name_snapshot || matchedProd.name || 'Item'
+        const inferredItemType = rawName.includes('(Parcel)')
+          ? 'PICKUP'
+          : rawName.includes('(Dine-In)')
+          ? 'DINE_IN'
+          : ord.order_type || 'DINE_IN'
         return {
           ...matchedProd,
           id: it.product_id,
-          name: it.product_name_snapshot || matchedProd.name || 'Item',
+          cartKey: `${it.product_id}__${inferredItemType}`,
+          itemOrderType: inferredItemType,
+          name: rawName.replace(/\s*\((Parcel|Dine-In)\)\s*$/i, ''),
           price: Number(it.base_unit_price_snapshot ?? matchedProd.price ?? it.unit_price_snapshot ?? 0),
           takeawayExtraCost: Number(it.takeaway_extra_snapshot ?? matchedProd.takeawayExtraCost ?? 0),
           royaltyPoints: Number(it.royalty_points_snapshot ?? matchedProd.royaltyPoints ?? 0),
@@ -166,6 +186,27 @@ export default function AdminPOSPage() {
       loadOrderForEdit(editId)
     }
   }, [searchParams])
+
+  useEffect(() => {
+    const onLoadBill = (e) => {
+      const orderId = e?.detail?.orderId
+      if (orderId) loadOrderForEdit(orderId)
+    }
+    const onReadyKot = (e) => {
+      const list = Array.isArray(e?.detail?.readyKots) ? e.detail.readyKots : []
+      setReadyKotNotice(list)
+    }
+    window.addEventListener('chocodor:pos-load-bill', onLoadBill)
+    window.addEventListener('chocodor:ready-kot-alert', onReadyKot)
+    return () => {
+      window.removeEventListener('chocodor:pos-load-bill', onLoadBill)
+      window.removeEventListener('chocodor:ready-kot-alert', onReadyKot)
+    }
+  }, [products])
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('chocodor:pos-active-bill', { detail: { orderId: editingOrderId || null } }))
+  }, [editingOrderId])
 
   const loadOnlineOrders = async (showSpinner = false) => {
     if (showSpinner) setLoadingOnlineOrders(true)
@@ -246,6 +287,25 @@ export default function AdminPOSPage() {
     loadData()
   }, [])
 
+  // Sync categories & activeCategory with AdminLayout sidebar
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('chocodor:pos-categories-sync', {
+        detail: { categories, activeCategory },
+      })
+    )
+  }, [categories, activeCategory])
+
+  useEffect(() => {
+    const onSelectCat = (e) => {
+      if (e?.detail?.category !== undefined) {
+        setActiveCategory(e.detail.category)
+      }
+    }
+    window.addEventListener('chocodor:pos-select-category', onSelectCat)
+    return () => window.removeEventListener('chocodor:pos-select-category', onSelectCat)
+  }, [])
+
   // Customer Live Search
   useEffect(() => {
     if (isWalkInGuest || !customerMobile || customerMobile.trim().length < 3) {
@@ -282,21 +342,25 @@ export default function AdminPOSPage() {
     setSearchResults([])
   }
 
-  // Cart Manipulations
+  // Cart Manipulations (supports per-item Dine-In / Parcel split)
+  const getItemKey = (item) => item.cartKey || `${item.id}__${item.itemOrderType || orderType}`
+
   const addToCart = (product) => {
+    const lineType = orderType === 'PICKUP' ? 'PICKUP' : orderType === 'DELIVERY' ? 'DELIVERY' : 'DINE_IN'
+    const key = `${product.id}__${lineType}`
     setCartItems((prev) => {
-      const existing = prev.find((i) => i.id === product.id)
+      const existing = prev.find((i) => getItemKey(i) === key)
       if (existing) {
-        return prev.map((i) => (i.id === product.id ? { ...i, quantity: i.quantity + 1 } : i))
+        return prev.map((i) => (getItemKey(i) === key ? { ...i, quantity: i.quantity + 1 } : i))
       }
-      return [...prev, { ...product, quantity: 1 }]
+      return [...prev, { ...product, cartKey: key, itemOrderType: lineType, quantity: 1 }]
     })
   }
 
-  const toggleCartAddon = (productId, addon) => {
+  const toggleCartAddon = (cartKey, addon) => {
     setCartItems((prev) =>
       prev.map((item) => {
-        if (item.id !== productId) return item
+        if (getItemKey(item) !== cartKey) return item
         const addons = item.addons || []
         const exists = addons.some((row) => row.name === addon.name)
         return {
@@ -307,16 +371,88 @@ export default function AdminPOSPage() {
     )
   }
 
-  const updateQty = (productId, delta) => {
+  const updateQty = (cartKey, delta) => {
     setCartItems((prev) =>
       prev
-        .map((i) => (i.id === productId ? { ...i, quantity: i.quantity + delta } : i))
+        .map((i) => (getItemKey(i) === cartKey ? { ...i, quantity: i.quantity + delta } : i))
         .filter((i) => i.quantity > 0)
     )
   }
 
-  const removeFromCart = (productId) => {
-    setCartItems((prev) => prev.filter((i) => i.id !== productId))
+  const updateProductTotalQty = (productId, delta) => {
+    const lineType = orderType === 'PICKUP' ? 'PICKUP' : orderType === 'DELIVERY' ? 'DELIVERY' : 'DINE_IN'
+    const preferredKey = `${productId}__${lineType}`
+    setCartItems((prev) => {
+      const target = prev.find((i) => getItemKey(i) === preferredKey) || prev.find((i) => i.id === productId)
+      if (!target) return prev
+      const tKey = getItemKey(target)
+      return prev
+        .map((i) => (getItemKey(i) === tKey ? { ...i, quantity: i.quantity + delta } : i))
+        .filter((i) => i.quantity > 0)
+    })
+  }
+
+  // Open Split Quantity popup if qty > 1, or toggle line item between Dine-In & Parcel if qty === 1
+  const splitOrToggleItemMode = (cartKey) => {
+    const target = cartItems.find((i) => getItemKey(i) === cartKey)
+    if (!target) return
+    if (target.quantity > 1) {
+      setSplitModalItem({ cartKey, item: target })
+      setSplitQtyInput('1')
+      return
+    }
+    setCartItems((prev) => {
+      const idx = prev.findIndex((i) => getItemKey(i) === cartKey)
+      if (idx === -1) return prev
+      const item = prev[idx]
+      const currentType = item.itemOrderType || 'DINE_IN'
+      const nextType = currentType === 'PICKUP' ? 'DINE_IN' : 'PICKUP'
+      const nextKey = `${item.id}__${nextType}`
+      const existingTarget = prev.find((i) => getItemKey(i) === nextKey)
+      if (existingTarget) {
+        return prev
+          .filter((i) => getItemKey(i) !== cartKey)
+          .map((i) => (getItemKey(i) === nextKey ? { ...i, quantity: i.quantity + 1 } : i))
+      }
+      return prev.map((i) => (getItemKey(i) === cartKey ? { ...i, cartKey: nextKey, itemOrderType: nextType } : i))
+    })
+  }
+
+  const confirmSplitQuantity = (e) => {
+    e?.preventDefault()
+    if (!splitModalItem) return
+    const { cartKey, item } = splitModalItem
+    const qtyToSplit = Math.min(Math.max(1, parseInt(splitQtyInput, 10) || 1), item.quantity)
+    const currentType = item.itemOrderType || 'DINE_IN'
+    const nextType = currentType === 'PICKUP' ? 'DINE_IN' : 'PICKUP'
+    const nextKey = `${item.id}__${nextType}`
+
+    setCartItems((prev) => {
+      const idx = prev.findIndex((i) => getItemKey(i) === cartKey)
+      if (idx === -1) return prev
+      const currentItem = prev[idx]
+      const remainingQty = currentItem.quantity - qtyToSplit
+      const updated =
+        remainingQty > 0
+          ? prev.map((i) => (getItemKey(i) === cartKey ? { ...i, quantity: remainingQty } : i))
+          : prev.filter((i) => getItemKey(i) !== cartKey)
+
+      const existingTarget = updated.find((i) => getItemKey(i) === nextKey)
+      if (existingTarget) {
+        return updated.map((i) => (getItemKey(i) === nextKey ? { ...i, quantity: i.quantity + qtyToSplit } : i))
+      }
+      const insertAt = Math.min(idx + (remainingQty > 0 ? 1 : 0), updated.length)
+      return [
+        ...updated.slice(0, insertAt),
+        { ...currentItem, cartKey: nextKey, itemOrderType: nextType, quantity: qtyToSplit },
+        ...updated.slice(insertAt),
+      ]
+    })
+    setSplitModalItem(null)
+  }
+
+  const removeFromCart = (cartKey) => {
+    setCartItems((prev) => prev.filter((i) => getItemKey(i) !== cartKey))
   }
 
   const clearCart = () => {
@@ -336,13 +472,13 @@ export default function AdminPOSPage() {
     clearCustomer()
   }
 
-  const addCustomAddon = (productId) => {
+  const addCustomAddon = (cartKey) => {
     const name = customAddonName.trim()
     const price = Math.max(0, Number(customAddonPrice || 0))
     if (!name) return
     setCartItems((prev) =>
       prev.map((item) => {
-        if (item.id !== productId) return item
+        if (getItemKey(item) !== cartKey) return item
         return {
           ...item,
           addons: [...(item.addons || []), { name, price }],
@@ -354,11 +490,10 @@ export default function AdminPOSPage() {
   }
 
   const getItemQty = (productId) => {
-    const item = cartItems.find((i) => i.id === productId)
-    return item ? item.quantity : 0
+    return cartItems.filter((i) => i.id === productId).reduce((sum, i) => sum + i.quantity, 0)
   }
 
-  // Calculations
+  // Calculations (respects per-item Dine-In vs Parcel split)
   const getAddonUnitTotal = (item) => (item.addons || []).reduce((sum, addon) => sum + Number(addon.price || 0), 0)
   const subtotal = cartItems.reduce((sum, item) => sum + (item.price + getAddonUnitTotal(item)) * item.quantity, 0)
   const totalCartQty = cartItems.reduce((sum, item) => sum + item.quantity, 0)
@@ -366,9 +501,11 @@ export default function AdminPOSPage() {
     (sum, item) => sum + (item.royaltyPoints || item.royalty_points || 0) * item.quantity,
     0
   )
-  const takeawayExtraTotal = orderType === 'PICKUP'
-    ? cartItems.reduce((sum, item) => sum + Number(item.takeawayExtraCost || item.takeaway_extra_cost || 0) * item.quantity, 0)
-    : 0
+  const takeawayExtraTotal = cartItems.reduce((sum, item) => {
+    const itemType = item.itemOrderType || orderType
+    if (itemType !== 'PICKUP') return sum
+    return sum + Number(item.takeawayExtraCost || item.takeaway_extra_cost || 0) * item.quantity
+  }, 0)
   const displaySubtotal = subtotal + takeawayExtraTotal
   const deliveryFee = orderType === 'DELIVERY' ? (displaySubtotal >= 500 ? 0 : 40) : 0
   const safeDiscount = Math.min(Math.max(Number(extraDiscount) || 0, 0), displaySubtotal + deliveryFee)
@@ -405,7 +542,30 @@ export default function AdminPOSPage() {
   const dueOrChange = Number((amountPaidNum - grandTotal).toFixed(2))
 
   // Submit Order / Hold Bill / Quick Print
-  const handleCheckoutBill = async ({ holdBill = false, quickPrint = false, overrideMethod = null } = {}) => {
+  const playKotSentChime = () => {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext
+      if (!AudioCtx) return
+      const ctx = new AudioCtx()
+      ;[587.33, 783.99].forEach((freq, idx) => {
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'sine'
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.11)
+        gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.11)
+        gain.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + idx * 0.11 + 0.02)
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.11 + 0.22)
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.start(ctx.currentTime + idx * 0.11)
+        osc.stop(ctx.currentTime + idx * 0.11 + 0.23)
+      })
+    } catch {
+      // ignore audio blocks
+    }
+  }
+
+  const handleCheckoutBill = async ({ holdBill = false, quickPrint = false, skipKot = true, overrideMethod = null } = {}) => {
     if (cartItems.length === 0) {
       alert('Please select at least one item for the bill.')
       return
@@ -429,13 +589,19 @@ export default function AdminPOSPage() {
         customerMobile: cleanMobile || '9999999999',
         orderType,
         tableOrTokenNo: tableNo,
-        items: cartItems.map((i) => ({ productId: i.id, quantity: i.quantity, addons: i.addons || [] })),
+        items: cartItems.map((i) => ({
+          productId: i.id,
+          quantity: i.quantity,
+          itemOrderType: i.itemOrderType || orderType,
+          addons: i.addons || [],
+        })),
         extraDiscount: safeDiscount,
         paymentMethod: activeMethod,
         paymentBreakdown: !holdBill && isSplitPayment ? paymentBreakdown : [],
         notes: combinedNotes,
         autoComplete: !holdBill,
         holdBill,
+        skipKot,
       }
 
       const res = editingOrderId
@@ -461,6 +627,9 @@ export default function AdminPOSPage() {
 
       setPayModalOpen(false)
       setMobileCartOpen(false)
+      if (holdBill && !skipKot) {
+        playKotSentChime()
+      }
       window.dispatchEvent(new Event('chocodor:refresh-nav-badges'))
 
       if (quickPrint && !holdBill && res.invoice?.invoice_number) {
@@ -477,7 +646,7 @@ export default function AdminPOSPage() {
           setAutoPrintInvoice(true)
           setActiveInvoiceNumber(res.invoice.invoice_number)
         }
-      } else {
+      } else if (!(holdBill && skipKot)) {
         setCompletedData({ ...res, holdBill })
       }
       clearCart()
@@ -543,7 +712,12 @@ export default function AdminPOSPage() {
                   customerMobile: cleanMobile || '9999999999',
                   orderType,
                   tableOrTokenNo: tableNo,
-                  items: cartItems.map((i) => ({ productId: i.id, quantity: i.quantity, addons: i.addons || [] })),
+                  items: cartItems.map((i) => ({
+          productId: i.id,
+          quantity: i.quantity,
+          itemOrderType: i.itemOrderType || orderType,
+          addons: i.addons || [],
+        })),
                   paymentMethod: 'CARD',
                   paymentBreakdown: [],
                   notes: `${notes || ''}${notes ? '\n' : ''}Pine Labs Terminal | PTRID: ${ptrid} | TxnStatus: APPROVED`,
@@ -615,118 +789,117 @@ export default function AdminPOSPage() {
 
   return (
     <div className="pos-shell">
-      {/* ─── TOP POS HEADER BAR (RestroBit / PetPooja Style) ─── */}
-      <div className="pos-topbar">
-        <div>
-          <h1 className="pos-topbar__title">Point of Sale (POS)</h1>
-          <div className="pos-topbar__crumb">Dashboard &bull; POS Billing</div>
-        </div>
-
-        <div className="pos-topbar__actions">
+      {readyKotNotice.length > 0 && (
+        <div
+          className="pos-kot-blink"
+          style={{
+            marginBottom: '12px',
+            padding: '10px 14px',
+            borderRadius: '12px',
+            background: '#FFF7ED',
+            border: '1px solid #FDBA74',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#C2410C' }}>
+              🔔 Kitchen Ready / Completed:
+            </span>
+            {readyKotNotice.map((k) => {
+              const shortNo = String(k.order_number || '').replace(/^ORD-\d+-/i, '') || k.kot_number
+              return (
+                <button
+                  key={k.id}
+                  type="button"
+                  className="pos-action-pill pos-action-pill--primary"
+                  style={{ padding: '4px 10px', fontSize: '11.5px' }}
+                  onClick={() => {
+                    if (k.order_id) loadOrderForEdit(k.order_id)
+                  }}
+                >
+                  #{shortNo} ({k.kot_number}) • Open Bill
+                </button>
+              )
+            })}
+          </div>
           <button
             type="button"
-            className="pos-action-pill pos-action-pill--primary"
-            onClick={clearCart}
+            onClick={() => setReadyKotNotice([])}
+            style={{ background: 'transparent', border: 'none', color: '#9A3412', fontWeight: 800, cursor: 'pointer', fontSize: '14px' }}
+            aria-label="Dismiss kitchen notification"
           >
-            <Plus size={14} strokeWidth={2.5} /> New
-          </button>
-          <button
-            type="button"
-            className="pos-action-pill"
-            onClick={openRecentBillsModal}
-          >
-            <Pencil size={13} strokeWidth={2.2} /> Edit / Recent Bills
-          </button>
-          <Link to="/admin/hold-bills" className="pos-action-pill">
-            <ReceiptText size={14} strokeWidth={2.1} /> Draft / Hold Bills
-          </Link>
-          <button
-            type="button"
-            className="pos-action-pill"
-            style={
-              onlineOrders.some((o) => o.status === 'NEW' || o.status === 'CONFIRMED')
-                ? { background: '#FFF7ED', borderColor: '#FF6B00', color: '#C2410C' }
-                : undefined
-            }
-            onClick={() => {
-              setOnlineOrdersOpen(true)
-              loadOnlineOrders(true)
-            }}
-          >
-            🌐 Online Orders ({onlineOrders.filter((o) => o.status === 'NEW' || o.status === 'CONFIRMED').length})
-          </button>
-          <Link to="/admin/orders" className="pos-action-pill">
-            <ClipboardList size={14} strokeWidth={2.1} /> Live Orders
-          </Link>
-          <Link to="/admin/kot" className="pos-action-pill">
-            <ChefHat size={14} strokeWidth={2.1} /> KOT Kitchen
-          </Link>
-          <button
-            type="button"
-            className={`pos-action-pill ${onlyTodayMenu ? 'pos-action-pill--active' : ''}`}
-            onClick={() => setOnlyTodayMenu(!onlyTodayMenu)}
-          >
-            {onlyTodayMenu ? '● Live Menu' : 'All Catalogue'}
+            ✕
           </button>
         </div>
-      </div>
-
-      {/* ─── MAIN SPLIT WORKSPACE ─── */}
+      )}
+      {/* ─── MAIN SPLIT WORKSPACE (Clean POSITEASY Layout, No Duplicate Navbars) ─── */}
       <div className="pos-split-layout">
-        {/* LEFT / CENTER: PRODUCT CATALOG */}
+        {/* LEFT / CENTER: PRODUCT CATALOG (No Images, Clean Cards) */}
         <div className="pos-catalog-panel">
-          {/* Search + Category Dropdown */}
-          <div className="pos-filter-row">
-            <div className="pos-search-wrap">
+          {/* Search + Quick Controls Row */}
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="pos-search-wrap" style={{ flex: '1 1 200px' }}>
               <Search size={15} />
               <input
                 ref={searchInputRef}
                 type="text"
                 value={productSearch}
                 onChange={(e) => setProductSearch(e.target.value)}
-                placeholder="Search in products (Ctrl+/)"
+                placeholder="Search Product (Ctrl+/)"
                 className="pos-search-input"
               />
+              {productSearch && (
+                <button
+                  type="button"
+                  onClick={() => setProductSearch('')}
+                  style={{ position: 'absolute', right: '8px', background: '#0F172A', color: '#FFFFFF', border: 'none', width: '24px', height: '24px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                  aria-label="Clear search"
+                >
+                  <X size={13} />
+                </button>
+              )}
             </div>
 
-            <select
-              className="pos-select"
-              value={activeCategory}
-              onChange={(e) => setActiveCategory(e.target.value)}
-              aria-label="Filter by category"
-            >
-              <option value="ALL">All Category ({products.length})</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.slug || c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Horizontal Category Pills */}
-          <div className="pos-category-bar" style={{ marginBottom: '2px' }}>
             <button
               type="button"
-              className={`pos-category-chip ${activeCategory === 'ALL' ? 'pos-category-chip--active' : ''}`}
-              onClick={() => setActiveCategory('ALL')}
+              className="pos-action-pill"
+              onClick={openRecentBillsModal}
+              title="Edit Recent or Hold Bills"
             >
-              Show All
+              <Pencil size={12} /> Recent / Edit
             </button>
-            {categories.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className={`pos-category-chip ${activeCategory === c.slug || activeCategory === c.id ? 'pos-category-chip--active' : ''}`}
-                onClick={() => setActiveCategory(c.slug || c.id)}
-              >
-                {c.name}
-              </button>
-            ))}
+
+            <button
+              type="button"
+              className="pos-action-pill"
+              style={
+                onlineOrders.some((o) => o.status === 'NEW' || o.status === 'CONFIRMED')
+                  ? { background: '#FFF7ED', borderColor: '#FF6B00', color: '#C2410C' }
+                  : undefined
+              }
+              onClick={() => {
+                setOnlineOrdersOpen(true)
+                loadOnlineOrders(true)
+              }}
+            >
+              🌐 Online ({onlineOrders.filter((o) => o.status === 'NEW' || o.status === 'CONFIRMED').length})
+            </button>
+
+            <button
+              type="button"
+              className={`pos-action-pill ${onlyTodayMenu ? 'pos-action-pill--active' : ''}`}
+              onClick={() => setOnlyTodayMenu(!onlyTodayMenu)}
+            >
+              {onlyTodayMenu ? '● Live' : 'All'}
+            </button>
           </div>
 
-          {/* Product Grid */}
-          <div className="pos-product-grid">
+          {/* Product Grid (Text-Only Fast Tap Cards, Zero Images) */}
+          <div className="pos-product-grid pos-product-grid--no-img">
             {filteredProducts.length === 0 ? (
               <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '48px 16px', color: '#667085', fontSize: '13px' }}>
                 No products match your search or filter.
@@ -739,7 +912,7 @@ export default function AdminPOSPage() {
                     key={p.id}
                     role="button"
                     tabIndex={0}
-                    className={`pos-product-card ${inCartQty > 0 ? 'pos-product-card--active' : ''}`}
+                    className={`pos-product-card pos-product-card--simple ${inCartQty > 0 ? 'pos-product-card--active' : ''}`}
                     onClick={() => addToCart(p)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -748,30 +921,25 @@ export default function AdminPOSPage() {
                       }
                     }}
                   >
-                    <div className="pos-product-card__img-wrap">
-                      <img src={p.image} alt={p.name} loading="lazy" decoding="async" />
-                      {inCartQty > 0 && (
-                        <span className="pos-product-card__qty-badge">{inCartQty}</span>
-                      )}
-                    </div>
-
-                    <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6px' }}>
                       <h4 className="pos-product-card__name">{p.name}</h4>
-                      <span style={{ fontSize: '10.5px', color: '#98A2B3', fontWeight: 600 }}>
-                        +{p.royaltyPoints || p.royalty_points || 0} pts
-                      </span>
+                      {inCartQty > 0 && (
+                        <span className="pos-product-card__qty-badge" style={{ position: 'static', flexShrink: 0 }}>
+                          {inCartQty}
+                        </span>
+                      )}
                     </div>
 
                     <div className="pos-product-card__footer">
                       <span className="pos-product-card__price">{formatPrice(p.price)}</span>
-                      {inCartQty > 0 ? (
+                      {inCartQty > 0 && (
                         <div
                           onClick={(e) => e.stopPropagation()}
                           style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#FFFFFF', border: '1px solid #FED7AA', borderRadius: '999px', padding: '2px 4px' }}
                         >
                           <button
                             type="button"
-                            onClick={() => updateQty(p.id, -1)}
+                            onClick={() => updateProductTotalQty(p.id, -1)}
                             style={{ width: '20px', height: '20px', borderRadius: '50%', border: 'none', background: '#F2F4F7', fontWeight: 800, cursor: 'pointer', fontSize: '12px' }}
                           >
                             −
@@ -781,24 +949,12 @@ export default function AdminPOSPage() {
                           </span>
                           <button
                             type="button"
-                            onClick={() => updateQty(p.id, 1)}
+                            onClick={() => updateProductTotalQty(p.id, 1)}
                             style={{ width: '20px', height: '20px', borderRadius: '50%', border: 'none', background: '#FF6B00', color: '#FFFFFF', fontWeight: 800, cursor: 'pointer', fontSize: '12px' }}
                           >
                             +
                           </button>
                         </div>
-                      ) : (
-                        <button
-                          type="button"
-                          className="pos-product-card__add-btn"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            addToCart(p)
-                          }}
-                          aria-label={`Add ${p.name}`}
-                        >
-                          <Plus size={14} strokeWidth={2.8} />
-                        </button>
                       )}
                     </div>
                   </div>
@@ -816,131 +972,27 @@ export default function AdminPOSPage() {
           />
         )}
 
-        {/* RIGHT: ORDER / CART PANEL */}
+        {/* RIGHT: ORDER / CART PANEL (POSITEASY Clean Layout) */}
         <aside className={`pos-cart-panel ${mobileCartOpen ? 'pos-cart-panel--open' : ''}`}>
           {/* Editing Existing Bill Banner */}
           {editingOrderId && (
-            <div style={{ background: '#FFF7ED', border: '1.5px solid #FF6B00', borderRadius: '10px', padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <div style={{ background: '#FFF7ED', border: '1.5px solid #FF6B00', borderRadius: '10px', padding: '7px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '12px', fontWeight: 800, color: '#C2410C' }}>
-                ✎ Editing Bill: {editingOrderNumber}
+                ✎ Editing: {editingOrderNumber}
               </span>
               <button
                 type="button"
                 onClick={clearCart}
                 style={{ background: '#FFFFFF', border: '1px solid #FED7AA', color: '#C2410C', borderRadius: '6px', padding: '3px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
               >
-                Cancel Edit
+                Cancel
               </button>
             </div>
           )}
 
-          {/* Customer Search / Walk-in Bar */}
-          <div style={{ position: 'relative' }}>
-            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-              <div className="pos-search-wrap" style={{ flex: 1 }}>
-                <Search size={14} />
-                <input
-                  type="tel"
-                  value={customerMobile}
-                  onChange={(e) => {
-                    setIsWalkInGuest(false)
-                    setCustomerMobile(e.target.value)
-                  }}
-                  placeholder="Enter 10-digit mobile..."
-                  className="pos-search-input"
-                  style={{ paddingTop: '8px', paddingBottom: '8px', fontSize: '12.5px' }}
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={clearCustomer}
-                title="Walk-in Guest"
-                style={{
-                  padding: '7px 10px',
-                  borderRadius: '9px',
-                  border: isWalkInGuest ? '1px solid #FF6B00' : '1px solid #E4E7EC',
-                  background: isWalkInGuest ? '#FFF7F2' : '#FFFFFF',
-                  color: isWalkInGuest ? '#FF6B00' : '#475467',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {isWalkInGuest ? '✓ Walk-in' : 'Walk-in'}
-              </button>
-
-              <button
-                type="button"
-                className="pos-cart-close-mobile"
-                onClick={() => setMobileCartOpen(false)}
-                aria-label="Close bill panel"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            {/* Autocomplete Dropdown */}
-            {searchResults.length > 0 && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: '100%',
-                  left: 0,
-                  right: 0,
-                  zIndex: 120,
-                  background: '#FFFFFF',
-                  borderRadius: '10px',
-                  boxShadow: '0 12px 28px rgba(16, 24, 40, 0.16)',
-                  border: '1px solid #EAECF0',
-                  marginTop: '4px',
-                  maxHeight: '170px',
-                  overflowY: 'auto',
-                }}
-              >
-                {searchResults.map((c) => (
-                  <div
-                    key={c.id}
-                    onClick={() => selectExistingCustomer(c)}
-                    style={{ padding: '9px 12px', borderBottom: '1px solid #F2F4F7', cursor: 'pointer', fontSize: '12px' }}
-                  >
-                    <strong style={{ color: '#101828' }}>{c.name}</strong> &bull; {c.mobile}
-                    <span style={{ color: '#FF6B00', fontWeight: 700, marginLeft: '6px' }}>
-                      {c.royalty_id} ({c.current_points || 0} pts)
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Selected or New Customer Name Field (Always visible for quick billing) */}
-            <div style={{ marginTop: '6px', display: 'flex', gap: '6px', alignItems: 'center' }}>
-              {selectedCustomer ? (
-                <div style={{ flex: 1, background: '#ECFDF3', color: '#15803D', padding: '5px 10px', borderRadius: '8px', fontSize: '11.5px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                    <UserCheck size={13} /> {selectedCustomer.name} ({selectedCustomer.current_points || 0} pts)
-                  </span>
-                  <button type="button" onClick={clearCustomer} style={{ background: 'none', border: 'none', color: '#15803D', cursor: 'pointer', fontWeight: 800 }}>✕</button>
-                </div>
-              ) : (
-                <input
-                  type="text"
-                  value={customerName}
-                  onChange={(e) => {
-                    setIsWalkInGuest(false)
-                    setCustomerName(e.target.value)
-                  }}
-                  placeholder={isSearching ? 'Searching...' : 'Customer Name (optional for Walk-in)'}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: '10px', border: '1px solid #E4E7EC', fontSize: '12.5px', background: '#F9FAFB', color: '#101828', outline: 'none' }}
-                />
-              )}
-            </div>
-          </div>
-
-          {/* Big Visual Tap Buttons: Dine-In | Parcel | Delivery */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+          {/* Top Bar: DINE-IN | PARCEL | DELIVERY + Clear all + Mobile Close */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+            <div style={{ display: 'flex', gap: '4px', flex: 1 }}>
               {ORDER_TYPES.map((t) => {
                 const active = orderType === t.value
                 return (
@@ -958,189 +1010,314 @@ export default function AdminPOSPage() {
                       }
                     }}
                     style={{
-                      minHeight: '44px',
-                      padding: '8px 6px',
-                      borderRadius: '10px',
-                      border: active ? '1.5px solid #FF6B00' : '1.5px solid #EAECF0',
+                      flex: 1,
+                      padding: '7px 6px',
+                      borderRadius: '8px',
+                      border: active ? '1.5px solid #FF6B00' : '1px solid #EAECF0',
                       background: active ? '#FF6B00' : '#FFFFFF',
-                      color: active ? '#FFFFFF' : '#101828',
-                      fontSize: '12.5px',
+                      color: active ? '#FFFFFF' : '#344054',
+                      fontSize: '11.5px',
                       fontWeight: 800,
                       cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '5px',
-                      boxShadow: active ? '0 3px 10px rgba(255, 107, 0, 0.25)' : 'none',
-                      transition: 'all 0.14s ease',
+                      whiteSpace: 'nowrap',
                     }}
                   >
-                    <span style={{ fontSize: '15px', lineHeight: 1 }}>{t.emoji}</span>
-                    <span>{t.label}</span>
+                    {t.label.toUpperCase()}
                   </button>
                 )
               })}
-            </div>
-
-            {orderType === 'DINE_IN' ? (
-              diningTables.length > 0 ? (
-                <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px', WebkitOverflowScrolling: 'touch' }}>
-                  {diningTables.map((t) => {
-                    const active = tableNo === t.name
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setTableNo(t.name)}
-                        style={{
-                          flexShrink: 0,
-                          padding: '7px 12px',
-                          borderRadius: '9px',
-                          border: active ? '1.5px solid #0F172A' : '1px solid #E4E7EC',
-                          background: active ? '#0F172A' : '#F9FAFB',
-                          color: active ? '#FFFFFF' : '#344054',
-                          fontSize: '12px',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                        }}
-                      >
-                        <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: t.status === 'EMPTY' ? '#16A34A' : '#F59E0B' }} />
-                        {t.name}
-                      </button>
-                    )
-                  })}
-                </div>
-              ) : (
-                <div style={{ display: 'flex', gap: '6px', alignItems: 'center', overflowX: 'auto', paddingBottom: '2px' }}>
-                  {['Table 1', 'Table 2', 'Table 3', 'Table 4'].map((tName) => {
-                    const active = tableNo === tName
-                    return (
-                      <button
-                        key={tName}
-                        type="button"
-                        onClick={() => setTableNo(tName)}
-                        style={{
-                          flexShrink: 0,
-                          padding: '7px 11px',
-                          borderRadius: '9px',
-                          border: active ? '1.5px solid #0F172A' : '1px solid #E4E7EC',
-                          background: active ? '#0F172A' : '#F9FAFB',
-                          color: active ? '#FFFFFF' : '#344054',
-                          fontSize: '12px',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {tName}
-                      </button>
-                    )
-                  })}
-                </div>
-              )
-            ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#F9FAFB', border: '1px solid #E4E7EC', borderRadius: '10px', padding: '6px 10px' }}>
-                <span style={{ fontSize: '12px', fontWeight: 700, color: '#475467', whiteSpace: 'nowrap' }}>
-                  {orderType === 'PICKUP' ? 'Parcel Token:' : 'Delivery Note:'}
-                </span>
-                <input
-                  type="text"
-                  value={tableNo}
-                  onChange={(e) => setTableNo(e.target.value)}
-                  placeholder={orderType === 'PICKUP' ? 'Token #1' : 'Address / Phone'}
-                  style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', fontSize: '12.5px', fontWeight: 700, color: '#101828', outline: 'none' }}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Order Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '2px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-              <ShoppingBag size={16} color="#101828" />
-              <strong style={{ fontSize: '14px', color: '#101828' }}>Current Order</strong>
-              {totalRoyaltyPoints > 0 && (
-                <span style={{ background: '#FFF7ED', color: '#C2410C', padding: '2px 7px', borderRadius: '999px', fontSize: '10.5px', fontWeight: 700 }}>
-                  +{totalRoyaltyPoints} pts
-                </span>
-              )}
             </div>
             {cartItems.length > 0 && (
               <button
                 type="button"
                 onClick={clearCart}
-                style={{ background: 'none', border: 'none', color: '#EF4444', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                style={{ background: 'none', border: 'none', color: '#EA580C', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
               >
-                Clear
+                Clear all
               </button>
             )}
+            <button
+              type="button"
+              className="pos-cart-close-mobile"
+              onClick={() => setMobileCartOpen(false)}
+              aria-label="Close bill panel"
+            >
+              <X size={16} />
+            </button>
           </div>
 
-          {/* Scrollable Cart Items */}
+          {/* POSITEASY Icon Toolbar: Discount (%) | Hold (Hand) | KOT | Customer Phone */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', paddingBottom: '6px', borderBottom: '1px solid #F2F4F7' }}>
+            <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#667085' }}>
+              {orderType === 'DINE_IN' ? tableNo : orderType === 'PICKUP' ? (tableNo || 'Parcel') : 'Delivery'}
+              {!isWalkInGuest && (customerName || customerMobile) && (
+                <span style={{ color: '#15803D', marginLeft: '6px' }}>• {customerName || customerMobile}</span>
+              )}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={() => setShowDiscountBox((v) => !v)}
+                title="Discount"
+                style={{
+                  width: '30px', height: '30px', borderRadius: '8px',
+                  border: showDiscountBox || safeDiscount > 0 ? '1px solid #16A34A' : '1px solid #E4E7EC',
+                  background: showDiscountBox || safeDiscount > 0 ? '#ECFDF3' : '#FFFFFF',
+                  color: showDiscountBox || safeDiscount > 0 ? '#15803D' : '#475467',
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                }}
+              >
+                <Percent size={14} />
+              </button>
+              <button
+                type="button"
+                disabled={submitting || cartItems.length === 0}
+                onClick={() => handleCheckoutBill({ holdBill: true, skipKot: true })}
+                title="Hold Bill (Without KOT)"
+                style={{
+                  height: '30px', padding: '0 9px', borderRadius: '8px',
+                  border: '1px solid #FDE68A',
+                  background: '#FFFBEB',
+                  color: '#B45309',
+                  fontSize: '11px', fontWeight: 800,
+                  display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer',
+                  opacity: cartItems.length === 0 ? 0.45 : 1,
+                }}
+              >
+                <Hand size={14} /> Hold
+              </button>
+              <button
+                type="button"
+                disabled={submitting || cartItems.length === 0}
+                onClick={() => handleCheckoutBill({ holdBill: true, skipKot: false })}
+                title="Send to KOT Kitchen"
+                style={{
+                  height: '30px', padding: '0 9px', borderRadius: '8px',
+                  border: '1px solid #E4E7EC',
+                  background: '#F8FAFC',
+                  color: '#0F172A',
+                  fontSize: '11px', fontWeight: 800,
+                  display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer',
+                  opacity: cartItems.length === 0 ? 0.45 : 1,
+                }}
+              >
+                <ChefHat size={14} /> KOT
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCustomerBox((v) => !v)}
+                title="Customer Mobile & Name"
+                style={{
+                  width: '30px', height: '30px', borderRadius: '8px',
+                  border: showCustomerBox || !isWalkInGuest ? '1px solid #16A34A' : '1px solid #E4E7EC',
+                  background: showCustomerBox || !isWalkInGuest ? '#ECFDF3' : '#FFFFFF',
+                  color: showCustomerBox || !isWalkInGuest ? '#15803D' : '#475467',
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                }}
+              >
+                <Phone size={14} />
+              </button>
+            </div>
+          </div>
+
+          {/* Expandable Customer Mobile & Name Bar */}
+          {showCustomerBox && (
+            <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '6px', background: '#F9FAFB', padding: '8px', borderRadius: '10px', border: '1px solid #EAECF0' }}>
+              <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                <input
+                  type="tel"
+                  value={customerMobile}
+                  onChange={(e) => {
+                    setIsWalkInGuest(false)
+                    setCustomerMobile(e.target.value)
+                  }}
+                  placeholder="Enter 10-digit mobile..."
+                  style={{ flex: 1, minWidth: 0, padding: '6px 9px', borderRadius: '8px', border: '1px solid #E4E7EC', fontSize: '12px', background: '#FFFFFF' }}
+                />
+                <button
+                  type="button"
+                  onClick={clearCustomer}
+                  style={{
+                    padding: '6px 9px', borderRadius: '8px',
+                    border: isWalkInGuest ? '1px solid #FF6B00' : '1px solid #E4E7EC',
+                    background: isWalkInGuest ? '#FFF7ED' : '#FFFFFF',
+                    color: isWalkInGuest ? '#FF6B00' : '#475467',
+                    fontSize: '11px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap',
+                  }}
+                >
+                  {isWalkInGuest ? '✓ Walk-in' : 'Walk-in'}
+                </button>
+              </div>
+              {searchResults.length > 0 && (
+                <div style={{ position: 'absolute', top: '42px', left: '8px', right: '8px', zIndex: 120, background: '#FFFFFF', borderRadius: '10px', boxShadow: '0 12px 28px rgba(16, 24, 40, 0.16)', border: '1px solid #EAECF0', maxHeight: '150px', overflowY: 'auto' }}>
+                  {searchResults.map((c) => (
+                    <div key={c.id} onClick={() => selectExistingCustomer(c)} style={{ padding: '8px 10px', borderBottom: '1px solid #F2F4F7', cursor: 'pointer', fontSize: '12px' }}>
+                      <strong>{c.name}</strong> &bull; {c.mobile} <span style={{ color: '#FF6B00', fontWeight: 700 }}>({c.current_points || 0} pts)</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {selectedCustomer ? (
+                <div style={{ background: '#ECFDF3', color: '#15803D', padding: '5px 9px', borderRadius: '8px', fontSize: '11.5px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                    <UserCheck size={13} /> {selectedCustomer.name} ({selectedCustomer.current_points || 0} pts)
+                  </span>
+                  <button type="button" onClick={clearCustomer} style={{ background: 'none', border: 'none', color: '#15803D', cursor: 'pointer', fontWeight: 800 }}>✕</button>
+                </div>
+              ) : (
+                <input
+                  type="text"
+                  value={customerName}
+                  onChange={(e) => {
+                    setIsWalkInGuest(false)
+                    setCustomerName(e.target.value)
+                  }}
+                  placeholder={isSearching ? 'Searching...' : 'Customer Name (optional)'}
+                  style={{ width: '100%', padding: '6px 9px', borderRadius: '8px', border: '1px solid #E4E7EC', fontSize: '12px', background: '#FFFFFF' }}
+                />
+              )}
+            </div>
+          )}
+
+          {/* Table / Parcel Token Compact Selector */}
+          {orderType === 'DINE_IN' ? (
+            <div style={{ display: 'flex', gap: '5px', overflowX: 'auto', paddingBottom: '2px' }}>
+              {(diningTables.length > 0 ? diningTables.map((t) => t.name) : ['Table 1', 'Table 2', 'Table 3', 'Table 4']).map((tName) => {
+                const active = tableNo === tName
+                return (
+                  <button
+                    key={tName}
+                    type="button"
+                    onClick={() => setTableNo(tName)}
+                    style={{
+                      flexShrink: 0, padding: '4px 10px', borderRadius: '7px',
+                      border: active ? '1px solid #0F172A' : '1px solid #E4E7EC',
+                      background: active ? '#0F172A' : '#F9FAFB',
+                      color: active ? '#FFFFFF' : '#475467',
+                      fontSize: '11px', fontWeight: 700, cursor: 'pointer',
+                    }}
+                  >
+                    {tName}
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#F9FAFB', border: '1px solid #E4E7EC', borderRadius: '8px', padding: '5px 9px' }}>
+              <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#475467', whiteSpace: 'nowrap' }}>
+                {orderType === 'PICKUP' ? 'Parcel Token:' : 'Delivery Note:'}
+              </span>
+              <input
+                type="text"
+                value={tableNo}
+                onChange={(e) => setTableNo(e.target.value)}
+                placeholder={orderType === 'PICKUP' ? 'Token #1' : 'Address / Phone'}
+                style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', fontSize: '12px', fontWeight: 700, color: '#101828', outline: 'none' }}
+              />
+            </div>
+          )}
+
+          {/* Scrollable Cart Items (POSITEASY Clean Rows with Split Parcel/Dine-In) */}
           <div className="pos-cart-items-list">
             {cartItems.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '32px 12px', color: '#98A2B3', fontSize: '12.5px' }}>
-                <ShoppingBag size={28} style={{ margin: '0 auto 8px', opacity: 0.45 }} />
-                <div>Tap any product card to add items</div>
+              <div style={{ textAlign: 'center', padding: '28px 12px', color: '#98A2B3', fontSize: '12.5px' }}>
+                <ShoppingBag size={26} style={{ margin: '0 auto 6px', opacity: 0.45 }} />
+                <div>Tap any product to add</div>
               </div>
             ) : (
               cartItems.map((item) => {
-                const unitPrice = item.price + getAddonUnitTotal(item) + (orderType === 'PICKUP' ? Number(item.takeawayExtraCost || item.takeaway_extra_cost || 0) : 0)
+                const cKey = getItemKey(item)
+                const itemType = item.itemOrderType || orderType
+                const isParcelLine = itemType === 'PICKUP'
+                const unitPrice = item.price + getAddonUnitTotal(item) + (isParcelLine ? Number(item.takeawayExtraCost || item.takeaway_extra_cost || 0) : 0)
                 const lineTotal = unitPrice * item.quantity
-                const showAddons = expandedAddonItemId === item.id
+                const showAddons = expandedAddonItemId === cKey
 
                 return (
-                  <div key={item.id} className="pos-cart-item-card">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-                      <span style={{ fontSize: '13px', fontWeight: 700, color: '#101828', lineHeight: 1.25 }}>
-                        {item.name}
-                      </span>
+                  <div key={cKey} className="pos-cart-item-card" style={{ padding: '7px 9px', gap: '4px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <button
                         type="button"
-                        onClick={() => removeFromCart(item.id)}
-                        style={{ width: '24px', height: '24px', borderRadius: '50%', border: 'none', background: '#FEF2F2', color: '#EF4444', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}
+                        onClick={() => removeFromCart(cKey)}
+                        style={{ width: '22px', height: '22px', borderRadius: '6px', border: 'none', background: '#FEF2F2', color: '#EF4444', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}
                         aria-label={`Remove ${item.name}`}
                       >
-                        <Trash2 size={13} />
+                        <Trash2 size={12} />
                       </button>
-                    </div>
-
-                    <div style={{ fontSize: '12px', color: '#667085', fontWeight: 600 }}>
-                      <span style={{ color: '#FF6B00', fontWeight: 700 }}>{formatPrice(unitPrice)}</span> &times; {item.quantity} = <strong style={{ color: '#101828' }}>{formatPrice(lineTotal)}</strong>
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '2px' }}>
-                      <div className="pos-cart-stepper">
-                        <button type="button" className="pos-stepper-btn" onClick={() => updateQty(item.id, -1)}>−</button>
-                        <span style={{ fontSize: '12.5px', fontWeight: 700, minWidth: '16px', textAlign: 'center', color: '#101828' }}>{item.quantity}</span>
-                        <button type="button" className="pos-stepper-btn pos-stepper-btn--plus" onClick={() => updateQty(item.id, 1)}>+</button>
-                      </div>
 
                       <button
                         type="button"
-                        onClick={() => setExpandedAddonItemId(showAddons ? null : item.id)}
+                        onClick={() => updateQty(cKey, -1)}
+                        style={{ width: '20px', height: '20px', borderRadius: '50%', border: '1px solid #D0D5DD', background: '#FFFFFF', fontWeight: 800, fontSize: '12px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                        title="Decrease qty"
+                      >
+                        −
+                      </button>
+                      <span style={{ fontSize: '12px', fontWeight: 800, color: '#101828', minWidth: '14px', textAlign: 'center' }}>{item.quantity}</span>
+                      <button
+                        type="button"
+                        onClick={() => updateQty(cKey, 1)}
+                        style={{ width: '20px', height: '20px', borderRadius: '50%', border: 'none', background: '#16A34A', color: '#FFFFFF', fontWeight: 800, fontSize: '12px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                        title="Increase qty"
+                      >
+                        +
+                      </button>
+
+                      <span style={{ fontSize: '11px', color: '#667085', whiteSpace: 'nowrap' }}>× {formatPrice(unitPrice)}</span>
+
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: '12px', fontWeight: 700, color: '#101828', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {item.name}
+                        </div>
+                        {isParcelLine && orderType === 'DINE_IN' && (
+                          <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#C2410C', background: '#FFF7ED', padding: '1px 5px', borderRadius: '4px' }}>
+                            PARCEL
+                          </span>
+                        )}
+                        {!isParcelLine && orderType === 'PICKUP' && (
+                          <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#4338CA', background: '#EEF2FF', padding: '1px 5px', borderRadius: '4px' }}>
+                            DINE-IN
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Split 1 to Parcel / Toggle Dine-In vs Parcel */}
+                      <button
+                        type="button"
+                        onClick={() => splitOrToggleItemMode(cKey)}
+                        title={item.quantity > 1 ? `Split 1 to ${isParcelLine ? 'Dine-In' : 'Parcel'}` : `Switch to ${isParcelLine ? 'Dine-In' : 'Parcel'}`}
                         style={{
-                          padding: '4px 8px',
-                          borderRadius: '7px',
-                          border: '1px solid #EAECF0',
-                          background: (item.addons || []).length > 0 ? '#FFF7F2' : '#F9FAFB',
-                          color: (item.addons || []).length > 0 ? '#FF6B00' : '#475467',
-                          fontSize: '11px',
-                          fontWeight: 600,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          cursor: 'pointer',
+                          width: '24px', height: '24px', borderRadius: '6px',
+                          border: isParcelLine ? '1px solid #FF6B00' : '1px solid #E4E7EC',
+                          background: isParcelLine ? '#FFF7ED' : '#FFFFFF',
+                          color: isParcelLine ? '#C2410C' : '#475467',
+                          display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0,
                         }}
                       >
-                        <FileText size={11} /> {(item.addons || []).length > 0 ? `Addons (${item.addons.length})` : 'Add Notes'}
+                        <Package size={13} />
                       </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setExpandedAddonItemId(showAddons ? null : cKey)}
+                        title="Addons / Notes"
+                        style={{
+                          width: '22px', height: '24px', borderRadius: '6px', border: 'none',
+                          background: (item.addons || []).length > 0 ? '#FFF7ED' : 'transparent',
+                          color: (item.addons || []).length > 0 ? '#FF6B00' : '#667085',
+                          display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0,
+                        }}
+                      >
+                        <FileText size={12} />
+                      </button>
+
+                      <strong style={{ fontSize: '12.5px', color: '#101828', whiteSpace: 'nowrap', minWidth: '42px', textAlign: 'right' }}>
+                        {formatPrice(lineTotal)}
+                      </strong>
                     </div>
 
                     {showAddons && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', paddingTop: '7px', borderTop: '1px dashed #EAECF0' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', paddingTop: '6px', marginTop: '4px', borderTop: '1px dashed #EAECF0' }}>
                         <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                           {POS_ADDONS.map((addon) => {
                             const active = (item.addons || []).some((row) => row.name === addon.name)
@@ -1148,53 +1325,42 @@ export default function AdminPOSPage() {
                               <button
                                 key={addon.name}
                                 type="button"
-                                onClick={() => toggleCartAddon(item.id, addon)}
+                                onClick={() => toggleCartAddon(cKey, addon)}
                                 style={{
-                                  padding: '3px 7px',
-                                  borderRadius: '999px',
+                                  padding: '3px 7px', borderRadius: '999px',
                                   border: active ? '1px solid #16A34A' : '1px solid #E4E7EC',
                                   background: active ? '#ECFDF3' : '#FFFFFF',
                                   color: active ? '#15803D' : '#475467',
-                                  fontSize: '10px',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
+                                  fontSize: '10px', fontWeight: 700, cursor: 'pointer',
                                 }}
                               >
                                 {addon.name} +{formatPrice(addon.price)}
                               </button>
                             )
                           })}
-                          {/* Custom Addons Already Added */}
                           {(item.addons || [])
                             .filter((a) => !POS_ADDONS.some((p) => p.name === a.name))
                             .map((custom, idx) => (
                               <button
                                 key={`${custom.name}-${idx}`}
                                 type="button"
-                                onClick={() => toggleCartAddon(item.id, custom)}
+                                onClick={() => toggleCartAddon(cKey, custom)}
                                 style={{
-                                  padding: '3px 7px',
-                                  borderRadius: '999px',
-                                  border: '1px solid #FF6B00',
-                                  background: '#FFF7F2',
-                                  color: '#C2410C',
-                                  fontSize: '10px',
-                                  fontWeight: 700,
-                                  cursor: 'pointer',
+                                  padding: '3px 7px', borderRadius: '999px',
+                                  border: '1px solid #FF6B00', background: '#FFF7F2', color: '#C2410C',
+                                  fontSize: '10px', fontWeight: 700, cursor: 'pointer',
                                 }}
                               >
                                 {custom.name} +{formatPrice(custom.price)} ✕
                               </button>
                             ))}
                         </div>
-
-                        {/* Custom Add-on Inline Input */}
-                        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 68px auto', gap: '4px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 64px auto', gap: '4px' }}>
                           <input
                             type="text"
                             value={customAddonName}
                             onChange={(e) => setCustomAddonName(e.target.value)}
-                            placeholder="Custom add-on (e.g. Nuts)"
+                            placeholder="Custom add-on"
                             style={{ minWidth: 0, padding: '5px 7px', borderRadius: '6px', border: '1px solid #E4E7EC', fontSize: '11px' }}
                           />
                           <input
@@ -1202,12 +1368,12 @@ export default function AdminPOSPage() {
                             min="0"
                             value={customAddonPrice}
                             onChange={(e) => setCustomAddonPrice(e.target.value)}
-                            placeholder="₹ Price"
+                            placeholder="₹"
                             style={{ padding: '5px 6px', borderRadius: '6px', border: '1px solid #E4E7EC', fontSize: '11px' }}
                           />
                           <button
                             type="button"
-                            onClick={() => addCustomAddon(item.id)}
+                            onClick={() => addCustomAddon(cKey)}
                             style={{ padding: '5px 9px', borderRadius: '6px', border: 'none', background: '#0F172A', color: '#FFFFFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
                           >
                             + Add
@@ -1221,93 +1387,137 @@ export default function AdminPOSPage() {
             )}
           </div>
 
-          {/* Summary Rows */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12.5px', paddingTop: '8px', borderTop: '1px solid #EAECF0' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475467' }}>
-              <span>Sub total :</span>
-              <strong style={{ color: '#101828' }}>{formatPrice(subtotal)}</strong>
-            </div>
-
-            {takeawayExtraTotal > 0 && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#15803D' }}>
-                <span>Parcel extra :</span>
-                <strong>{formatPrice(takeawayExtraTotal)}</strong>
-              </div>
-            )}
-
-            {deliveryFee > 0 && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475467' }}>
-                <span>Delivery fee :</span>
-                <strong>{formatPrice(deliveryFee)}</strong>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#475467' }}>
-              <span>Extra Discount :</span>
-              {editingDiscount ? (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <input
-                    type="number"
-                    min="0"
-                    value={extraDiscount}
-                    onChange={(e) => setExtraDiscount(e.target.value)}
-                    style={{ width: '68px', padding: '3px 6px', borderRadius: '6px', border: '1px solid #FF6B00', fontSize: '12px', textAlign: 'right' }}
-                    autoFocus
-                    onBlur={() => setEditingDiscount(false)}
-                    onKeyDown={(e) => e.key === 'Enter' && setEditingDiscount(false)}
-                  />
-                </div>
-              ) : (
+          {/* Discount Quick Bar */}
+          {showDiscountBox && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap', background: '#F9FAFB', padding: '6px 8px', borderRadius: '8px', border: '1px solid #EAECF0' }}>
+              <span style={{ fontSize: '11px', fontWeight: 700, color: '#475467' }}>Discount:</span>
+              {[10, 15, 20].map((pct) => (
                 <button
+                  key={pct}
                   type="button"
-                  onClick={() => setEditingDiscount(true)}
-                  style={{ background: 'none', border: 'none', padding: 0, display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer', color: safeDiscount > 0 ? '#16A34A' : '#101828', fontWeight: 700, fontSize: '12.5px' }}
+                  onClick={() => setExtraDiscount(Math.round((displaySubtotal * pct) / 100))}
+                  style={{ padding: '3px 8px', borderRadius: '999px', border: '1px solid #E4E7EC', background: '#FFFFFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
                 >
-                  <Pencil size={11} color="#667085" />
-                  {safeDiscount > 0 ? `-${formatPrice(safeDiscount)}` : formatPrice(0)}
+                  {pct}%
                 </button>
-              )}
+              ))}
+              <input
+                type="number"
+                min="0"
+                value={extraDiscount || ''}
+                onChange={(e) => setExtraDiscount(e.target.value)}
+                placeholder="₹ Amt"
+                style={{ width: '68px', padding: '4px 6px', borderRadius: '6px', border: '1px solid #E4E7EC', fontSize: '11.5px', marginLeft: 'auto' }}
+              />
             </div>
+          )}
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '16px', fontWeight: 800, color: '#101828', paddingTop: '6px', borderTop: '1px dashed #E4E7EC' }}>
-              <span>Total :</span>
+          {/* Collapsible Summary (POSITEASY Style) */}
+          <div style={{ borderTop: '1px solid #EAECF0', paddingTop: '6px' }}>
+            <button
+              type="button"
+              onClick={() => setShowSummaryDetails((v) => !v)}
+              style={{ width: '100%', background: 'none', border: 'none', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '4px', fontSize: '11.5px', fontWeight: 700, color: '#475467', cursor: 'pointer', padding: '2px 0 6px' }}
+            >
+              <span>{showSummaryDetails ? 'Hide Summary' : 'Show Summary'}</span>
+              {showSummaryDetails ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+            </button>
+
+            {showSummaryDetails && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', marginBottom: '6px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475467' }}>
+                  <span>Total No Of Items</span>
+                  <strong style={{ color: '#101828' }}>{cartItems.length}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475467' }}>
+                  <span>Total Order Quantity</span>
+                  <strong style={{ color: '#101828' }}>{totalCartQty}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475467' }}>
+                  <span>Order Summary</span>
+                  <strong style={{ color: '#101828' }}>{formatPrice(subtotal)}</strong>
+                </div>
+                {takeawayExtraTotal > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#15803D' }}>
+                    <span>Parcel Extra</span>
+                    <strong>{formatPrice(takeawayExtraTotal)}</strong>
+                  </div>
+                )}
+                {deliveryFee > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475467' }}>
+                    <span>Delivery Fee</span>
+                    <strong>{formatPrice(deliveryFee)}</strong>
+                  </div>
+                )}
+                {safeDiscount > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#16A34A' }}>
+                    <span>Additional Discount</span>
+                    <strong>-{formatPrice(safeDiscount)}</strong>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '16px', fontWeight: 800, color: '#101828', paddingTop: '6px', borderTop: '1px dashed #E4E7EC' }}>
+              <span>Total Amount</span>
               <span>{formatPrice(grandTotal)}</span>
             </div>
           </div>
 
-          {/* 4-Button PetPooja / RestroBit Action Grid */}
-          <div className="pos-action-grid">
+          {/* 1-Tap Payment Method Pills + Full-Width Completed & Print Button */}
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {['CASH', 'UPI', 'CARD', 'SPLIT'].map((m) => {
+              const active = m === 'SPLIT' ? isSplitPayment : !isSplitPayment && paymentMethod === m
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    if (m === 'SPLIT') {
+                      setIsSplitPayment(true)
+                      openPaymentModal()
+                    } else {
+                      setIsSplitPayment(false)
+                      setPaymentMethod(m)
+                    }
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: '6px 8px',
+                    borderRadius: '999px',
+                    border: active ? '1.5px solid #FF6B00' : '1px solid #E4E7EC',
+                    background: active ? '#FF6B00' : '#FFFFFF',
+                    color: active ? '#FFFFFF' : '#344054',
+                    fontSize: '11.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {m}
+                </button>
+              )
+            })}
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '6px' }}>
             <button
               type="button"
               disabled={submitting || cartItems.length === 0}
-              className="pos-btn pos-btn--navy"
-              onClick={() => handleCheckoutBill({ holdBill: true })}
+              className="pos-btn pos-btn--orange"
+              style={{ padding: '11px 14px', fontSize: '13.5px' }}
+              onClick={() => handleCheckoutBill({ holdBill: false, quickPrint: true })}
             >
-              <ChefHat size={14} /> KOT &amp; Print
+              <Printer size={15} /> Completed &amp; Print
             </button>
             <button
               type="button"
               disabled={submitting || cartItems.length === 0}
               className="pos-btn pos-btn--outline"
-              onClick={() => handleCheckoutBill({ holdBill: true })}
-            >
-              <FileText size={14} /> Draft
-            </button>
-            <button
-              type="button"
-              disabled={submitting || cartItems.length === 0}
-              className="pos-btn pos-btn--orange"
+              style={{ padding: '11px 12px' }}
               onClick={openPaymentModal}
+              title="Collect Payment / Keypad"
             >
-              <Wallet size={14} /> Bill &amp; Payment
-            </button>
-            <button
-              type="button"
-              disabled={submitting || cartItems.length === 0}
-              className="pos-btn pos-btn--green"
-              onClick={() => handleCheckoutBill({ holdBill: false, quickPrint: true })}
-            >
-              <Printer size={14} /> Bill &amp; Print
+              <Wallet size={15} />
             </button>
           </div>
         </aside>
@@ -1347,7 +1557,7 @@ export default function AdminPOSPage() {
 
       {/* ─── COLLECT PAYMENT MODAL (Matching Image 2) ─── */}
       {payModalOpen && (
-        <div className="pos-pay-overlay" onClick={() => setPayModalOpen(false)}>
+        <div className="pos-pay-overlay">
           <div className="pos-pay-modal" onClick={(e) => e.stopPropagation()}>
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
@@ -1680,7 +1890,7 @@ export default function AdminPOSPage() {
 
       {/* ─── SUCCESS & ACCOUNT ACTIVATION MODAL ─── */}
       {completedData && (
-        <div className="cart-drawer-overlay" onClick={() => setCompletedData(null)}>
+        <div className="cart-drawer-overlay">
           <div className="product-modal" style={{ maxWidth: '420px', padding: '26px', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
             <span style={{ fontSize: '2.3rem', display: 'block', marginBottom: '6px' }}>🎉</span>
             <span className="section-label">{completedData.holdBill ? 'BILL HELD & SENT TO KOT' : 'BILL SETTLED'}</span>
@@ -1754,7 +1964,7 @@ export default function AdminPOSPage() {
 
       {/* ─── RECENT & HOLD BILLS QUICK EDIT MODAL ─── */}
       {recentBillsOpen && (
-        <div className="pos-pay-overlay" onClick={() => setRecentBillsOpen(false)}>
+        <div className="pos-pay-overlay">
           <div className="pos-pay-modal" style={{ maxWidth: '560px' }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#101828' }}>
@@ -1814,7 +2024,7 @@ export default function AdminPOSPage() {
 
       {/* Online Web Orders Modal */}
       {onlineOrdersOpen && (
-        <div className="cart-drawer-overlay" onClick={() => setOnlineOrdersOpen(false)} style={{ alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+        <div className="cart-drawer-overlay" style={{ alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
           <div
             onClick={(e) => e.stopPropagation()}
             style={{ width: 'min(100%, 620px)', background: '#FFFFFF', borderRadius: '20px', padding: '20px', boxShadow: '0 24px 54px rgba(15, 23, 42, 0.2)' }}
@@ -1911,6 +2121,84 @@ export default function AdminPOSPage() {
                 })}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Split Quantity Popup Form */}
+      {splitModalItem && (
+        <div className="modal-backdrop">
+          <div
+            className="modal-content"
+            style={{ maxWidth: '380px', padding: '20px', borderRadius: '16px' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#101828' }}>
+                Split Quantity
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSplitModalItem(null)}
+                style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#667085' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p style={{ margin: '0 0 12px', fontSize: '13px', color: '#475467' }}>
+              Move units of <strong>{splitModalItem.item.name}</strong> from{' '}
+              <strong>{(splitModalItem.item.itemOrderType || 'DINE_IN') === 'PICKUP' ? 'Parcel' : 'Dine-In'}</strong> to{' '}
+              <strong style={{ color: '#FF6B00' }}>
+                {(splitModalItem.item.itemOrderType || 'DINE_IN') === 'PICKUP' ? 'Dine-In' : 'Parcel'}
+              </strong>{' '}
+              (max {splitModalItem.item.quantity}):
+            </p>
+            <form onSubmit={confirmSplitQuantity} style={{ display: 'grid', gap: '12px' }}>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                {Array.from({ length: Math.min(splitModalItem.item.quantity, 6) }, (_, idx) => idx + 1).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setSplitQtyInput(String(n))}
+                    className={`pos-action-pill ${Number(splitQtyInput) === n ? 'pos-action-pill--primary' : ''}`}
+                    style={{ padding: '6px 12px', fontSize: '12px' }}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="number"
+                min={1}
+                max={splitModalItem.item.quantity}
+                value={splitQtyInput}
+                onChange={(e) => setSplitQtyInput(e.target.value)}
+                autoFocus
+                style={{
+                  width: '100%',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  border: '1px solid #D0D5DD',
+                  fontSize: '14px',
+                  fontWeight: 700,
+                }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button
+                  type="button"
+                  className="pos-action-pill"
+                  onClick={() => setSplitModalItem(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="pos-action-pill pos-action-pill--primary"
+                >
+                  Split Now
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

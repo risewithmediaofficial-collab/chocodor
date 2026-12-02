@@ -434,7 +434,7 @@ export default function AdminStaffPage() {
 
       {/* ─── ADD / EDIT STAFF MODAL ─── */}
       {staffModalOpen && (
-        <div className="pos-pay-overlay" onClick={() => setStaffModalOpen(false)}>
+        <div className="pos-pay-overlay">
           <div className="pos-pay-modal" style={{ maxWidth: '520px' }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#101828' }}>

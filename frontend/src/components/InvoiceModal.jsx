@@ -78,7 +78,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
 
   if (loading) {
     return (
-      <div className="cart-drawer-overlay" onClick={onClose}>
+      <div className="cart-drawer-overlay">
         <div className="product-modal" style={{ maxWidth: '440px', padding: '40px', textAlign: 'center', background: '#FFFFFF', borderRadius: '20px' }}>
           Loading bill details...
         </div>
@@ -88,7 +88,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
 
   if (!invoiceData || !invoiceData.invoice) {
     return (
-      <div className="cart-drawer-overlay" onClick={onClose}>
+      <div className="cart-drawer-overlay">
         <div className="product-modal" style={{ maxWidth: '440px', padding: '40px', textAlign: 'center', background: '#FFFFFF', borderRadius: '20px' }}>
           Invoice not found.
           <button type="button" className="btn btn--outline btn--sm" style={{ marginTop: '16px' }} onClick={onClose}>
@@ -120,7 +120,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
   const storeFssai = business.fssai || '22418107000384'
 
   return (
-    <div className="cart-drawer-overlay" onClick={onClose} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '10px' }}>
+    <div className="cart-drawer-overlay" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '10px' }}>
       <div
         className="product-modal invoice-modal-shell"
         style={{

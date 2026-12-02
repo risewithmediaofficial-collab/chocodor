@@ -623,7 +623,7 @@ export default function AdminProductsPage() {
 
       {/* Add / Edit Product Modal */}
       {isModalOpen && (
-        <div className="cart-drawer-overlay" onClick={() => setIsModalOpen(false)}>
+        <div className="cart-drawer-overlay">
           <div
             className="product-modal admin-product-modal"
             onClick={(e) => e.stopPropagation()}

@@ -277,10 +277,11 @@ export async function calculateOrderQuote({
     if (!product.is_available) throw new Error(`Product is currently unavailable: ${product.name}`)
 
     const quantity = Math.max(1, parseInt(item.quantity, 10) || 1)
+    const itemOrderType = item.itemOrderType || orderType
     const baseUnitPrice = product.price || 0
     const makingCost = Math.max(0, Number(product.making_cost || 0))
-    const parcelCost = (orderType === 'PICKUP' || orderType === 'DELIVERY') ? Math.max(0, Number(product.parcel_cost || 0)) : 0
-    const takeawayExtra = orderType === 'PICKUP' ? Math.max(0, Number(product.takeaway_extra_cost || 0)) : 0
+    const parcelCost = (itemOrderType === 'PICKUP' || itemOrderType === 'DELIVERY') ? Math.max(0, Number(product.parcel_cost || 0)) : 0
+    const takeawayExtra = itemOrderType === 'PICKUP' ? Math.max(0, Number(product.takeaway_extra_cost || 0)) : 0
     const addons = Array.isArray(item.addons)
       ? item.addons
           .map((addon) => ({
@@ -306,7 +307,8 @@ export async function calculateOrderQuote({
     evaluatedItems.push({
       productId: product.id,
       categoryId: product.category_id,
-      name: product.name,
+      name: itemOrderType === 'PICKUP' && orderType === 'DINE_IN' ? `${product.name} (Parcel)` : itemOrderType === 'DINE_IN' && orderType === 'PICKUP' ? `${product.name} (Dine-In)` : product.name,
+      itemOrderType,
       unitPrice: effectiveUnitPrice,
       baseUnitPrice,
       makingCost,
@@ -413,6 +415,7 @@ export async function createOrder({
   paymentMethod = 'COD', // 'COD' | 'RAZORPAY' | 'CASH' | 'UPI' | 'CARD'
   paymentBreakdown = [],
   deferPayment = false,
+  skipKot = false,
   posStaffId = null,
   tableOrTokenNo = null,
   notes = '',
@@ -521,22 +524,24 @@ export async function createOrder({
   }))
   await OrderItem.insertMany(itemDocs)
 
-  // 3. Insert KOT
-  await KOT.create({
-    id: `kot_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
-    kot_number: kotNumber,
-    order_id: orderId,
-    order_number: orderNumber,
-    order_source: orderSource,
-    customer_name: customerName.trim(),
-    customer_mobile: customerMobile.trim(),
-    order_type: orderType,
-    items: quote.items,
-    special_instructions: notes || '',
-    status: 'NEW',
-    created_at: now,
-    updated_at: now,
-  })
+  // 3. Insert KOT (unless held without KOT)
+  if (!skipKot) {
+    await KOT.create({
+      id: `kot_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+      kot_number: kotNumber,
+      order_id: orderId,
+      order_number: orderNumber,
+      order_source: orderSource,
+      customer_name: customerName.trim(),
+      customer_mobile: customerMobile.trim(),
+      order_type: orderType,
+      items: quote.items,
+      special_instructions: notes || '',
+      status: 'NEW',
+      created_at: now,
+      updated_at: now,
+    })
+  }
 
   await deductCategoryStockForOrder(orderId, orderNumber, quote.items, orderType)
   await Order.updateOne({ id: orderId }, { stock_deducted: 1, updated_at: now })
@@ -614,6 +619,7 @@ export async function updatePosOrder(
     paymentBreakdown = [],
     deferPayment = false,
     autoComplete = false,
+    skipKot = false,
     tableOrTokenNo = '',
     notes = '',
   }
@@ -708,17 +714,40 @@ export async function updatePosOrder(
   await deductCategoryStockForOrder(existing.id, existing.order_number, quote.items, orderType)
   await Order.updateOne({ id: existing.id }, { stock_deducted: 1, updated_at: now })
 
-  await KOT.updateOne(
-    { order_id: existing.id },
-    {
-      customer_name: finalCustName,
-      customer_mobile: finalCustMobile,
-      order_type: orderType,
-      items: quote.items,
-      special_instructions: notes || '',
-      updated_at: now,
+  if (!skipKot) {
+    const existingKot = await KOT.findOne({ order_id: existing.id }).lean()
+    if (existingKot) {
+      await KOT.updateOne(
+        { order_id: existing.id },
+        {
+          customer_name: finalCustName,
+          customer_mobile: finalCustMobile,
+          order_type: orderType,
+          items: quote.items,
+          special_instructions: notes || '',
+          ...(autoComplete && !deferPayment ? { status: 'COMPLETED' } : {}),
+          updated_at: now,
+        }
+      )
+    } else {
+      await KOT.create({
+        id: `kot_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+        kot_number: `KOT-${String(existing.order_number || '').split('-').pop() || Date.now().toString().slice(-4)}`,
+        order_id: existing.id,
+        order_number: existing.order_number,
+        order_type: orderType,
+        customer_name: finalCustName,
+        customer_mobile: finalCustMobile,
+        items: quote.items,
+        special_instructions: notes || '',
+        status: 'NEW',
+        created_at: now,
+        updated_at: now,
+      })
     }
-  )
+  } else if (autoComplete && !deferPayment) {
+    await KOT.updateOne({ order_id: existing.id }, { status: 'COMPLETED', updated_at: now })
+  }
 
   await Invoice.updateOne(
     { order_id: existing.id },

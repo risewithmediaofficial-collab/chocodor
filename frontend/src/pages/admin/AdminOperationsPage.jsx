@@ -461,7 +461,7 @@ export default function AdminOperationsPage() {
 
       {/* ─── FORM MODALS ─── */}
       {activeModal && (
-        <div className="pos-pay-overlay" onClick={() => setActiveModal(null)}>
+        <div className="pos-pay-overlay">
           <div className="pos-pay-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '460px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#101828' }}>

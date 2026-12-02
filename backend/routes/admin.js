@@ -519,19 +519,53 @@ router.get('/dashboard', adminAuth, async (req, res) => {
   }
 })
 
-// Lightweight Nav Badge Counts (Hold Bills, Online Orders, Active KOTs)
+// Lightweight Nav Badge Counts + Held Bills Chips + Ready KOT Alerts
 router.get('/nav-badges', adminAuth, async (req, res) => {
   try {
-    const [onlineOrders, holdBills, activeKots] = await Promise.all([
+    const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString()
+    const [onlineOrders, heldBillsDocs, activeKots, readyOrRecentKots] = await Promise.all([
       Order.countDocuments({ order_source: 'ONLINE', status: { $in: ['NEW', 'CONFIRMED'] } }),
-      Order.countDocuments({
-        order_source: 'OFFLINE',
-        payment_status: 'PENDING',
-        status: { $ne: 'CANCELLED' },
-      }),
+      Order.find(
+        {
+          order_source: 'OFFLINE',
+          payment_status: 'PENDING',
+          status: { $ne: 'CANCELLED' },
+        },
+        { id: 1, order_number: 1, total_amount: 1, customer_name: 1, table_or_token_no: 1 }
+      )
+        .sort({ created_at: -1 })
+        .limit(30)
+        .lean(),
       KOT.countDocuments({ status: { $nin: ['COMPLETED', 'CANCELLED'] } }),
+      KOT.find(
+        {
+          $or: [
+            { status: 'READY' },
+            { status: 'COMPLETED', updated_at: { $gte: fifteenMinsAgo } },
+          ],
+        },
+        { id: 1, kot_number: 1, order_id: 1, order_number: 1, status: 1, customer_name: 1, updated_at: 1 }
+      )
+        .sort({ updated_at: -1 })
+        .limit(10)
+        .lean(),
     ])
-    res.json({ onlineOrders, holdBills, activeKots })
+
+    // Filter completed KOTs to only unpaid/active ones or READY ones
+    const readyOrderIds = readyOrRecentKots.map((k) => k.order_id)
+    const pendingReadyOrders = readyOrderIds.length
+      ? await Order.find({ id: { $in: readyOrderIds }, payment_status: 'PENDING', status: { $ne: 'CANCELLED' } }, { id: 1 }).lean()
+      : []
+    const pendingSet = new Set(pendingReadyOrders.map((o) => o.id))
+    const readyKotsList = readyOrRecentKots.filter((k) => k.status === 'READY' || pendingSet.has(k.order_id))
+
+    res.json({
+      onlineOrders,
+      holdBills: heldBillsDocs.length,
+      activeKots,
+      heldBillsList: heldBillsDocs,
+      readyKotsList,
+    })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }

@@ -37,7 +37,7 @@ export default function AuthModal() {
 
   return (
     <AnimatePresence>
-      <div className="auth-modal-backdrop" onClick={closeAuthModal}>
+      <div className="auth-modal-backdrop">
         <motion.div
           className="auth-modal"
           initial={{ opacity: 0, scale: 0.95, y: 16 }}

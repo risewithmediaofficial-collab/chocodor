@@ -53,7 +53,7 @@ export default function ReviewModal({ product, orderId, customer, onReviewSubmit
   }
 
   return (
-    <div className="cart-drawer-overlay" onClick={onClose} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+    <div className="cart-drawer-overlay" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
       <div
         className="product-modal"
         style={{ maxWidth: '460px', width: '100%', padding: '24px', background: '#FFFFFF', borderRadius: '24px', boxShadow: '0 20px 60px rgba(0,0,0,0.25)' }}

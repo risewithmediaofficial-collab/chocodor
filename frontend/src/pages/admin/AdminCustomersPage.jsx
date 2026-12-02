@@ -274,7 +274,7 @@ export default function AdminCustomersPage() {
 
       {/* Customer Drilldown Modal */}
       {selectedCustomer && (
-        <div className="cart-drawer-overlay" onClick={() => setSelectedCustomer(null)}>
+        <div className="cart-drawer-overlay">
           <div className="product-modal" style={{ maxWidth: '680px' }} onClick={(e) => e.stopPropagation()}>
             <button type="button" className="product-modal__close" onClick={() => setSelectedCustomer(null)}>
               ✕
@@ -354,7 +354,7 @@ export default function AdminCustomersPage() {
 
       {/* Manual Points Adjustment Modal */}
       {adjustModalCustomer && (
-        <div className="cart-drawer-overlay" onClick={() => setAdjustModalCustomer(null)}>
+        <div className="cart-drawer-overlay">
           <div className="product-modal" style={{ maxWidth: '440px' }} onClick={(e) => e.stopPropagation()}>
             <button type="button" className="product-modal__close" onClick={() => setAdjustModalCustomer(null)}>
               ✕
@@ -428,7 +428,7 @@ export default function AdminCustomersPage() {
 
       {/* QR Code Pass Modal */}
       {qrModalCustomer && (
-        <div className="cart-drawer-overlay" onClick={() => setQrModalCustomer(null)}>
+        <div className="cart-drawer-overlay">
           <div className="product-modal" style={{ maxWidth: '420px', padding: '32px', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
             <button type="button" className="product-modal__close no-print" onClick={() => setQrModalCustomer(null)}>
               ✕
