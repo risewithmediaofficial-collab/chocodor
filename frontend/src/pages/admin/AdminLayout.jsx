@@ -47,6 +47,7 @@ export default function AdminLayout() {
   const [kotModalLoading, setKotModalLoading] = useState(false)
   const [kotModalFilter, setKotModalFilter] = useState('ACTIVE')
   const profileRef = useRef(null)
+  const profileDropdownRef = useRef(null)
   const lastReadyKotIdsRef = useRef(new Set())
   const badgesInitializedRef = useRef(false)
   const location = useLocation()
@@ -142,7 +143,9 @@ export default function AdminLayout() {
   // Close profile module menu when clicking outside
   useEffect(() => {
     const onDocClick = (e) => {
-      if (profileRef.current && !profileRef.current.contains(e.target)) {
+      const insideTrigger = profileRef.current && profileRef.current.contains(e.target)
+      const insideDropdown = profileDropdownRef.current && profileDropdownRef.current.contains(e.target)
+      if (!insideTrigger && !insideDropdown) {
         setProfileMenuOpen(false)
       }
     }
@@ -588,6 +591,7 @@ export default function AdminLayout() {
         {/* ─── PROFILE CLICK → MODULES MENU DROPDOWN ─── */}
         {profileMenuOpen && (
           <div
+            ref={profileDropdownRef}
             className="no-print"
             style={{
               position: 'fixed',
