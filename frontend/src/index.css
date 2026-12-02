@@ -119,6 +119,9 @@ button {
 }
 
 @media (max-width: 768px) {
+  .admin-table {
+    min-width: 640px !important;
+  }
   .container {
     padding-inline: 16px;
   }
@@ -3436,6 +3439,22 @@ body.modal-open {
 }
 
 @media (max-width: 1240px) {
+  .admin-sidebar {
+    width: 205px;
+    padding: 12px 10px 14px;
+  }
+  .admin-main {
+    padding: 14px 16px;
+    min-width: 0;
+  }
+  .admin-table {
+    min-width: 0 !important;
+  }
+  .admin-table th,
+  .admin-table td {
+    padding: 8px 9px;
+    font-size: 12px;
+  }
   .pos-split-layout {
     grid-template-columns: minmax(0, 1fr) clamp(330px, 38vw, 390px);
     gap: 12px;
@@ -3692,10 +3711,14 @@ body.modal-open {
   }
 
   .admin-main {
-    padding: 20px 16px;
+    padding: 16px 14px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     height: auto;
     max-height: none;
-    overflow: visible;
+    overflow-x: hidden;
+    overflow-y: visible;
   }
 
   .hero__grid {
@@ -3733,6 +3756,9 @@ body.modal-open {
 
 /* ─── Tablets & Phablets (max-width: 768px) ─── */
 @media (max-width: 768px) {
+  .admin-table {
+    min-width: 640px !important;
+  }
   /* Navigation */
   .navbar {
     padding: 12px 0;

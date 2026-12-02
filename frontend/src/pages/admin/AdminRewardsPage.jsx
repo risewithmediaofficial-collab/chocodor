@@ -2,9 +2,12 @@ import { useState, useEffect } from 'react'
 import { apiRequest } from '../../api/client'
 import { formatPrice } from '../../data/content'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import ConfirmModal from '../../components/ConfirmModal'
 
 export default function AdminRewardsPage() {
   const [rewards, setRewards] = useState([])
+  const [confirmAction, setConfirmAction] = useState(null)
+  const [deletingItem, setDeletingItem] = useState(false)
   const [redemptions, setRedemptions] = useState([])
   const [loading, setLoading] = useState(true)
 
@@ -75,31 +78,44 @@ export default function AdminRewardsPage() {
     }
   }
 
-  const handleDeleteReward = async (reward) => {
-    if (!window.confirm(`Are you sure you want to delete reward template "${reward.name}"?`)) return
-    try {
-      await apiRequest(`/admin/rewards/${reward.id}`, {
-        method: 'DELETE',
-        isAdmin: true,
-      })
-      alert(`✓ Reward "${reward.name}" deleted.`)
-      loadRewards()
-    } catch (err) {
-      alert(`Delete failed: ${err.message}`)
-    }
+  const handleDeleteReward = (reward) => {
+    setConfirmAction({
+      title: 'Delete Reward Template',
+      message: `Are you sure you want to delete reward template "${reward.name}"?`,
+      run: async () => {
+        await apiRequest(`/admin/rewards/${reward.id}`, {
+          method: 'DELETE',
+          isAdmin: true,
+        })
+        loadRewards()
+      },
+    })
   }
 
-  const handleDeleteRedemption = async (red) => {
-    if (!window.confirm(`Are you sure you want to delete redemption coupon "${red.redemption_code}"?`)) return
+  const handleDeleteRedemption = (red) => {
+    setConfirmAction({
+      title: 'Delete Redemption Coupon',
+      message: `Are you sure you want to delete redemption coupon "${red.redemption_code}"?`,
+      run: async () => {
+        await apiRequest(`/admin/rewards/redemptions/${red.id || red.redemption_code}`, {
+          method: 'DELETE',
+          isAdmin: true,
+        })
+        loadRewards()
+      },
+    })
+  }
+
+  const executeConfirmAction = async () => {
+    if (!confirmAction) return
     try {
-      await apiRequest(`/admin/rewards/redemptions/${red.id || red.redemption_code}`, {
-        method: 'DELETE',
-        isAdmin: true,
-      })
-      alert(`✓ Redemption coupon "${red.redemption_code}" deleted.`)
-      loadRewards()
+      setDeletingItem(true)
+      await confirmAction.run()
+      setConfirmAction(null)
     } catch (err) {
       alert(`Delete failed: ${err.message}`)
+    } finally {
+      setDeletingItem(false)
     }
   }
 
@@ -338,6 +354,15 @@ export default function AdminRewardsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmAction)}
+        title={confirmAction?.title || 'Confirm Delete'}
+        message={confirmAction?.message || ''}
+        loading={deletingItem}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={executeConfirmAction}
+      />
     </div>
   )
 }

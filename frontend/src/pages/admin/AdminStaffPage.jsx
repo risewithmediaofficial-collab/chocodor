@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Calendar, CheckCircle2, Clock, Download, Plus, RefreshCw, UserPlus, X } from 'lucide-react'
 import { apiRequest } from '../../api/client'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import ConfirmModal from '../../components/ConfirmModal'
 
 const PERMISSIONS = [
   ['dashboard', 'Dashboard'],
@@ -131,13 +132,24 @@ export default function AdminStaffPage() {
     }
   }
 
-  const deactivateStaff = async (staff) => {
-    if (!window.confirm(`Deactivate ${staff.name}? They cannot login after this.`)) return
+  const [confirmStaff, setConfirmStaff] = useState(null)
+  const [deactivatingStaff, setDeactivatingStaff] = useState(false)
+
+  const deactivateStaff = (staff) => {
+    setConfirmStaff(staff)
+  }
+
+  const executeDeactivateStaff = async () => {
+    if (!confirmStaff) return
     try {
-      await apiRequest(`/admin/staff/${staff.id}`, { method: 'DELETE', isAdmin: true })
+      setDeactivatingStaff(true)
+      await apiRequest(`/admin/staff/${confirmStaff.id}`, { method: 'DELETE', isAdmin: true })
+      setConfirmStaff(null)
       await load()
     } catch (err) {
       alert(err.message)
+    } finally {
+      setDeactivatingStaff(false)
     }
   }
 
@@ -502,6 +514,16 @@ export default function AdminStaffPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmStaff)}
+        title="Deactivate Staff"
+        message={confirmStaff ? `Deactivate ${confirmStaff.name}? They cannot login after this.` : ''}
+        confirmLabel="Deactivate"
+        loading={deactivatingStaff}
+        onCancel={() => setConfirmStaff(null)}
+        onConfirm={executeDeactivateStaff}
+      />
     </div>
   )
 }

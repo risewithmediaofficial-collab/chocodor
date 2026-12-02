@@ -4,12 +4,14 @@ import { FileSpreadsheet, Pencil, Printer, RefreshCw, Trash2 } from 'lucide-reac
 import { apiRequest } from '../../api/client'
 import { formatPrice } from '../../data/content'
 import InvoiceModal from '../../components/InvoiceModal'
+import ConfirmModal from '../../components/ConfirmModal'
 import DateRangeFilter from '../../components/admin/DateRangeFilter'
 
 export default function AdminBillsPage() {
   const [bills, setBills] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [confirmBill, setConfirmBill] = useState(null)
   const [search, setSearch] = useState('')
   const [paymentFilter, setPaymentFilter] = useState('ALL') // 'ALL' | 'PAID' | 'HOLD'
   const [sourceFilter, setSourceFilter] = useState('') // '' | 'OFFLINE' | 'ONLINE'
@@ -42,17 +44,19 @@ export default function AdminBillsPage() {
     loadBills()
   }, [loadBills])
 
-  const handleDeleteBill = async (bill) => {
-    const label = bill.invoice_number || bill.order_number
-    if (!window.confirm(`Delete bill "${label}" (${formatPrice(bill.total_amount)})? This permanently removes the bill, order items, and KOT.`)) {
-      return
-    }
+  const handleDeleteBill = (bill) => {
+    setConfirmBill(bill)
+  }
+
+  const executeDeleteBill = async () => {
+    if (!confirmBill) return
     try {
-      setDeletingId(bill.id)
-      await apiRequest(`/admin/orders/${bill.id}`, {
+      setDeletingId(confirmBill.id)
+      await apiRequest(`/admin/orders/${confirmBill.id}`, {
         method: 'DELETE',
         isAdmin: true,
       })
+      setConfirmBill(null)
       window.dispatchEvent(new Event('chocodor:refresh-nav-badges'))
       await loadBills()
     } catch (err) {
@@ -187,7 +191,7 @@ export default function AdminBillsPage() {
         ) : filteredBills.length === 0 ? (
           <div style={{ padding: '50px', textAlign: 'center', color: '#667085' }}>No bills found for the selected filter.</div>
         ) : (
-          <table className="admin-table" style={{ margin: 0, minWidth: '880px' }}>
+          <table className="admin-table" style={{ margin: 0 }}>
             <thead style={{ position: 'sticky', top: 0, zIndex: 3 }}>
               <tr>
                 <th>Bill / Invoice</th>
@@ -247,7 +251,7 @@ export default function AdminBillsPage() {
                       {formatPrice(bill.total_amount)}
                     </td>
                     <td>
-                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'nowrap' }}>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                         {bill.invoice_number && (
                           <button
                             type="button"
@@ -289,6 +293,19 @@ export default function AdminBillsPage() {
       {activeInvoiceNumber && (
         <InvoiceModal invoiceNumber={activeInvoiceNumber} onClose={() => setActiveInvoiceNumber(null)} />
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmBill)}
+        title="Delete Bill"
+        message={
+          confirmBill
+            ? `Delete bill "${confirmBill.invoice_number || confirmBill.order_number}" (${formatPrice(confirmBill.total_amount)})? This permanently removes the bill, order items, and KOT.`
+            : ''
+        }
+        loading={Boolean(deletingId)}
+        onCancel={() => setConfirmBill(null)}
+        onConfirm={executeDeleteBill}
+      />
     </div>
   )
 }

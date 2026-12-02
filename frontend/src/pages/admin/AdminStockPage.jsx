@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiRequest } from '../../api/client'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import ConfirmModal from '../../components/ConfirmModal'
 
 const MATERIAL_UNITS = ['pcs', 'kg', 'g', 'ltr', 'ml', 'packet', 'box', 'bottle', 'tin', 'tray']
 
@@ -177,14 +178,18 @@ export default function AdminStockPage() {
     }
   }
 
-  const deleteMaterial = async (material) => {
-    if (!window.confirm(`Delete ${material.name}? This will also remove its category material rules.`)) return
-    try {
-      await apiRequest(`/admin/stock/materials/${material.id}`, { method: 'DELETE', isAdmin: true })
-      await loadStock()
-    } catch (err) {
-      alert(`Material delete failed: ${err.message}`)
-    }
+  const [confirmStockAction, setConfirmStockAction] = useState(null)
+  const [deletingStockItem, setDeletingStockItem] = useState(false)
+
+  const deleteMaterial = (material) => {
+    setConfirmStockAction({
+      title: 'Delete Raw Material',
+      message: `Delete ${material.name}? This will also remove its category material rules.`,
+      run: async () => {
+        await apiRequest(`/admin/stock/materials/${material.id}`, { method: 'DELETE', isAdmin: true })
+        await loadStock()
+      },
+    })
   }
 
   const adjustStock = async (material, type) => {
@@ -307,14 +312,28 @@ export default function AdminStockPage() {
     }
   }
 
-  const deleteCategoryMaterial = async (row) => {
+  const deleteCategoryMaterial = (row) => {
     const targetName = row.category?.name || row.product?.name || (row.category_id ? 'category' : 'product')
-    if (!window.confirm(`Remove ${row.material?.name || 'material'} mapping from ${targetName}?`)) return
+    setConfirmStockAction({
+      title: 'Remove Material Mapping',
+      message: `Remove ${row.material?.name || 'material'} mapping from ${targetName}?`,
+      run: async () => {
+        await apiRequest(`/admin/stock/category-materials/${row.id}`, { method: 'DELETE', isAdmin: true })
+        await loadStock()
+      },
+    })
+  }
+
+  const executeStockConfirm = async () => {
+    if (!confirmStockAction) return
     try {
-      await apiRequest(`/admin/stock/category-materials/${row.id}`, { method: 'DELETE', isAdmin: true })
-      await loadStock()
+      setDeletingStockItem(true)
+      await confirmStockAction.run()
+      setConfirmStockAction(null)
     } catch (err) {
       alert(`Delete failed: ${err.message}`)
+    } finally {
+      setDeletingStockItem(false)
     }
   }
 
@@ -1022,6 +1041,15 @@ export default function AdminStockPage() {
           </form>
         </StockDialog>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmStockAction)}
+        title={confirmStockAction?.title || 'Confirm Delete'}
+        message={confirmStockAction?.message || ''}
+        loading={deletingStockItem}
+        onCancel={() => setConfirmStockAction(null)}
+        onConfirm={executeStockConfirm}
+      />
     </div>
   )
 }

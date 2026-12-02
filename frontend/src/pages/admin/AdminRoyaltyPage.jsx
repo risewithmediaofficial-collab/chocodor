@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react'
 import { apiRequest } from '../../api/client'
+import ConfirmModal from '../../components/ConfirmModal'
 
 export default function AdminRoyaltyPage() {
   const [transactions, setTransactions] = useState([])
+  const [confirmTx, setConfirmTx] = useState(null)
+  const [deletingTx, setDeletingTx] = useState(false)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [directionFilter, setDirectionFilter] = useState('')
@@ -25,16 +28,24 @@ export default function AdminRoyaltyPage() {
     }
   }
 
-  const handleDeleteTransaction = async (tx) => {
-    if (!window.confirm('Are you sure you want to delete this transaction record from the ledger?')) return
+  const handleDeleteTransaction = (tx) => {
+    setConfirmTx(tx)
+  }
+
+  const executeDeleteTransaction = async () => {
+    if (!confirmTx) return
     try {
-      await apiRequest(`/admin/royalty/transactions/${tx.id}`, {
+      setDeletingTx(true)
+      await apiRequest(`/admin/royalty/transactions/${confirmTx.id}`, {
         method: 'DELETE',
         isAdmin: true,
       })
+      setConfirmTx(null)
       loadTransactions()
     } catch (err) {
       alert(`Delete failed: ${err.message}`)
+    } finally {
+      setDeletingTx(false)
     }
   }
 
@@ -153,6 +164,15 @@ export default function AdminRoyaltyPage() {
           </table>
         )}
       </div>
+
+      <ConfirmModal
+        open={Boolean(confirmTx)}
+        title="Delete Transaction"
+        message="Are you sure you want to delete this transaction record from the ledger?"
+        loading={deletingTx}
+        onCancel={() => setConfirmTx(null)}
+        onConfirm={executeDeleteTransaction}
+      />
     </div>
   )
 }

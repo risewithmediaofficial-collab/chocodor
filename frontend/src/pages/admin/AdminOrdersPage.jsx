@@ -4,10 +4,13 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { apiRequest } from '../../api/client'
 import { formatPrice } from '../../data/content'
 import InvoiceModal from '../../components/InvoiceModal'
+import ConfirmModal from '../../components/ConfirmModal'
 import DateRangeFilter from '../../components/admin/DateRangeFilter'
 
 export default function AdminOrdersPage({ defaultSource = '' }) {
   const [orders, setOrders] = useState([])
+  const [confirmOrder, setConfirmOrder] = useState(null)
+  const [deletingOrder, setDeletingOrder] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
@@ -107,17 +110,24 @@ export default function AdminOrdersPage({ defaultSource = '' }) {
     }
   }
 
-  const handleDeleteOrder = async (order) => {
-    if (!window.confirm(`Are you sure you want to delete order "${order.order_number}"? This will permanently remove its line items, bill, and KOT ticket.`)) return
+  const handleDeleteOrder = (order) => {
+    setConfirmOrder(order)
+  }
+
+  const executeDeleteOrder = async () => {
+    if (!confirmOrder) return
     try {
-      await apiRequest(`/admin/orders/${order.id || order.order_number}`, {
+      setDeletingOrder(true)
+      await apiRequest(`/admin/orders/${confirmOrder.id || confirmOrder.order_number}`, {
         method: 'DELETE',
         isAdmin: true,
       })
-      alert(`✓ Order "${order.order_number}" deleted successfully.`)
+      setConfirmOrder(null)
       fetchOrders(true)
     } catch (err) {
       alert(`Delete failed: ${err.message}`)
+    } finally {
+      setDeletingOrder(false)
     }
   }
 
@@ -432,6 +442,19 @@ export default function AdminOrdersPage({ defaultSource = '' }) {
           onClose={() => setActiveInvoiceNumber(null)}
         />
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmOrder)}
+        title="Delete Order"
+        message={
+          confirmOrder
+            ? `Are you sure you want to delete order "${confirmOrder.order_number}"? This will permanently remove its line items, bill, and KOT ticket.`
+            : ''
+        }
+        loading={deletingOrder}
+        onCancel={() => setConfirmOrder(null)}
+        onConfirm={executeDeleteOrder}
+      />
     </div>
   )
 }

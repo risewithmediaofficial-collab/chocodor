@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { apiRequest } from '../../api/client'
+import ConfirmModal from '../../components/ConfirmModal'
 import { formatPrice } from '../../data/content'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 
@@ -122,13 +123,24 @@ export default function AdminOperationsPage() {
     }
   }
 
-  const removeTable = async (table) => {
-    if (!window.confirm(`Delete ${table.name}?`)) return
+  const [confirmTable, setConfirmTable] = useState(null)
+  const [deletingTable, setDeletingTable] = useState(false)
+
+  const removeTable = (table) => {
+    setConfirmTable(table)
+  }
+
+  const executeRemoveTable = async () => {
+    if (!confirmTable) return
     try {
-      await apiRequest(`/admin/operations/tables/${table.id}`, { method: 'DELETE', isAdmin: true })
+      setDeletingTable(true)
+      await apiRequest(`/admin/operations/tables/${confirmTable.id}`, { method: 'DELETE', isAdmin: true })
+      setConfirmTable(null)
       await load()
     } catch (err) {
       alert(err.message)
+    } finally {
+      setDeletingTable(false)
     }
   }
 
@@ -715,6 +727,15 @@ export default function AdminOperationsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmTable)}
+        title="Delete Table"
+        message={confirmTable ? `Delete ${confirmTable.name}?` : ''}
+        loading={deletingTable}
+        onCancel={() => setConfirmTable(null)}
+        onConfirm={executeRemoveTable}
+      />
     </div>
   )
 }

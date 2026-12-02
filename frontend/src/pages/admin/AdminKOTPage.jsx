@@ -2,10 +2,13 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { apiRequest } from '../../api/client'
 import InvoiceModal from '../../components/InvoiceModal'
+import ConfirmModal from '../../components/ConfirmModal'
 import DateRangeFilter from '../../components/admin/DateRangeFilter'
 
 export default function AdminKOTPage() {
   const [kots, setKots] = useState([])
+  const [confirmKot, setConfirmKot] = useState(null)
+  const [deletingKot, setDeletingKot] = useState(false)
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState('ACTIVE') // 'ACTIVE' | 'NEW' | 'PREPARING' | 'READY' | 'COMPLETED'
   const [viewMode, setViewMode] = useState('LIST') // 'LIST' | 'CARDS'
@@ -77,17 +80,24 @@ export default function AdminKOTPage() {
     }
   }
 
-  const handleDeleteKot = async (kot) => {
-    if (!window.confirm(`Are you sure you want to remove kitchen ticket "${kot.kot_number}"?`)) return
+  const handleDeleteKot = (kot) => {
+    setConfirmKot(kot)
+  }
+
+  const executeDeleteKot = async () => {
+    if (!confirmKot) return
     try {
-      await apiRequest(`/admin/kot/${kot.id || kot.kot_number}`, {
+      setDeletingKot(true)
+      await apiRequest(`/admin/kot/${confirmKot.id || confirmKot.kot_number}`, {
         method: 'DELETE',
         isAdmin: true,
       })
-      alert(`✓ Kitchen ticket "${kot.kot_number}" removed.`)
+      setConfirmKot(null)
       fetchKots(true)
     } catch (err) {
       alert(`Delete failed: ${err.message}`)
+    } finally {
+      setDeletingKot(false)
     }
   }
 
@@ -493,6 +503,15 @@ export default function AdminKOTPage() {
           onClose={() => setActiveInvoiceOrder(null)}
         />
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmKot)}
+        title="Remove KOT Ticket"
+        message={confirmKot ? `Are you sure you want to remove kitchen ticket "${confirmKot.kot_number}"?` : ''}
+        loading={deletingKot}
+        onCancel={() => setConfirmKot(null)}
+        onConfirm={executeDeleteKot}
+      />
     </div>
   )
 }
