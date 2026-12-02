@@ -668,6 +668,79 @@ export default function AdminLayout() {
         )}
 
         <main className={`admin-main ${isPosPage ? 'admin-main--pos' : ''}`}>
+          {(heldBillsList.length > 0 || readyKotsList.length > 0 || kotBadge > 0) && (
+            <div className="admin-mobile-quickbar no-print">
+              {heldBillsList.map((bill) => {
+                const tail = String(bill.order_number || '').split('-').pop()
+                const parsedTail = tail ? parseInt(tail, 10) : NaN
+                const shortNo = !Number.isNaN(parsedTail) ? String(parsedTail) : tail || bill.id.slice(-4)
+                const isSelected = posActiveBillId === bill.id
+                return (
+                  <button
+                    key={`mob-${bill.id}`}
+                    type="button"
+                    className="pos-action-pill"
+                    onClick={() => {
+                      setPosActiveBillId(bill.id)
+                      if (isPosPage) {
+                        window.dispatchEvent(new CustomEvent('chocodor:pos-load-bill', { detail: { orderId: bill.id } }))
+                      } else {
+                        navigate(`/admin/pos?editOrderId=${encodeURIComponent(bill.id)}`)
+                      }
+                    }}
+                    style={{
+                      padding: '5px 10px',
+                      fontSize: '11.5px',
+                      fontWeight: 800,
+                      flexShrink: 0,
+                      background: isSelected ? '#FF6B00' : '#FFF7ED',
+                      borderColor: isSelected ? '#EA580C' : '#FDBA74',
+                      color: isSelected ? '#FFFFFF' : '#C2410C',
+                    }}
+                  >
+                    #{shortNo}
+                  </button>
+                )
+              })}
+              {readyKotsList.length > 0 && canAccess({ key: 'kot' }) ? (
+                <button
+                  type="button"
+                  onClick={openKotModal}
+                  className="pos-action-pill pos-kot-blink"
+                  style={{
+                    padding: '5px 10px',
+                    fontSize: '11.5px',
+                    fontWeight: 800,
+                    flexShrink: 0,
+                    background: '#FF6B00',
+                    borderColor: '#EA580C',
+                    color: '#FFFFFF',
+                  }}
+                >
+                  🔔 KOT Ready ({readyKotsList.length})
+                </button>
+              ) : (
+                kotBadge > 0 &&
+                canAccess({ key: 'kot' }) && (
+                  <button
+                    type="button"
+                    onClick={openKotModal}
+                    className="pos-action-pill"
+                    style={{
+                      padding: '5px 10px',
+                      fontSize: '11.5px',
+                      flexShrink: 0,
+                      background: '#FFF7ED',
+                      borderColor: '#FED7AA',
+                      color: '#C2410C',
+                    }}
+                  >
+                    👨‍🍳 KOT ({kotBadge})
+                  </button>
+                )
+              )}
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

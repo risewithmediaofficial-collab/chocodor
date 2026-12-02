@@ -124,6 +124,7 @@ const productSchema = new mongoose.Schema({
   is_available: { type: Number, default: 1 },
   is_featured: { type: Number, default: 0 },
   is_bestseller: { type: Number, default: 0 },
+  sort_order: { type: Number, default: 0 },
   created_at: { type: String, default: () => new Date().toISOString() },
 })
 

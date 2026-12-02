@@ -7,8 +7,8 @@ const router = express.Router()
 // Get all active categories and products
 router.get('/', async (req, res) => {
   try {
-    const categories = await Category.find({ is_active: 1 }).sort({ sort_order: 1 }).lean()
-    const products = await Product.find().sort({ created_at: 1 }).lean()
+    const categories = await Category.find({ is_active: 1 }).sort({ sort_order: 1, name: 1 }).lean()
+    const products = await Product.find().sort({ sort_order: 1, created_at: 1 }).lean()
 
     const catMap = {}
     for (const c of categories) {
@@ -75,6 +75,7 @@ router.get('/', async (req, res) => {
           isAvailable: p.is_available === 1,
           isFeatured: p.is_featured === 1,
           isBestseller: p.is_bestseller === 1,
+          sortOrder: p.sort_order ?? 0,
           rating: stats.rating,
           reviewCount: stats.count,
         }

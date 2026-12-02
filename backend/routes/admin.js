@@ -1780,12 +1780,62 @@ async function syncProductMaterials(productId, makingMaterials, packingMaterials
   }
 }
 
+// Reorder Categories (1, 2, 3...)
+router.put('/categories/reorder', adminAuth, async (req, res) => {
+  try {
+    const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds : []
+    await Promise.all(
+      orderedIds.map((id, idx) =>
+        Category.updateOne({ id }, { sort_order: idx + 1 })
+      )
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.patch('/categories/:id/order', adminAuth, async (req, res) => {
+  try {
+    const sortOrder = Math.max(0, Number(req.body?.sortOrder ?? 0))
+    await Category.updateOne({ id: req.params.id }, { sort_order: sortOrder })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+// Reorder Products (1, 2, 3...)
+router.put('/products/reorder', adminAuth, async (req, res) => {
+  try {
+    const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds : []
+    await Promise.all(
+      orderedIds.map((id, idx) =>
+        Product.updateOne({ id }, { sort_order: idx + 1 })
+      )
+    )
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.patch('/products/:id/order', adminAuth, async (req, res) => {
+  try {
+    const sortOrder = Math.max(0, Number(req.body?.sortOrder ?? 0))
+    await Product.updateOne({ id: req.params.id }, { sort_order: sortOrder })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
 // Manage Products
 router.get('/products', adminAuth, async (req, res) => {
   try {
     const [categories, products, productRecipes] = await Promise.all([
-      Category.find().lean(),
-      Product.find().sort({ name: 1 }).lean(),
+      Category.find().sort({ sort_order: 1, name: 1 }).lean(),
+      Product.find().sort({ sort_order: 1, name: 1 }).lean(),
       CategoryMaterial.find({ product_id: { $ne: null } }).lean(),
     ])
     const catMap = {}
@@ -1802,6 +1852,14 @@ router.get('/products', adminAuth, async (req, res) => {
     }
 
     res.json({
+      categories: categories.map((c) => ({
+        id: c.id,
+        slug: c.slug,
+        name: c.name,
+        color: c.color,
+        sortOrder: c.sort_order ?? 0,
+        isActive: c.is_active === 1,
+      })),
       products: products.map((p) => ({
         id: p.id,
         categoryId: p.category_id,
@@ -1826,6 +1884,7 @@ router.get('/products', adminAuth, async (req, res) => {
         isAvailable: p.is_available === 1,
         isFeatured: p.is_featured === 1,
         isBestseller: p.is_bestseller === 1,
+        sortOrder: p.sort_order ?? 0,
       })),
     })
   } catch (err) {

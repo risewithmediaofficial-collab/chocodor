@@ -1,5 +1,6 @@
 import express from 'express'
 import crypto from 'node:crypto'
+import net from 'node:net'
 import bcrypt from 'bcryptjs'
 import { Customer, RoyaltyMember, Order, Invoice } from '../models/index.js'
 import { createOrder, updatePosOrder, updateOrderStatus, getOrderById } from '../services/orderService.js'
@@ -422,6 +423,77 @@ router.get('/pinelabs/status/:ptrid', async (req, res) => {
   } catch (err) {
     console.error('[Pine Labs] Status error:', err.message)
     res.status(500).json({ error: err.message })
+  }
+})
+
+// ─── Thermal Printer Raw TCP ESC/POS (Port 9100 for Caysn CN811-UEWB) ────────
+function sendTcpEscPos(host, port, buffer, timeoutMs = 4000) {
+  return new Promise((resolve, reject) => {
+    const socket = new net.Socket()
+    let settled = false
+    const finish = (err) => {
+      if (settled) return
+      settled = true
+      socket.destroy()
+      if (err) reject(err)
+      else resolve({ ok: true })
+    }
+    socket.setTimeout(timeoutMs)
+    socket.on('timeout', () => finish(new Error(`Printer TCP timeout connecting to ${host}:${port}`)))
+    socket.on('error', (err) => finish(new Error(`Printer TCP error (${host}:${port}): ${err.message}`)))
+    socket.connect(Number(port) || 9100, host, () => {
+      if (!buffer || buffer.length === 0) {
+        socket.end(() => finish(null))
+        return
+      }
+      socket.write(buffer, () => {
+        socket.end(() => finish(null))
+      })
+    })
+  })
+}
+
+router.post('/print-tcp', async (req, res) => {
+  try {
+    const {
+      host = process.env.THERMAL_PRINTER_HOST || '192.168.1.100',
+      port = Number(process.env.THERMAL_PRINTER_PORT || 9100),
+      base64Payload,
+    } = req.body || {}
+    if (!host) return res.status(400).json({ error: 'Printer host/IP is required' })
+    if (!base64Payload) return res.status(400).json({ error: 'base64Payload is required' })
+
+    const buffer = Buffer.from(base64Payload, 'base64')
+    await sendTcpEscPos(String(host).trim(), Number(port) || 9100, buffer)
+    res.json({ success: true, host, port: Number(port) || 9100, bytes: buffer.length })
+  } catch (err) {
+    res.status(502).json({ error: err.message })
+  }
+})
+
+router.post('/test-tcp', async (req, res) => {
+  try {
+    const {
+      host = process.env.THERMAL_PRINTER_HOST || '192.168.1.100',
+      port = Number(process.env.THERMAL_PRINTER_PORT || 9100),
+      printTest = true,
+    } = req.body || {}
+    if (!host) return res.status(400).json({ error: 'Printer host/IP is required' })
+
+    const testSlip = printTest
+      ? Buffer.concat([
+          Buffer.from([0x1b, 0x40, 0x1b, 0x61, 0x01, 0x1b, 0x45, 0x01]),
+          Buffer.from("CHOCO D'OR POS\nCN811-UEWB TEST PRINT\n", 'ascii'),
+          Buffer.from([0x1b, 0x45, 0x00]),
+          Buffer.from(`TCP ${host}:${port} OK\n${new Date().toLocaleString()}\n\n\n`, 'ascii'),
+          Buffer.from([0x1b, 0x42, 0x02, 0x01, 0x1d, 0x56, 0x42, 0x00]),
+        ])
+      : Buffer.alloc(0)
+
+    await sendTcpEscPos(String(host).trim(), Number(port) || 9100, testSlip)
+    res.json({ success: true, message: `Connected to ${host}:${port}` })
+  } catch (err) {
+    res.status(502).json({ error: err.message })
   }
 })
 

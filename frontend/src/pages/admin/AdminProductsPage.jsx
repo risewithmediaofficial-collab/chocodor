@@ -75,7 +75,9 @@ export default function AdminProductsPage() {
       if (data && data.products && data.products.length > 0) {
         setProducts(data.products)
       }
-      if (catData && catData.categories && catData.categories.length > 0) {
+      if (data?.categories?.length > 0) {
+        setCategoriesList(data.categories)
+      } else if (catData && catData.categories && catData.categories.length > 0) {
         setCategoriesList(catData.categories)
       }
       if (Array.isArray(stockData?.materials)) {
@@ -93,6 +95,85 @@ export default function AdminProductsPage() {
   useEffect(() => {
     loadData()
   }, [])
+
+  const reorderCategoriesList = async (nextList) => {
+    const normalized = nextList.map((c, idx) => ({ ...c, sortOrder: idx + 1 }))
+    setCategoriesList(normalized)
+    try {
+      await apiRequest('/admin/categories/reorder', {
+        method: 'PUT',
+        isAdmin: true,
+        body: { orderedIds: normalized.map((c) => c.id) },
+      })
+      setSaveMsg('✓ Category display order saved!')
+      setTimeout(() => setSaveMsg(''), 2500)
+    } catch (err) {
+      alert(`Failed to save category order: ${err.message}`)
+    }
+  }
+
+  const moveCategory = (index, direction) => {
+    const target = index + direction
+    if (target < 0 || target >= categoriesList.length) return
+    const copy = [...categoriesList]
+    const [moved] = copy.splice(index, 1)
+    copy.splice(target, 0, moved)
+    reorderCategoriesList(copy)
+  }
+
+  const moveCategoryToSerial = (index, rawSerial) => {
+    const serial = parseInt(rawSerial, 10)
+    if (Number.isNaN(serial)) return
+    const targetIndex = Math.min(Math.max(serial - 1, 0), categoriesList.length - 1)
+    if (targetIndex === index) return
+    const copy = [...categoriesList]
+    const [moved] = copy.splice(index, 1)
+    copy.splice(targetIndex, 0, moved)
+    reorderCategoriesList(copy)
+  }
+
+  const persistProductOrder = async (nextFullProducts) => {
+    const normalized = nextFullProducts.map((p, idx) => ({ ...p, sortOrder: idx + 1 }))
+    setProducts(normalized)
+    try {
+      await apiRequest('/admin/products/reorder', {
+        method: 'PUT',
+        isAdmin: true,
+        body: { orderedIds: normalized.map((p) => p.id) },
+      })
+      setSaveMsg('✓ Product display order saved!')
+      setTimeout(() => setSaveMsg(''), 2500)
+    } catch (err) {
+      alert(`Failed to save product order: ${err.message}`)
+    }
+  }
+
+  const moveProductInList = (productId, directionOrSerial, isSerial = false) => {
+    // Reorder within the currently displayed subset (e.g., selected category) while preserving other items
+    const subsetIds = filtered.map((p) => p.id)
+    const currentSubIdx = subsetIds.indexOf(productId)
+    if (currentSubIdx === -1) return
+
+    let targetSubIdx = currentSubIdx
+    if (isSerial) {
+      const parsed = parseInt(directionOrSerial, 10)
+      if (Number.isNaN(parsed)) return
+      targetSubIdx = Math.min(Math.max(parsed - 1, 0), subsetIds.length - 1)
+    } else {
+      targetSubIdx = currentSubIdx + directionOrSerial
+    }
+    if (targetSubIdx < 0 || targetSubIdx >= subsetIds.length || targetSubIdx === currentSubIdx) return
+
+    const reorderedSubset = [...subsetIds]
+    const [movedId] = reorderedSubset.splice(currentSubIdx, 1)
+    reorderedSubset.splice(targetSubIdx, 0, movedId)
+
+    const subsetSet = new Set(subsetIds)
+    const byId = Object.fromEntries(products.map((p) => [p.id, p]))
+    let subCursor = 0
+    const nextFull = products.map((p) => (subsetSet.has(p.id) ? byId[reorderedSubset[subCursor++]] : p))
+    persistProductOrder(nextFull)
+  }
 
   // Fast 1-Click Availability Toggle for Today's Menu
   const toggleTodayAvailability = async (p, e) => {
@@ -443,6 +524,103 @@ export default function AdminProductsPage() {
           </div>
         </div>
 
+        {/* Category Order & Click-to-Filter Panel */}
+        <div style={{ background: '#FFFFFF', padding: '14px 18px', borderRadius: '14px', border: '1px solid rgba(61,37,30,0.1)', marginBottom: '14px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
+            <div>
+              <strong style={{ fontSize: '13px', color: 'var(--cocoa-dark)' }}>
+                📂 Categories (Click to filter products • Use ↑↓ or Serial # to reorder POS sidebar)
+              </strong>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCategoryFilter('ALL')}
+              className={`btn btn--sm ${categoryFilter === 'ALL' ? 'btn--gold' : 'btn--outline'}`}
+              style={{ padding: '5px 12px', fontSize: '11px' }}
+            >
+              Show All Categories ({products.length})
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {categoriesList.map((cat, idx) => {
+              const isSelected = categoryFilter === cat.name
+              const catCount = products.filter((p) => p.categoryId === cat.id || p.category === cat.name).length
+              return (
+                <div
+                  key={cat.id}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '5px 8px',
+                    borderRadius: '12px',
+                    border: isSelected ? '1.5px solid #FF6B00' : '1px solid rgba(61,37,30,0.15)',
+                    background: isSelected ? '#FFF7ED' : '#FAF6F0',
+                  }}
+                >
+                  <input
+                    type="number"
+                    min={1}
+                    max={categoriesList.length}
+                    defaultValue={idx + 1}
+                    key={`${cat.id}-${idx}`}
+                    title="Type serial order number & press Enter"
+                    onBlur={(e) => moveCategoryToSerial(idx, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.currentTarget.blur()
+                      }
+                    }}
+                    style={{
+                      width: '38px',
+                      padding: '2px 4px',
+                      borderRadius: '6px',
+                      border: '1px solid #D0D5DD',
+                      textAlign: 'center',
+                      fontSize: '11px',
+                      fontWeight: 800,
+                      background: '#FFFFFF',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCategoryFilter(isSelected ? 'ALL' : cat.name)}
+                    style={{
+                      border: 'none',
+                      background: 'transparent',
+                      color: isSelected ? '#C2410C' : 'var(--cocoa-dark)',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      padding: '2px 4px',
+                    }}
+                  >
+                    {cat.name} ({catCount})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={() => moveCategory(idx, -1)}
+                    title="Move category up"
+                    style={{ border: '1px solid #E4E7EC', background: '#FFFFFF', borderRadius: '6px', padding: '2px 5px', fontSize: '11px', cursor: idx === 0 ? 'not-allowed' : 'pointer', opacity: idx === 0 ? 0.4 : 1 }}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === categoriesList.length - 1}
+                    onClick={() => moveCategory(idx, 1)}
+                    title="Move category down"
+                    style={{ border: '1px solid #E4E7EC', background: '#FFFFFF', borderRadius: '6px', padding: '2px 5px', fontSize: '11px', cursor: idx === categoriesList.length - 1 ? 'not-allowed' : 'pointer', opacity: idx === categoriesList.length - 1 ? 0.4 : 1 }}
+                  >
+                    ↓
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+
         {/* Filter & Search Bar */}
         <div style={{ background: '#FFFFFF', padding: '12px 18px', borderRadius: '14px', border: '1px solid rgba(61,37,30,0.1)', marginBottom: '14px', display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
           <input
@@ -503,6 +681,7 @@ export default function AdminProductsPage() {
           <table className="admin-table" style={{ margin: 0, minWidth: '700px' }}>
             <thead style={{ position: 'sticky', top: 0, background: '#FAF6F0', zIndex: 3, boxShadow: '0 2px 4px rgba(0,0,0,0.04)' }}>
               <tr>
+                <th>Order #</th>
                 <th>Dessert Item</th>
                 <th>Category</th>
                 <th>Dine-In Price</th>
@@ -514,8 +693,53 @@ export default function AdminProductsPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((p) => (
+              {filtered.map((p, idx) => (
                 <tr key={p.id} style={{ opacity: p.isAvailable ? 1 : 0.65 }}>
+                  <td>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <input
+                        type="number"
+                        min={1}
+                        max={filtered.length}
+                        defaultValue={idx + 1}
+                        key={`${p.id}-ord-${idx}-${filtered.length}`}
+                        title="Type serial number & press Enter"
+                        onBlur={(e) => moveProductInList(p.id, e.target.value, true)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') e.currentTarget.blur()
+                        }}
+                        style={{
+                          width: '42px',
+                          padding: '4px',
+                          borderRadius: '6px',
+                          border: '1px solid #D0D5DD',
+                          textAlign: 'center',
+                          fontSize: '12px',
+                          fontWeight: 800,
+                        }}
+                      />
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveProductInList(p.id, -1, false)}
+                          title="Move up"
+                          style={{ border: '1px solid #E4E7EC', background: '#FFFFFF', borderRadius: '4px', padding: '1px 5px', fontSize: '10px', lineHeight: 1.1, cursor: idx === 0 ? 'not-allowed' : 'pointer', opacity: idx === 0 ? 0.35 : 1 }}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === filtered.length - 1}
+                          onClick={() => moveProductInList(p.id, 1, false)}
+                          title="Move down"
+                          style={{ border: '1px solid #E4E7EC', background: '#FFFFFF', borderRadius: '4px', padding: '1px 5px', fontSize: '10px', lineHeight: 1.1, cursor: idx === filtered.length - 1 ? 'not-allowed' : 'pointer', opacity: idx === filtered.length - 1 ? 0.35 : 1 }}
+                        >
+                          ↓
+                        </button>
+                      </div>
+                    </div>
+                  </td>
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                       <img

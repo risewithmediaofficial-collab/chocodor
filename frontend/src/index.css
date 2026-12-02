@@ -3666,7 +3666,19 @@ body.modal-open {
    ══════════════════════════════════════════════════════════════ */
 
 /* ─── Tablet Landscape & Small Laptops (max-width: 1024px) ─── */
+.admin-mobile-quickbar {
+  display: none;
+}
+
 @media (max-width: 1024px) {
+  .admin-mobile-quickbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 0 0 10px;
+    margin-bottom: 4px;
+  }
   .admin-container {
     flex-direction: column;
     height: auto;

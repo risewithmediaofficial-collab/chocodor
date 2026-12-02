@@ -26,6 +26,7 @@ import {
 import { apiRequest } from '../../api/client'
 import { formatPrice } from '../../data/content'
 import InvoiceModal from '../../components/InvoiceModal'
+import ThermalPrinterModal from '../../components/ThermalPrinterModal'
 import { isPrinterConnected, printInvoiceDirect } from '../../utils/thermalPrinter'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { PRODUCTS, CATEGORIES } from '../../data/products'
@@ -65,6 +66,8 @@ export default function AdminPOSPage() {
   const [rejectOnlineTarget, setRejectOnlineTarget] = useState(null)
   const [rejectOnlineReason, setRejectOnlineReason] = useState('')
   const [rejectOnlineLoading, setRejectOnlineLoading] = useState(false)
+  const [printerModalOpen, setPrinterModalOpen] = useState(false)
+  const [printerReady, setPrinterReady] = useState(() => isPrinterConnected())
 
   // Custom Add-on Input State per item
   const [customAddonName, setCustomAddonName] = useState('')
@@ -279,8 +282,12 @@ export default function AdminPOSPage() {
     async function loadData() {
       try {
         const prodData = await apiRequest('/products')
-        if (prodData?.products?.length > 0) setProducts(prodData.products)
-        if (prodData?.categories?.length > 0) setCategories(prodData.categories)
+        if (prodData?.products?.length > 0) {
+          setProducts([...prodData.products].sort((a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999)))
+        }
+        if (prodData?.categories?.length > 0) {
+          setCategories([...prodData.categories].sort((a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999)))
+        }
         const opsData = await apiRequest('/admin/operations', { isAdmin: true })
         setDiningTables(opsData?.tables || [])
       } catch (err) {
@@ -905,6 +912,20 @@ export default function AdminPOSPage() {
               }}
             >
               🌐 Online ({onlineOrders.filter((o) => o.status === 'NEW' || o.status === 'CONFIRMED').length})
+            </button>
+
+            <button
+              type="button"
+              className="pos-action-pill"
+              style={
+                printerReady
+                  ? { background: '#ECFDF3', borderColor: '#BBF7D0', color: '#15803D' }
+                  : undefined
+              }
+              onClick={() => setPrinterModalOpen(true)}
+              title="Setup Caysn CN811-UEWB Thermal Printer (iPad / Android / PC)"
+            >
+              <Printer size={12} /> {printerReady ? 'Printer Ready' : 'Printer'}
             </button>
 
             <button
@@ -1552,20 +1573,50 @@ export default function AdminPOSPage() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexShrink: 0 }}>
+          <button
+            type="button"
+            disabled={submitting || cartItems.length === 0}
+            onClick={() => handleCheckoutBill({ holdBill: true, skipKot: true })}
+            title="Hold Bill (Without KOT)"
+            style={{
+              height: '36px', padding: '0 9px', borderRadius: '10px',
+              border: '1px solid #FDE68A', background: '#FFFBEB', color: '#B45309',
+              fontSize: '11.5px', fontWeight: 800,
+              display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer',
+              opacity: cartItems.length === 0 ? 0.45 : 1,
+            }}
+          >
+            <Hand size={14} /> Hold
+          </button>
+          <button
+            type="button"
+            disabled={submitting || cartItems.length === 0}
+            onClick={() => handleCheckoutBill({ holdBill: true, skipKot: false })}
+            title="Send to KOT Kitchen"
+            style={{
+              height: '36px', padding: '0 9px', borderRadius: '10px',
+              border: '1px solid #E4E7EC', background: '#F8FAFC', color: '#0F172A',
+              fontSize: '11.5px', fontWeight: 800,
+              display: 'inline-flex', alignItems: 'center', gap: '4px', cursor: 'pointer',
+              opacity: cartItems.length === 0 ? 0.45 : 1,
+            }}
+          >
+            <ChefHat size={14} /> KOT
+          </button>
           <button
             type="button"
             className="pos-btn pos-btn--outline"
-            style={{ padding: '9px 14px' }}
+            style={{ padding: '8px 10px', fontSize: '12px' }}
             onClick={() => setMobileCartOpen(true)}
           >
-            View Bill
+            Bill
           </button>
           <button
             type="button"
             disabled={cartItems.length === 0 || submitting}
             className="pos-btn pos-btn--orange"
-            style={{ padding: '9px 16px' }}
+            style={{ padding: '8px 12px', fontSize: '12px' }}
             onClick={openPaymentModal}
           >
             Pay &rarr;
@@ -2330,6 +2381,12 @@ export default function AdminPOSPage() {
           }}
         />
       )}
+
+      <ThermalPrinterModal
+        open={printerModalOpen}
+        onClose={() => setPrinterModalOpen(false)}
+        onConnected={() => setPrinterReady(isPrinterConnected())}
+      />
     </div>
   )
 }

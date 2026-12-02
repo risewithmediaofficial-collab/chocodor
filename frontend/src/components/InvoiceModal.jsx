@@ -3,7 +3,8 @@ import { apiRequest } from '../api/client'
 import { formatPrice } from '../data/content'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { printElement } from '../utils/printHelper'
-import { connectThermalPrinter, isDirectPrintSupported, isPrinterConnected, printInvoiceDirect } from '../utils/thermalPrinter'
+import { isPrinterConnected, printInvoiceDirect } from '../utils/thermalPrinter'
+import ThermalPrinterModal from './ThermalPrinterModal'
 import logoImg from '../assets/logo.jpg'
 
 export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrint = false }) {
@@ -12,6 +13,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
   const [loading, setLoading] = useState(true)
   const [printLayout, setPrintLayout] = useState('thermal') // 'thermal' | 'a4'
   const [printerConnected, setPrinterConnected] = useState(() => isPrinterConnected())
+  const [printerModalOpen, setPrinterModalOpen] = useState(false)
 
   // Close on Escape key
   useEffect(() => {
@@ -38,13 +40,8 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
     loadInvoice()
   }, [orderId, invoiceNumber])
 
-  const handleConnectUsbPrinter = async () => {
-    try {
-      await connectThermalPrinter()
-      setPrinterConnected(true)
-    } catch (err) {
-      alert(err.message || 'Could not connect thermal printer')
-    }
+  const handleConnectUsbPrinter = () => {
+    setPrinterModalOpen(true)
   }
 
   const handlePrint = async () => {
@@ -199,17 +196,15 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
               >
                 📄 A4 Format
               </button>
-              {isDirectPrintSupported() && (
-                <button
-                  type="button"
-                  className={`btn btn--sm ${printerConnected ? 'btn--gold' : 'btn--outline'}`}
-                  style={{ padding: '6px 10px', fontSize: '11px', fontWeight: 700, whiteSpace: 'nowrap' }}
-                  onClick={handleConnectUsbPrinter}
-                  title="Pair USB/Serial Thermal Printer for direct printing without dialog"
-                >
-                  {printerConnected ? '✓ USB Ready' : '🔌 Pair USB'}
-                </button>
-              )}
+              <button
+                type="button"
+                className={`btn btn--sm ${printerConnected ? 'btn--gold' : 'btn--outline'}`}
+                style={{ padding: '6px 10px', fontSize: '11px', fontWeight: 700, whiteSpace: 'nowrap' }}
+                onClick={handleConnectUsbPrinter}
+                title="Setup Caysn CN811-UEWB Printer (WiFi / LAN / Bluetooth / USB / iPad / Android)"
+              >
+                {printerConnected ? '✓ Printer Ready' : '🔌 Setup Printer'}
+              </button>
             </div>
 
             <button
@@ -425,6 +420,12 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
           </div>
         </div>
       </div>
+
+      <ThermalPrinterModal
+        open={printerModalOpen}
+        onClose={() => setPrinterModalOpen(false)}
+        onConnected={() => setPrinterConnected(isPrinterConnected())}
+      />
     </div>
   )
 }
