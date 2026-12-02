@@ -275,35 +275,6 @@ export default function AdminOperationsPage() {
     },
   ]
 
-  const allLogs = [
-    ...(data?.purchases || []).map((p) => ({
-      type: 'Purchase',
-      details: `${p.material?.name || p.material_id} from ${p.vendor || '-'}`,
-      amount: `${p.quantity} ${p.material?.unit || ''} / ${formatPrice(p.total_cost || 0)}`,
-      time: p.purchased_at,
-    })),
-    ...(data?.wastage || []).map((w) => ({
-      type: 'Wastage',
-      details: `${w.material?.name || w.material_id}: ${w.reason || '-'}`,
-      amount: `${w.quantity} ${w.material?.unit || ''}`,
-      time: w.wasted_at,
-    })),
-    ...(data?.expenses || []).map((e) => ({
-      type: 'Expense',
-      details: `${e.category} (${e.paid_by})${e.notes ? ` — ${e.notes}` : ''}`,
-      amount: formatPrice(e.amount || 0),
-      time: e.created_at,
-    })),
-    ...(data?.feedback || []).map((f) => ({
-      type: 'Feedback',
-      details: `${f.customer_name}: ${f.feedback || '-'}`,
-      amount: `${f.rating} ★`,
-      time: f.created_at,
-    })),
-  ].sort((a, b) => new Date(b.time) - new Date(a.time))
-
-  const visibleLogs = (logFilter === 'ALL' ? allLogs : allLogs.filter((r) => r.type === logFilter)).slice(0, 30)
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {/* ─── TOP BAR ─── */}
