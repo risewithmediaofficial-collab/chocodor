@@ -62,6 +62,9 @@ export default function AdminPOSPage() {
   const [onlineOrdersOpen, setOnlineOrdersOpen] = useState(false)
   const [onlineOrders, setOnlineOrders] = useState([])
   const [loadingOnlineOrders, setLoadingOnlineOrders] = useState(false)
+  const [rejectOnlineTarget, setRejectOnlineTarget] = useState(null)
+  const [rejectOnlineReason, setRejectOnlineReason] = useState('')
+  const [rejectOnlineLoading, setRejectOnlineLoading] = useState(false)
 
   // Custom Add-on Input State per item
   const [customAddonName, setCustomAddonName] = useState('')
@@ -1917,7 +1920,7 @@ export default function AdminPOSPage() {
               <div><strong>Customer:</strong> {completedData.customer?.name || customerName || 'Walk-in Guest'}</div>
               <div><strong>Mobile:</strong> {completedData.customer?.mobile || customerMobile || '—'}</div>
               <div style={{ color: '#15803D', fontWeight: 700, marginTop: '4px' }}>
-                👑 Earned +{completedData.invoice?.royalty_points_earned || 0} Royalty Points
+                👑 Earned +{completedData.invoice?.royalty_points_earned || 0} Loyalty Points
               </div>
             </div>
 
@@ -2097,18 +2100,36 @@ export default function AdminPOSPage() {
                         <div style={{ fontSize: '11.5px', color: '#667085', marginTop: '3px' }}>
                           {ord.items?.map((i) => `${i.quantity}× ${i.product_name_snapshot}`).join(', ')}
                         </div>
+                        {ord.status === 'CANCELLED' && ord.rejection_reason && (
+                          <div style={{ fontSize: '11.5px', color: '#DC2626', fontWeight: 700, marginTop: '4px' }}>
+                            Rejected Reason: {ord.rejection_reason}
+                          </div>
+                        )}
                       </div>
 
                       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                         {needsAccept ? (
-                          <button
-                            type="button"
-                            className="pos-btn pos-btn--green"
-                            style={{ padding: '7px 12px', fontSize: '12px' }}
-                            onClick={() => acceptOnlineOrderToKot(ord)}
-                          >
-                            ✓ Accept &amp; Send to KOT
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              className="pos-btn pos-btn--green"
+                              style={{ padding: '7px 12px', fontSize: '12px' }}
+                              onClick={() => acceptOnlineOrderToKot(ord)}
+                            >
+                              ✓ Accept &amp; Send to KOT
+                            </button>
+                            <button
+                              type="button"
+                              className="pos-action-pill"
+                              style={{ padding: '7px 11px', fontSize: '12px', background: '#FEF2F2', borderColor: '#FECACA', color: '#DC2626', fontWeight: 700 }}
+                              onClick={() => {
+                                setRejectOnlineTarget(ord)
+                                setRejectOnlineReason('')
+                              }}
+                            >
+                              ✕ Reject
+                            </button>
+                          </>
                         ) : (
                           <Link
                             to="/admin/kot"
@@ -2211,6 +2232,86 @@ export default function AdminPOSPage() {
                   className="pos-action-pill pos-action-pill--primary"
                 >
                   Split Now
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Reject Online Order Reason Modal */}
+      {rejectOnlineTarget && (
+        <div className="pos-pay-overlay">
+          <div className="pos-pay-modal" style={{ maxWidth: '400px', padding: '20px', display: 'grid', gap: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#101828' }}>
+                Reject {rejectOnlineTarget.order_number}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRejectOnlineTarget(null)}
+                disabled={rejectOnlineLoading}
+                style={{ border: '1px solid #EAECF0', background: '#F9FAFB', borderRadius: '8px', width: '30px', height: '30px', cursor: 'pointer' }}
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {['Item out of stock', 'Shop closing soon', 'Delivery area unavailable'].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setRejectOnlineReason(preset)}
+                  className={`pos-action-pill ${rejectOnlineReason === preset ? 'pos-action-pill--primary' : ''}`}
+                  style={{ padding: '4px 9px', fontSize: '11px' }}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault()
+                const reason = rejectOnlineReason.trim()
+                if (!reason) return
+                try {
+                  setRejectOnlineLoading(true)
+                  await apiRequest(`/admin/orders/${rejectOnlineTarget.id}/status`, {
+                    method: 'PATCH',
+                    isAdmin: true,
+                    body: { status: 'CANCELLED', rejectionReason: reason },
+                  })
+                  setRejectOnlineTarget(null)
+                  setRejectOnlineReason('')
+                  window.dispatchEvent(new Event('chocodor:refresh-nav-badges'))
+                  await loadOnlineOrders(false)
+                } catch (err) {
+                  alert(`Reject failed: ${err.message}`)
+                } finally {
+                  setRejectOnlineLoading(false)
+                }
+              }}
+              style={{ display: 'grid', gap: '10px' }}
+            >
+              <textarea
+                rows={3}
+                required
+                value={rejectOnlineReason}
+                onChange={(e) => setRejectOnlineReason(e.target.value)}
+                placeholder="Enter reason for rejecting this online order..."
+                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid #D0D5DD', fontSize: '13px', fontFamily: 'inherit' }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button type="button" className="pos-action-pill" onClick={() => setRejectOnlineTarget(null)} disabled={rejectOnlineLoading}>
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="pos-action-pill"
+                  disabled={rejectOnlineLoading}
+                  style={{ background: '#DC2626', borderColor: '#DC2626', color: '#FFFFFF', fontWeight: 800 }}
+                >
+                  {rejectOnlineLoading ? 'Rejecting...' : 'Confirm Reject'}
                 </button>
               </div>
             </form>

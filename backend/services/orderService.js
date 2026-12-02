@@ -815,16 +815,22 @@ export async function updateOrderStatus(orderId, newStatus, changedBy = 'ADMIN',
     }
   }
 
-  await Order.updateOne(
-    { id: orderId },
-    { status: newStatus, payment_status: paymentStatusUpdate, updated_at: now }
-  )
+  const updateFields = {
+    status: newStatus,
+    payment_status: paymentStatusUpdate,
+    updated_at: now,
+  }
+  if (newStatus === 'CANCELLED' && notes) {
+    updateFields.rejection_reason = String(notes).trim()
+  }
+
+  await Order.updateOne({ id: orderId }, updateFields)
 
   // Update Invoice payment status
   await Invoice.updateOne({ order_id: orderId }, { payment_status: paymentStatusUpdate })
 
   // Synchronize KOT status
-  if (['PREPARING', 'READY', 'COMPLETED'].includes(newStatus)) {
+  if (['PREPARING', 'READY', 'COMPLETED', 'CANCELLED'].includes(newStatus)) {
     await KOT.updateOne({ order_id: orderId }, { status: newStatus, updated_at: now })
   } else if (newStatus === 'CONFIRMED') {
     await KOT.updateOne({ order_id: orderId }, { status: 'NEW', updated_at: now })

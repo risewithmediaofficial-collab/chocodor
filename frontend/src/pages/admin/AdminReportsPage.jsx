@@ -78,7 +78,7 @@ export default function AdminReportsPage() {
       ['Net Profit', netProfit],
       [],
       ['PRODUCT SALES, COST & PROFIT'],
-      ['Product', 'Units Sold', 'Revenue (INR)', 'Making Cost (INR)', 'Parcel Cost (INR)', 'Total Cost (INR)', 'Profit (INR)', 'Margin %', 'Royalty Points'],
+      ['Product', 'Units Sold', 'Revenue (INR)', 'Making Cost (INR)', 'Parcel Cost (INR)', 'Total Cost (INR)', 'Profit (INR)', 'Margin %', 'Loyalty Points'],
       ...productSales.map((p) => {
         const margin = p.total_revenue > 0 ? ((p.profit / p.total_revenue) * 100).toFixed(1) : '0.0'
         return [

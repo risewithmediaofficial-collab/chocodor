@@ -23,8 +23,8 @@ export default function Footer() {
             ))}
           </nav>
 
-          <nav className="footer__col" aria-label="Royalty">
-            <span className="footer__col-title">Royalty</span>
+          <nav className="footer__col" aria-label="Loyalty">
+            <span className="footer__col-title">Loyalty</span>
             {footerLinks.royalty.map((link) => (
               <Link key={link.label} to={link.to}>
                 {link.label}

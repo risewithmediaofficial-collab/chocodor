@@ -206,7 +206,7 @@ export default function AdminDashboardPage() {
       accent: '#4F46E5',
     },
     {
-      label: 'Royalty & Stock',
+      label: 'Loyalty & Stock',
       value: `${stats?.totalMembers || 0} Members`,
       sub: `${healthyStockCount}/${materialsCount} materials healthy`,
       icon: Crown,
@@ -464,10 +464,10 @@ export default function AdminDashboardPage() {
         </div>
       </section>
 
-      {/* ─── ROYALTY & RECENT MOVEMENTS ─── */}
+      {/* ─── LOYALTY & RECENT MOVEMENTS ─── */}
       <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
         <div style={cardStyle}>
-          <div style={{ fontSize: '12px', color: '#667085', fontWeight: 700 }}>Royalty Members</div>
+          <div style={{ fontSize: '12px', color: '#667085', fontWeight: 700 }}>Loyalty Members</div>
           <div style={{ marginTop: '8px', fontSize: '1.7rem', fontWeight: 800, color: '#FF6B00' }}>{stats?.totalMembers || 0}</div>
           <div style={{ marginTop: '10px', height: 8, borderRadius: 999, background: '#F2F4F7', overflow: 'hidden' }}>
             <div style={{ width: `${Math.min((Number(stats?.activePointsPool || 0) / Math.max(Number(stats?.pointsIssued || 1), 1)) * 100, 100)}%`, height: '100%', borderRadius: 999, background: '#FF6B00' }} />

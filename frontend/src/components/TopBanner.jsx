@@ -16,7 +16,7 @@ export default function TopBanner() {
           <span className="top-banner__pill">🎁 Complimentary Luxury Gift Packaging</span>
         </div>
         <div className="top-banner__royalty-cta">
-          <span>👑 Join Choco D&apos;or Royalty &amp; Earn Rewards — </span>
+          <span>👑 Join Choco D&apos;or Loyalty &amp; Earn Rewards — </span>
           <Link to="/royalty" className="top-banner__link">
             Join Club →
           </Link>

@@ -18,7 +18,7 @@ export default function Navbar() {
   const links = [
     { label: 'Home', to: '/' },
     { label: 'Menu', to: '/menu' },
-    { label: 'Royalty', to: '/royalty' },
+    { label: 'Loyalty', to: '/royalty' },
     { label: 'My Orders', to: customer ? '/account?tab=orders' : '/order-tracking' },
     { label: 'Our Story', to: '/story' },
     { label: 'Contact', to: '/contact' },
@@ -59,7 +59,7 @@ export default function Navbar() {
           {/* Right: Account & Cart Actions */}
           <div className="navbar__actions">
             {customer ? (
-              <Link to="/account" className="navbar__user-pill" title="My Account & Royalty Card">
+              <Link to="/account" className="navbar__user-pill" title="My Account & Loyalty Card">
                 <span className="navbar__user-avatar">{customer.name.charAt(0).toUpperCase()}</span>
                 <div className="navbar__user-info">
                   <span className="navbar__user-name">{customer.name.split(' ')[0]}</span>
@@ -196,7 +196,7 @@ export default function Navbar() {
 
                   {quote.totalRoyaltyPoints > 0 && (
                     <div className="cart-drawer__perk">
-                      👑 +{quote.totalRoyaltyPoints} Royalty Points to be earned on delivery!
+                      👑 +{quote.totalRoyaltyPoints} Loyalty Points to be earned on delivery!
                     </div>
                   )}
 
@@ -270,7 +270,7 @@ export default function Navbar() {
                       openLogin()
                     }}
                   >
-                    Sign In / Join Royalty
+                    Sign In / Join Loyalty
                   </button>
                 )}
               </nav>

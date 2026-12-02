@@ -123,7 +123,7 @@ export default function AdminRewardsPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div className="pos-topbar">
         <div>
-          <h1 className="pos-topbar__title">Royalty Rewards &amp; Redemptions Manager</h1>
+          <h1 className="pos-topbar__title">Loyalty Rewards &amp; Redemptions Manager</h1>
           <div className="pos-topbar__crumb">Dashboard &bull; Discount Vouchers &amp; Customer Redemptions</div>
         </div>
         <div className="pos-topbar__actions">
@@ -270,7 +270,7 @@ export default function AdminRewardsPage() {
             </button>
 
             <div className="product-modal__content" style={{ padding: '32px' }}>
-              <span className="section-label">CREATE ROYALTY REWARD</span>
+              <span className="section-label">CREATE LOYALTY REWARD</span>
               <h2 className="product-modal__title" style={{ fontSize: '1.4rem' }}>
                 New Reward Voucher
               </h2>

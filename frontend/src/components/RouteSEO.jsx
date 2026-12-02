@@ -22,9 +22,9 @@ const ROUTE_META = [
   },
   {
     match: (p) => p.startsWith('/royalty'),
-    title: "Choco D'or Royalty Rewards — Earn Free Desserts in Krishnagiri",
+    title: "Choco D'or Loyalty Rewards — Earn Free Desserts in Krishnagiri",
     description:
-      "Earn Choco D'or Royalty Points on every dine-in, takeaway, and online dessert order in Krishnagiri and redeem for free waffles, brownies & Salankatia.",
+      "Earn Choco D'or Loyalty Points on every dine-in, takeaway, and online dessert order in Krishnagiri and redeem for free waffles, brownies & Salankatia.",
   },
   {
     match: (p) => p.startsWith('/story'),

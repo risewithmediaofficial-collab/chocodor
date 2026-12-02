@@ -89,7 +89,7 @@ export default function QRScanLoginPage() {
       <main className="page page--auth">
         <div className="container" style={{ textAlign: 'center', padding: '80px 20px' }}>
           <span style={{ fontSize: '3rem', display: 'block', marginBottom: '16px' }}>👑</span>
-          <h2>Scanning Choco D&apos;or Royalty Pass...</h2>
+          <h2>Scanning Choco D&apos;or Loyalty Pass...</h2>
           <p style={{ color: 'var(--text-muted)' }}>Validating secure cryptographic token with server.</p>
         </div>
       </main>
@@ -118,7 +118,7 @@ export default function QRScanLoginPage() {
         <div className="container" style={{ textAlign: 'center', padding: '80px 20px' }}>
           <span style={{ fontSize: '3rem', display: 'block', marginBottom: '16px' }}>🎉</span>
           <h2>Welcome back, {validation.customer.name}!</h2>
-          <p style={{ color: 'var(--text-muted)' }}>Authenticated via your Royalty Card. Opening your dashboard...</p>
+          <p style={{ color: 'var(--text-muted)' }}>Authenticated via your Loyalty Card. Opening your dashboard...</p>
         </div>
       </main>
     )
@@ -131,14 +131,14 @@ export default function QRScanLoginPage() {
         <div style={{ background: '#FFFFFF', padding: '36px', borderRadius: '24px', border: '1px solid rgba(61,37,30,0.1)', boxShadow: '0 16px 48px rgba(43,23,18,0.08)' }}>
           <div style={{ textAlign: 'center', marginBottom: '24px' }}>
             <span style={{ fontSize: '2.5rem', display: 'block', marginBottom: '8px' }}>👑</span>
-            <span className="section-label">WELCOME TO CHOCO D&apos;OR ROYALTY</span>
+            <span className="section-label">WELCOME TO CHOCO D&apos;OR LOYALTY</span>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.5rem', color: 'var(--cocoa-dark)', margin: '4px 0' }}>
               Activate Your Account
             </h2>
             <div style={{ background: '#FAF0E4', padding: '10px', borderRadius: '10px', marginTop: '12px', fontSize: '12px', color: 'var(--cocoa)' }}>
               <strong>Member:</strong> {validation.customer.name}
               <br />
-              <strong>Royalty ID:</strong> <span style={{ color: 'var(--caramel)', fontWeight: 800 }}>{validation.royalty.royaltyId}</span>
+              <strong>Loyalty ID:</strong> <span style={{ color: 'var(--caramel)', fontWeight: 800 }}>{validation.royalty.royaltyId}</span>
             </div>
           </div>
 
@@ -150,7 +150,7 @@ export default function QRScanLoginPage() {
 
           <form onSubmit={handleSetPassword} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '0 0 4px' }}>
-              Please create a secure password to access your Royalty points, redeem sweet rewards, and track orders online.
+              Please create a secure password to access your Loyalty points, redeem sweet rewards, and track orders online.
             </p>
 
             <div>

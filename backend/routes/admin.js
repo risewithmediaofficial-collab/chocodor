@@ -596,10 +596,15 @@ router.get('/orders/:id', adminAuth, async (req, res) => {
 // Update Order Status (Credits points on COMPLETED)
 router.patch('/orders/:id/status', adminAuth, async (req, res) => {
   try {
-    const { status } = req.body
+    const { status, notes = '', rejectionReason = '' } = req.body
     if (!status) return res.status(400).json({ error: 'Status is required' })
 
-    const updated = await updateOrderStatus(req.params.id, status, req.admin.id)
+    const updated = await updateOrderStatus(
+      req.params.id,
+      status,
+      req.admin.id,
+      String(rejectionReason || notes || '').trim()
+    )
     res.json({ success: true, order: updated })
   } catch (err) {
     res.status(400).json({ error: err.message })

@@ -161,7 +161,7 @@ export default function AdminCustomersPage() {
       <div style={{ flexShrink: 0 }}>
         <div className="pos-topbar" style={{ marginBottom: '14px' }}>
           <div>
-            <h1 className="pos-topbar__title">Customers &amp; Royalty Accounts</h1>
+            <h1 className="pos-topbar__title">Customers &amp; Loyalty Accounts</h1>
             <div className="pos-topbar__crumb">Dashboard &bull; Loyalty Members, Points &amp; QR Passes</div>
           </div>
           <div className="pos-topbar__actions">
@@ -177,7 +177,7 @@ export default function AdminCustomersPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="🔍 Search customer name, mobile, email or Royalty ID..."
+            placeholder="🔍 Search customer name, mobile, email or Loyalty ID..."
             style={{ width: '100%', padding: '8px 14px', borderRadius: 'var(--radius-pill)', border: '1px solid rgba(61,37,30,0.15)', fontSize: '12px', fontFamily: 'inherit' }}
           />
         </div>
@@ -195,7 +195,7 @@ export default function AdminCustomersPage() {
               <tr>
                 <th>Customer Name</th>
                 <th>Mobile &amp; Email</th>
-                <th>Royalty ID</th>
+                <th>Loyalty ID</th>
                 <th>Current Points</th>
                 <th>Orders</th>
                 <th>Total Spent</th>
@@ -286,7 +286,7 @@ export default function AdminCustomersPage() {
                 {selectedCustomer.name}
               </h2>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '20px' }}>
-                Royalty ID: <strong>{selectedCustomer.royalty_id}</strong> • Mobile: {selectedCustomer.mobile} • Email: {selectedCustomer.email}
+                Loyalty ID: <strong>{selectedCustomer.royalty_id}</strong> • Mobile: {selectedCustomer.mobile} • Email: {selectedCustomer.email}
               </p>
 
               {drillLoading ? (
@@ -434,12 +434,12 @@ export default function AdminCustomersPage() {
               ✕
             </button>
 
-            <span className="section-label">SECURE ROYALTY CARD PASS</span>
+            <span className="section-label">SECURE LOYALTY CARD PASS</span>
             <h3 style={{ fontFamily: 'var(--font-display)', margin: '4px 0 2px', color: 'var(--cocoa-dark)', fontSize: '1.4rem' }}>
               {qrModalCustomer.name}
             </h3>
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '16px' }}>
-              Royalty ID: <strong style={{ color: 'var(--caramel)' }}>{qrModalCustomer.royalty_id}</strong> • Mobile: {qrModalCustomer.mobile}
+              Loyalty ID: <strong style={{ color: 'var(--caramel)' }}>{qrModalCustomer.royalty_id}</strong> • Mobile: {qrModalCustomer.mobile}
             </div>
 
             {qrLoading ? (
@@ -465,7 +465,7 @@ export default function AdminCustomersPage() {
 
                 <div className="no-print" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <button type="button" className="btn btn--gold btn--full" onClick={printQR}>
-                    🖨️ Print Royalty QR Card
+                    🖨️ Print Loyalty QR Card
                   </button>
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <button type="button" className="btn btn--outline btn--sm" style={{ flex: 1 }} onClick={handleRegenerateQR}>

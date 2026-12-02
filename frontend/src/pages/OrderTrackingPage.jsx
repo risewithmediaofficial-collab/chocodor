@@ -103,6 +103,16 @@ export default function OrderTrackingPage() {
             </div>
 
             {/* Visual Lifecycle Timeline */}
+            {order.status === 'CANCELLED' ? (
+              <div style={{ margin: '20px 0', padding: '14px 16px', borderRadius: '12px', background: '#FEF2F2', border: '1px solid #FECACA', color: '#B91C1C' }}>
+                <strong style={{ display: 'block', fontSize: '14px', marginBottom: '4px' }}>
+                  ✕ Order Rejected / Cancelled
+                </strong>
+                <span style={{ fontSize: '13px' }}>
+                  Reason: {order.rejection_reason || 'Cancelled by store'}
+                </span>
+              </div>
+            ) : (
             <div className="order-tracker-timeline" style={{ margin: '28px 0' }}>
               <div className={`step-dot ${['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED', 'COMPLETED'].includes(order.status) ? 'step-dot--active' : ''}`}>
                 <span>✓</span> Order Placed
@@ -123,23 +133,24 @@ export default function OrderTrackingPage() {
                 <span>✓</span> Completed
               </div>
             </div>
+            )}
 
-            {/* Royalty Points Snapshot Banner */}
+            {/* Loyalty Points Snapshot Banner */}
             <div className="cart-summary__points-banner" style={{ margin: '24px 0' }}>
               <div style={{ fontSize: '1.4rem' }}>👑</div>
               <div>
                 {order.points_credited ? (
                   <>
-                    <strong style={{ color: '#2E6F40' }}>+{order.total_royalty_points} Royalty Points Credited!</strong>
+                    <strong style={{ color: '#2E6F40' }}>+{order.total_royalty_points} Loyalty Points Credited!</strong>
                     <p style={{ margin: 0, fontSize: '12px', opacity: 0.9 }}>
                       This order has been completed and points are added to your balance.
                     </p>
                   </>
                 ) : (
                   <>
-                    <strong>+{order.total_royalty_points} Royalty Points</strong>
+                    <strong>+{order.total_royalty_points} Loyalty Points</strong>
                     <p style={{ margin: 0, fontSize: '12px', opacity: 0.9 }}>
-                      Points will be credited automatically to your Royalty account once delivered.
+                      Points will be credited automatically to your Loyalty account once delivered.
                     </p>
                   </>
                 )}

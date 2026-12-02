@@ -14,7 +14,7 @@ const PERMISSIONS = [
   ['operations', 'Operations'],
   ['products', 'Products'],
   ['customers', 'Customers'],
-  ['royalty', 'Royalty Ledger'],
+  ['royalty', 'Loyalty Ledger'],
   ['rewards', 'Rewards'],
   ['reports', 'Reports'],
   ['settings', 'Settings'],

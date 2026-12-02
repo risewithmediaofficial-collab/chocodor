@@ -225,7 +225,7 @@ export default function CheckoutPage() {
           <span className="section-label section-label--eyebrow">ONLINE ORDERING &amp; CHECKOUT</span>
           <h1 className="page-title">CHECKOUT</h1>
           <p className="page-desc">
-            Complete your delivery details. Royalty points and delivery rules are calculated server-side.
+            Complete your delivery details. Loyalty points and delivery rules are calculated server-side.
           </p>
         </header>
 

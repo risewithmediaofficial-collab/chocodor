@@ -66,7 +66,7 @@ export default function AuthModal() {
               />
               <div style={{ minWidth: 0 }}>
                 <span className="section-label section-label--eyebrow" style={{ display: 'block', margin: 0, fontSize: '10px' }}>
-                  CHOCO D&apos;OR ROYALTY EXPERIENCE
+                  CHOCO D&apos;OR LOYALTY EXPERIENCE
                 </span>
                 <span style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '15px', color: 'var(--cocoa-dark)' }}>
                   A Little Luxury in Every Bite
@@ -122,12 +122,12 @@ export default function AuthModal() {
             )}
 
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.45rem', fontWeight: 900, color: 'var(--cocoa-dark)', margin: '0 0 6px' }}>
-              {authMode === 'login' ? 'Sign In to Your Account' : 'Join Choco D\'or Royalty Club'}
+              {authMode === 'login' ? 'Sign In to Your Account' : 'Join Choco D\'or Loyalty Club'}
             </h2>
 
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 18px', lineHeight: 1.45 }}>
               {authMode === 'login'
-                ? 'Sign in to access your digital Royalty Card, active orders, and point balances.'
+                ? 'Sign in to access your digital Loyalty Card, active orders, and point balances.'
                 : 'Create an account to collect points on every dessert order and unlock sweet rewards.'}
             </p>
 

@@ -76,7 +76,7 @@ export default function AuthPage({ mode: initialMode = 'login' }) {
             />
             <div>
               <span className="section-label section-label--eyebrow" style={{ display: 'block', margin: 0, fontSize: '10.5px' }}>
-                CHOCO D&apos;OR ROYALTY EXPERIENCE
+                CHOCO D&apos;OR LOYALTY EXPERIENCE
               </span>
               <span style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '16px', color: 'var(--cocoa-dark)' }}>
                 A Little Luxury in Every Bite
@@ -114,8 +114,8 @@ export default function AuthPage({ mode: initialMode = 'login' }) {
 
           <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', margin: '0 0 20px', lineHeight: 1.45 }}>
             {mode === 'login'
-              ? 'Sign in to access your digital Royalty Card, track orders, and redeem exclusive rewards.'
-              : 'Join Choco D\'or Royalty Club to collect points on every dessert and enjoy member benefits.'}
+              ? 'Sign in to access your digital Loyalty Card, track orders, and redeem exclusive rewards.'
+              : 'Join Choco D\'or Loyalty Club to collect points on every dessert and enjoy member benefits.'}
           </p>
 
           {error && (
@@ -211,7 +211,7 @@ export default function AuthPage({ mode: initialMode = 'login' }) {
                 ? 'Please wait...'
                 : mode === 'login'
                 ? 'Sign In to My Account →'
-                : 'Create My Account & Join Royalty →'}
+                : 'Create My Account & Join Loyalty →'}
             </button>
           </form>
 

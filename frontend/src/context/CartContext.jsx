@@ -113,7 +113,7 @@ export function CartProvider({ children }) {
   const addToCart = (product, quantity = 1) => {
     if (!customer) {
       openRegister(
-        'Please create an account or sign in to add items to your cart & collect Royalty points ✨',
+        'Please create an account or sign in to add items to your cart & collect Loyalty points ✨',
         () => {
           executeAddToCart(product, quantity)
           setCartDrawerOpen(true)

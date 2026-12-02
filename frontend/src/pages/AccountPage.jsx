@@ -183,7 +183,7 @@ export default function AccountPage() {
             Customer Sign In Required
           </h2>
           <p style={{ color: 'var(--text-muted)', maxWidth: '420px', margin: '0 auto 24px' }}>
-            Please sign in to view your orders, digital Royalty Card, point ledger, and rewards.
+            Please sign in to view your orders, digital Loyalty Card, point ledger, and rewards.
           </p>
           <button type="button" className="btn btn--gold" onClick={() => openLogin()}>
             Sign In / Register →
@@ -204,7 +204,7 @@ export default function AccountPage() {
               Hello, {customer.name}
             </h1>
             <p className="page-desc" style={{ fontSize: '14px' }}>
-              Royalty ID: <strong style={{ color: 'var(--cocoa-dark)' }}>{royalty?.royaltyId || 'CDR-000000'}</strong> • Mobile: {customer.mobile}
+              Loyalty ID: <strong style={{ color: 'var(--cocoa-dark)' }}>{royalty?.royaltyId || 'CDR-000000'}</strong> • Mobile: {customer.mobile}
             </p>
           </div>
 
@@ -238,7 +238,7 @@ export default function AccountPage() {
             className={`account-tab ${activeTab === 'card' ? 'account-tab--active' : ''}`}
             onClick={() => setSearchParams({ tab: 'card' })}
           >
-            👑 Digital Royalty Card
+            👑 Digital Loyalty Card
           </button>
           <button
             type="button"
@@ -410,6 +410,12 @@ export default function AccountPage() {
                     </div>
 
                     {/* Progress tracker */}
+                    {ord.status === 'CANCELLED' ? (
+                      <div style={{ margin: '12px 0', padding: '10px 14px', borderRadius: '10px', background: '#FEF2F2', border: '1px solid #FECACA', color: '#B91C1C', fontSize: '12.5px' }}>
+                        <strong>✕ Order Rejected / Cancelled</strong>
+                        <div>Reason: {ord.rejection_reason || 'Cancelled by store'}</div>
+                      </div>
+                    ) : (
                     <div className="order-tracker-timeline">
                       <div className={`step-dot ${['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED', 'COMPLETED'].includes(ord.status) ? 'step-dot--active' : ''}`}>
                         <span>✓</span> Placed
@@ -430,6 +436,7 @@ export default function AccountPage() {
                         <span>✓</span> Done
                       </div>
                     </div>
+                    )}
 
                     {/* Items preview & Review Actions */}
                     <div style={{ borderTop: '1px solid rgba(61,37,30,0.08)', paddingTop: '14px', marginTop: '14px' }}>
@@ -523,7 +530,7 @@ export default function AccountPage() {
           </div>
         )}
 
-        {/* TAB 2: DIGITAL ROYALTY CARD */}
+        {/* TAB 2: DIGITAL LOYALTY CARD */}
         {activeTab === 'card' && (
           <div style={{ marginTop: '28px', textAlign: 'center' }}>
             <div
@@ -538,7 +545,7 @@ export default function AccountPage() {
                   <div className="royalty-card__top">
                     <div>
                       <span className="royalty-card__brand">CHOCO D&apos;OR</span>
-                      <span className="royalty-card__tag">ROYALTY CARD</span>
+                      <span className="royalty-card__tag">LOYALTY CARD</span>
                     </div>
                     <div className="royalty-card__chip">
                       <div className="royalty-card__chip-lines" />
@@ -593,7 +600,7 @@ export default function AccountPage() {
         {activeTab === 'rewards' && (
           <div style={{ marginTop: '28px' }}>
             <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.3rem', color: 'var(--cocoa-dark)', marginBottom: '16px' }}>
-              Available Royalty Rewards
+              Available Loyalty Rewards
             </h3>
 
             <div className="signatures__grid" style={{ marginBottom: '40px' }}>
@@ -661,7 +668,7 @@ export default function AccountPage() {
             {transactions.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '40px', background: '#FFFFFF', borderRadius: '16px' }}>
                 <p style={{ color: 'var(--text-muted)', margin: 0 }}>
-                  Your Royalty journey starts with your first order.
+                  Your Loyalty journey starts with your first order.
                 </p>
               </div>
             ) : (
@@ -715,7 +722,7 @@ export default function AccountPage() {
                   👤 Edit Profile Information
                 </h3>
                 <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--caramel)', background: '#FAF0E4', padding: '4px 10px', borderRadius: 'var(--radius-pill)' }}>
-                  👑 {royalty?.royaltyId || 'ROYALTY MEMBER'}
+                  👑 {royalty?.royaltyId || 'LOYALTY MEMBER'}
                 </span>
               </div>
 

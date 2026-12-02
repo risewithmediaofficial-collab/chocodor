@@ -11,6 +11,9 @@ export default function AdminOrdersPage({ defaultSource = '' }) {
   const [orders, setOrders] = useState([])
   const [confirmOrder, setConfirmOrder] = useState(null)
   const [deletingOrder, setDeletingOrder] = useState(false)
+  const [rejectOrderTarget, setRejectOrderTarget] = useState(null)
+  const [rejectReason, setRejectReason] = useState('')
+  const [rejectSubmitting, setRejectSubmitting] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
@@ -104,9 +107,41 @@ export default function AdminOrdersPage({ defaultSource = '' }) {
         isAdmin: true,
         body: { status: newStatus },
       })
+      window.dispatchEvent(new Event('chocodor:refresh-nav-badges'))
       fetchOrders(true)
     } catch (err) {
       alert(`Error updating order status: ${err.message}`)
+    }
+  }
+
+  const openRejectModal = (ord) => {
+    setRejectOrderTarget(ord)
+    setRejectReason('')
+  }
+
+  const submitRejectOrder = async (e) => {
+    e?.preventDefault()
+    if (!rejectOrderTarget) return
+    const cleanReason = rejectReason.trim()
+    if (!cleanReason) {
+      alert('Please enter a reason for rejecting this order.')
+      return
+    }
+    try {
+      setRejectSubmitting(true)
+      await apiRequest(`/admin/orders/${rejectOrderTarget.id}/status`, {
+        method: 'PATCH',
+        isAdmin: true,
+        body: { status: 'CANCELLED', rejectionReason: cleanReason },
+      })
+      setRejectOrderTarget(null)
+      setRejectReason('')
+      window.dispatchEvent(new Event('chocodor:refresh-nav-badges'))
+      fetchOrders(true)
+    } catch (err) {
+      alert(`Failed to reject order: ${err.message}`)
+    } finally {
+      setRejectSubmitting(false)
     }
   }
 
@@ -281,7 +316,7 @@ export default function AdminOrdersPage({ defaultSource = '' }) {
                 <th>Customer &amp; Mobile</th>
                 <th>Type &amp; Items</th>
                 <th>Total</th>
-                <th>Royalty Points</th>
+                <th>Loyalty Points</th>
                 <th>Status</th>
                 <th>Quick Actions</th>
               </tr>
@@ -339,19 +374,34 @@ export default function AdminOrdersPage({ defaultSource = '' }) {
                     <span className={`order-badge order-badge--${ord.status.toLowerCase()}`}>
                       {ord.status.replace(/_/g, ' ')}
                     </span>
+                    {ord.status === 'CANCELLED' && ord.rejection_reason && (
+                      <div style={{ marginTop: '4px', fontSize: '11px', color: '#DC2626', fontWeight: 600, maxWidth: '180px' }}>
+                        Reason: {ord.rejection_reason}
+                      </div>
+                    )}
                   </td>
 
                   <td>
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                       {(ord.status === 'NEW' || ord.status === 'CONFIRMED') && (
-                        <button
-                          type="button"
-                          className="pos-btn pos-btn--green"
-                          style={{ padding: '5px 10px', fontSize: '11px' }}
-                          onClick={() => handleStatusChange(ord.id, 'PREPARING')}
-                        >
-                          ✓ Accept &amp; Send to KOT
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            className="pos-btn pos-btn--green"
+                            style={{ padding: '5px 10px', fontSize: '11px' }}
+                            onClick={() => handleStatusChange(ord.id, 'PREPARING')}
+                          >
+                            ✓ Accept &amp; Send to KOT
+                          </button>
+                          <button
+                            type="button"
+                            className="pos-action-pill"
+                            style={{ padding: '5px 10px', fontSize: '11px', background: '#FEF2F2', borderColor: '#FECACA', color: '#DC2626', fontWeight: 700 }}
+                            onClick={() => openRejectModal(ord)}
+                          >
+                            ✕ Reject
+                          </button>
+                        </>
                       )}
                       {ord.status === 'PREPARING' && (
                         <button
@@ -455,6 +505,71 @@ export default function AdminOrdersPage({ defaultSource = '' }) {
         onCancel={() => setConfirmOrder(null)}
         onConfirm={executeDeleteOrder}
       />
+
+      {rejectOrderTarget && (
+        <div className="pos-pay-overlay">
+          <div className="pos-pay-modal" style={{ maxWidth: '430px', padding: '20px', display: 'grid', gap: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#101828' }}>
+                Reject Order {rejectOrderTarget.order_number}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRejectOrderTarget(null)}
+                disabled={rejectSubmitting}
+                style={{ border: '1px solid #EAECF0', background: '#F9FAFB', borderRadius: '8px', width: '30px', height: '30px', cursor: 'pointer', fontWeight: 700 }}
+                aria-label="Close reject modal"
+              >
+                ✕
+              </button>
+            </div>
+            <p style={{ margin: 0, fontSize: '12.5px', color: '#475467' }}>
+              Customer: <strong>{rejectOrderTarget.customer_name}</strong> ({rejectOrderTarget.customer_mobile})
+            </p>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {['Item out of stock', 'Shop closing soon', 'Delivery area unavailable', 'Customer requested cancel'].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setRejectReason(preset)}
+                  className={`pos-action-pill ${rejectReason === preset ? 'pos-action-pill--primary' : ''}`}
+                  style={{ padding: '4px 9px', fontSize: '11px' }}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <form onSubmit={submitRejectOrder} style={{ display: 'grid', gap: '10px' }}>
+              <textarea
+                rows={3}
+                required
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="Enter reason for rejecting this order..."
+                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid #D0D5DD', fontSize: '13px', fontFamily: 'inherit' }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button
+                  type="button"
+                  className="pos-action-pill"
+                  onClick={() => setRejectOrderTarget(null)}
+                  disabled={rejectSubmitting}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="pos-action-pill"
+                  disabled={rejectSubmitting}
+                  style={{ background: '#DC2626', borderColor: '#DC2626', color: '#FFFFFF', fontWeight: 800 }}
+                >
+                  {rejectSubmitting ? 'Rejecting...' : 'Confirm Reject'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -9,7 +9,7 @@ export const brand = {
 export const navLinks = [
   { label: 'Shop', to: '/shop' },
   { label: 'Our Story', to: '/story' },
-  { label: 'Royalty', to: '/royalty' },
+  { label: 'Loyalty', to: '/royalty' },
 ]
 
 import { PRODUCTS, CATEGORIES } from './products.js'
@@ -51,7 +51,7 @@ export const royaltySteps = [
   {
     step: '02',
     title: 'Earn',
-    text: 'Collect Royalty points automatically on every eligible purchase.',
+    text: 'Collect Loyalty points automatically on every eligible purchase.',
     icon: '✨',
   },
   {
@@ -70,7 +70,7 @@ export const footerLinks = {
     { label: 'Cheesecakes & Tresleches', to: '/shop' },
   ],
   royalty: [
-    { label: 'Royalty Card', to: '/royalty' },
+    { label: 'Loyalty Card', to: '/royalty' },
     { label: 'My Rewards', to: '/royalty/rewards' },
     { label: 'My Points', to: '/royalty/points' },
     { label: 'Member Benefits', to: '/royalty' },

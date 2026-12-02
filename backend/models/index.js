@@ -166,6 +166,7 @@ const orderSchema = new mongoose.Schema({
   pos_staff_id: { type: String, default: null },
   table_or_token_no: { type: String, default: null },
   notes: { type: String, default: '' },
+  rejection_reason: { type: String, default: '' },
   created_at: { type: String, default: () => new Date().toISOString(), index: true },
   updated_at: { type: String, default: () => new Date().toISOString() },
 })

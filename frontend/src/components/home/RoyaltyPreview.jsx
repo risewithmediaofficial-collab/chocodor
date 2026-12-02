@@ -16,19 +16,19 @@ export default function RoyaltyPreview() {
 
       <div className="container royalty-preview__inner">
         <ScrollReveal className="section-head section-head--center section-head--light">
-          <span className="section-label section-label--gold">CHOCO D&apos;OR ROYALTY</span>
+          <span className="section-label section-label--gold">CHOCO D&apos;OR LOYALTY</span>
           <h2 className="section-title section-title--light">
             More Than Chocolate.
             <br />
             More to Enjoy.
           </h2>
           <p className="section-desc section-desc--light">
-            Join the Choco D&apos;or Royalty and make every purchase a little more
+            Join the Choco D&apos;or Loyalty and make every purchase a little more
             rewarding. Earn points, unlock rewards and enjoy more from every visit.
           </p>
         </ScrollReveal>
 
-        {/* 3D Physical Royalty Card Showcase */}
+        {/* 3D Physical Loyalty Card Showcase */}
         <ScrollReveal delay={0.15}>
           <div
             className="royalty-preview__card-wrap"
@@ -45,7 +45,7 @@ export default function RoyaltyPreview() {
                 <div className="royalty-card__top">
                   <div className="royalty-card__logo-wrap">
                     <span className="royalty-card__brand">CHOCO D&apos;OR</span>
-                    <span className="royalty-card__tag">ROYALTY CLUB</span>
+                    <span className="royalty-card__tag">LOYALTY CLUB</span>
                   </div>
                   <div className="royalty-card__chip">
                     <div className="royalty-card__chip-lines" />
@@ -77,7 +77,7 @@ export default function RoyaltyPreview() {
 
         <ScrollReveal className="royalty-preview__actions" delay={0.25}>
           <Link to="/royalty" className="btn btn--gold">
-            Join Royalty
+            Join Loyalty
           </Link>
           <Link to="/royalty/points" className="btn btn--ghost">
             View My Card

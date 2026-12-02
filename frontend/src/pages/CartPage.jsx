@@ -32,7 +32,7 @@ export default function CartPage() {
           <span className="section-label section-label--eyebrow">YOUR ORDER BAG</span>
           <h1 className="page-title">SHOPPING BAG</h1>
           <p className="page-desc">
-            Review your chocolate creations and preview the Royalty Points you&apos;ll earn upon delivery.
+            Review your chocolate creations and preview the Loyalty Points you&apos;ll earn upon delivery.
           </p>
         </header>
 
@@ -134,7 +134,7 @@ export default function CartPage() {
               {/* Coupon / Reward Code Box */}
               <div style={{ marginBottom: '20px' }}>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '6px', textTransform: 'uppercase' }}>
-                  Have a Royalty Reward or Coupon?
+                  Have a Loyalty Reward or Coupon?
                 </label>
                 <form onSubmit={handleApplyCoupon} style={{ display: 'flex', gap: '8px' }}>
                   <input
@@ -189,7 +189,7 @@ export default function CartPage() {
 
                 {quote.rewardDiscount > 0 && (
                   <div className="cart-summary__line" style={{ color: '#2E6F40', fontWeight: 700 }}>
-                    <span>Royalty Reward Discount</span>
+                    <span>Loyalty Reward Discount</span>
                     <span>−{formatPrice(quote.rewardDiscount)}</span>
                   </div>
                 )}
@@ -204,7 +204,7 @@ export default function CartPage() {
               <div className="cart-summary__points-banner">
                 <div style={{ fontSize: '1.2rem', marginBottom: '2px' }}>👑</div>
                 <div>
-                  <strong>+{quote.totalRoyaltyPoints} Royalty Points</strong> to be credited to your account upon order completion!
+                  <strong>+{quote.totalRoyaltyPoints} Loyalty Points</strong> to be credited to your account upon order completion!
                 </div>
               </div>
 

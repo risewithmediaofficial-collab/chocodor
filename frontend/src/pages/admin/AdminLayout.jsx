@@ -232,7 +232,7 @@ export default function AdminLayout() {
     { key: 'stock', label: 'Stock & Inventory', to: '/admin/stock', icon: Boxes, group: 'offering' },
     { key: 'products', label: 'Products & Menu', to: '/admin/products', icon: BadgePercent, group: 'offering' },
     { key: 'customers', label: 'Customers', to: '/admin/customers', icon: Users, group: 'offering' },
-    { key: 'royalty', label: 'Royalty Ledger', to: '/admin/royalty', icon: ScrollText, group: 'backoffice' },
+    { key: 'royalty', label: 'Loyalty Ledger', to: '/admin/royalty', icon: ScrollText, group: 'backoffice' },
     { key: 'rewards', label: 'Rewards Manager', to: '/admin/rewards', icon: Gift, group: 'backoffice' },
     { key: 'reports', label: 'Reports', to: '/admin/reports', icon: BarChart3, group: 'backoffice' },
     { key: 'staff', label: 'Staff & Users', to: '/admin/staff', icon: UserCog, group: 'backoffice' },

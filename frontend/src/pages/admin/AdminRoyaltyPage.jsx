@@ -57,7 +57,7 @@ export default function AdminRoyaltyPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div className="pos-topbar">
         <div>
-          <h1 className="pos-topbar__title">Royalty Points Ledger &amp; Audit Trail</h1>
+          <h1 className="pos-topbar__title">Loyalty Points Ledger &amp; Audit Trail</h1>
           <div className="pos-topbar__crumb">Dashboard &bull; Point Credits, Debits &amp; Redemptions</div>
         </div>
         <div className="pos-topbar__actions">
@@ -73,7 +73,7 @@ export default function AdminRoyaltyPage() {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="🔍 Search customer name, mobile or Royalty ID..."
+          placeholder="🔍 Search customer name, mobile or Loyalty ID..."
           style={{ flex: 1, minWidth: '240px', padding: '10px 16px', borderRadius: 'var(--radius-pill)', border: '1px solid rgba(61,37,30,0.15)', fontSize: '13px', fontFamily: 'inherit' }}
         />
 
@@ -112,7 +112,7 @@ export default function AdminRoyaltyPage() {
               <tr>
                 <th>Date &amp; Time</th>
                 <th>Customer</th>
-                <th>Royalty ID</th>
+                <th>Loyalty ID</th>
                 <th>Type</th>
                 <th>Reason / Reference</th>
                 <th>Change</th>

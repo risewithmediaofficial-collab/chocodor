@@ -221,7 +221,7 @@ export default function AdminOrderDetailPage() {
 
             {order.status === 'COMPLETED' && (
               <div style={{ padding: '12px', background: '#ECFDF3', border: '1px solid #BBF7D0', borderRadius: '10px', color: '#15803D', fontSize: '13px', fontWeight: 700 }}>
-                ✓ Order Completed: +{order.total_royalty_points} Royalty Points credited to customer ledger.
+                ✓ Order Completed: +{order.total_royalty_points} Loyalty Points credited to customer ledger.
               </div>
             )}
 

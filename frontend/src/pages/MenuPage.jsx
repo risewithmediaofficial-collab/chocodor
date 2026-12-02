@@ -216,7 +216,7 @@ export default function MenuPage() {
                     </div>
 
                     <div className="fav-card__points-tag">
-                      👑 Earn {product.royaltyPoints} Royalty Points
+                      👑 Earn {product.royaltyPoints} Loyalty Points
                     </div>
 
                     {product.description && (

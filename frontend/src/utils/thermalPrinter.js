@@ -104,7 +104,7 @@ export function buildEscPosReceipt(invoiceData) {
   // Center footer
   bytes.push(ESC, 0x61, 0x01)
   if (Number(invoice.total_royalty_points || 0) > 0) {
-    pushText(`+${invoice.total_royalty_points} Royalty Points Earned!`)
+    pushText(`+${invoice.total_royalty_points} Loyalty Points Earned!`)
   }
   pushText("Thank You! Visit Again - Choco D'or")
   pushText(`Helpline: ${storePhone}`)

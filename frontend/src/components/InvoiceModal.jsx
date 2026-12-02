@@ -398,10 +398,10 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
               </div>
             </div>
 
-            {/* Royalty and Hospitality Note - Compact 3 Lines */}
+            {/* Loyalty and Hospitality Note - Compact 3 Lines */}
             <div style={{ marginTop: '6px', paddingTop: '4px', borderTop: '1px dashed #000', textAlign: 'center', fontSize: '9.5px', color: '#000', lineHeight: 1.25 }}>
               <div style={{ fontWeight: 800, color: '#000' }}>
-                👑 +{invoice.royalty_points_earned || 0} Royalty Points Earned!
+                👑 +{invoice.royalty_points_earned || 0} Loyalty Points Earned!
               </div>
               <div style={{ marginTop: '1px', color: '#000' }}>
                 Thank You! Visit Again — Choco D&apos;or

@@ -267,7 +267,7 @@ export default function ProductDetailPage() {
               </div>
             )}
 
-            {/* Royalty Perks Callout */}
+            {/* Loyalty Perks Callout */}
             <div
               style={{
                 marginTop: '24px',
@@ -283,7 +283,7 @@ export default function ProductDetailPage() {
               <span style={{ fontSize: '2rem' }}>👑</span>
               <div>
                 <strong style={{ color: 'var(--cocoa-dark)', fontSize: '14px', display: 'block' }}>
-                  Collect +{product.royaltyPoints * quantity} Choco D&apos;or Royalty Points
+                  Collect +{product.royaltyPoints * quantity} Choco D&apos;or Loyalty Points
                 </strong>
                 <span style={{ fontSize: '12px', color: 'var(--cocoa)' }}>
                   Earn {product.royaltyPoints} pts per item. Redeem for exclusive free desserts and cash discounts.
@@ -601,7 +601,7 @@ export default function ProductDetailPage() {
                       <span className="fav-card__price">{formatPrice(rel.price)}</span>
                     </div>
                     <div className="fav-card__points-tag">
-                      👑 Earn {rel.royaltyPoints} Royalty Points
+                      👑 Earn {rel.royaltyPoints} Loyalty Points
                     </div>
                     <p className="fav-card__desc">{rel.description}</p>
                     <button

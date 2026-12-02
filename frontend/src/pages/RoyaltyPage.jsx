@@ -67,7 +67,7 @@ export default function RoyaltyPage() {
       <div className="container">
         <header className="page-header page-header--center">
           <span className="section-label section-label--eyebrow">EXCLUSIVE MEMBER CLUB</span>
-          <h1 className="page-title">CHOCO D&apos;OR ROYALTY</h1>
+          <h1 className="page-title">CHOCO D&apos;OR LOYALTY</h1>
           <p className="page-desc">
             More than chocolate. More to enjoy. Collect points on every dessert, unlock sweet discount vouchers, and enjoy priority tasting experiences.
           </p>
@@ -94,7 +94,7 @@ export default function RoyaltyPage() {
                   <div className="royalty-card__top">
                     <div>
                       <span className="royalty-card__brand">CHOCO D&apos;OR</span>
-                      <span className="royalty-card__tag">ROYALTY CARD</span>
+                      <span className="royalty-card__tag">LOYALTY CARD</span>
                     </div>
                     <div className="royalty-card__chip">
                       <div className="royalty-card__chip-lines" />
@@ -128,7 +128,7 @@ export default function RoyaltyPage() {
             <RoyaltyPreview />
             <div style={{ textAlign: 'center', marginTop: '24px' }}>
               <button type="button" className="btn btn--gold" onClick={openRegister}>
-                Join Royalty Club (Free) →
+                Join Loyalty Club (Free) →
               </button>
             </div>
           </div>
@@ -142,7 +142,7 @@ export default function RoyaltyPage() {
             <span className="section-label">REWARDS PROGRAMME</span>
             <h2 className="section-title">Redeem Your Points</h2>
             <p className="page-desc">
-              Convert your earned Royalty points into instant discount vouchers for your orders.
+              Convert your earned Loyalty points into instant discount vouchers for your orders.
             </p>
           </header>
 

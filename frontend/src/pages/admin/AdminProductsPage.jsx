@@ -507,7 +507,7 @@ export default function AdminProductsPage() {
                 <th>Category</th>
                 <th>Dine-In Price</th>
                 <th>Takeaway Extra</th>
-                <th>Royalty Points</th>
+                <th>Loyalty Points</th>
                 <th>Today&apos;s Menu (1-Click Toggle)</th>
                 <th>Dietary / Ingredients</th>
                 <th>Actions</th>
@@ -684,7 +684,7 @@ export default function AdminProductsPage() {
                   />
                 </div>
 
-                {/* 2. Price, Making Cost, Parcel Cost & Royalty Points */}
+                {/* 2. Price, Making Cost, Parcel Cost & Loyalty Points */}
                 <div>
                   <label className="form-label">Selling Price (₹) *</label>
                   <input
@@ -742,7 +742,7 @@ export default function AdminProductsPage() {
                 </div>
 
                 <div>
-                  <label className="form-label">Royalty Points Earned *</label>
+                  <label className="form-label">Loyalty Points Earned *</label>
                   <input
                     type="number"
                     step="1"
