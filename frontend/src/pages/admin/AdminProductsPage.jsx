@@ -541,7 +541,7 @@ export default function AdminProductsPage() {
               Show All Categories ({products.length})
             </button>
           </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', maxHeight: '190px', overflowY: 'auto', paddingRight: '2px' }}>
             {categoriesList.map((cat, idx) => {
               const isSelected = categoryFilter === cat.name
               const catCount = products.filter((p) => p.categoryId === cat.id || p.category === cat.name).length
@@ -631,27 +631,27 @@ export default function AdminProductsPage() {
             style={{ flex: '1 1 220px', padding: '8px 14px', borderRadius: 'var(--radius-pill)', border: '1px solid rgba(61,37,30,0.15)', fontSize: '12px', fontFamily: 'inherit' }}
           />
 
-          <div style={{ display: 'flex', gap: '6px' }}>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', width: '100%' }}>
             <button
               type="button"
-              className={`btn btn--sm ${todayMenuFilter === 'ALL' ? 'btn--gold' : 'btn--outline'}`}
-              style={{ padding: '6px 12px', fontSize: '11px' }}
+              className={`pos-action-pill ${todayMenuFilter === 'ALL' ? 'pos-action-pill--primary' : ''}`}
+              style={{ padding: '6px 12px', fontSize: '11.5px', whiteSpace: 'nowrap' }}
               onClick={() => setTodayMenuFilter('ALL')}
             >
               All Items ({products.length})
             </button>
             <button
               type="button"
-              className={`btn btn--sm ${todayMenuFilter === 'ACTIVE_TODAY' ? 'btn--gold' : 'btn--outline'}`}
-              style={{ padding: '6px 12px', fontSize: '11px' }}
+              className={`pos-action-pill ${todayMenuFilter === 'ACTIVE_TODAY' ? 'pos-action-pill--primary' : ''}`}
+              style={{ padding: '6px 12px', fontSize: '11.5px', whiteSpace: 'nowrap' }}
               onClick={() => setTodayMenuFilter('ACTIVE_TODAY')}
             >
               🟢 Active Today ({activeTodayCount})
             </button>
             <button
               type="button"
-              className={`btn btn--sm ${todayMenuFilter === 'UNAVAILABLE' ? 'btn--gold' : 'btn--outline'}`}
-              style={{ padding: '6px 12px', fontSize: '11px' }}
+              className={`pos-action-pill ${todayMenuFilter === 'UNAVAILABLE' ? 'pos-action-pill--primary' : ''}`}
+              style={{ padding: '6px 12px', fontSize: '11.5px', whiteSpace: 'nowrap' }}
               onClick={() => setTodayMenuFilter('UNAVAILABLE')}
             >
               ⚪ Off Today ({products.length - activeTodayCount})
@@ -740,14 +740,14 @@ export default function AdminProductsPage() {
                       </div>
                     </div>
                   </td>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <td style={{ minWidth: '200px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                       <img
                         src={p.image}
                         alt={p.name}
-                        style={{ width: '48px', height: '48px', borderRadius: '10px', objectFit: 'cover', border: '1px solid rgba(61,37,30,0.1)' }}
+                        style={{ width: '44px', height: '44px', flexShrink: 0, borderRadius: '10px', objectFit: 'cover', border: '1px solid rgba(61,37,30,0.1)' }}
                       />
-                      <div>
+                      <div style={{ minWidth: 0 }}>
                         <strong style={{ fontSize: '14px', color: 'var(--cocoa-dark)' }}>{p.name}</strong>
                         {p.badge && (
                           <span style={{ display: 'block', fontSize: '11px', color: 'var(--caramel)', fontWeight: 800 }}>
