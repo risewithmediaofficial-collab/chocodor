@@ -175,6 +175,62 @@ export async function seedDefaultData() {
     )
   }
 
+  // Sync updated menu card prices & new menu items (Waffles, Croissant, Tiramisu, Cakes, Cheesecake, Mini Pancakes)
+  const menuPriceSync = [
+    ['p-8', { price: 119 }], // Triple Chocolate Waffle
+    ['p-9', { name: 'Lotus Biscoff Waffle', price: 159 }],
+    ['p-10', { price: 119 }], // Oreo Waffle
+    ['p-11', { price: 119 }], // Kitkat Waffle
+    ['p-12', { price: 149 }], // Nutty Nutella Waffle
+    ['p-13', { price: 129 }], // Butterscotch Waffle
+    ['p-14', { price: 119 }], // Dead By Chocolate
+    ['p-15', { price: 149 }], // White Choco Pistachio Waffle
+    ['p-16', { price: 159 }], // Kinder Joy Waffle
+    ['p-17', { price: 159 }], // Kiki & Oreo Cream Waffle
+    ['p-18', { name: 'Triple Chocolate Pancake', price: 99 }],
+    ['p-19', { price: 149 }], // Lotus Biscoff Pancake
+    ['p-20', { price: 119 }], // Kitkat Pancake
+    ['p-21', { price: 139 }], // Nutty Nutella Pancake
+    ['p-23', { name: 'Pistachio Nutella Pancake', price: 149 }],
+    ['p-37', { price: 199 }], // Matilda Cake
+    ['p-38', { name: 'Burnt Basque Cheesecake', price: 199 }],
+    ['p-39', { name: 'OG Tiramisu', price: 179 }],
+  ]
+  await Promise.all(
+    menuPriceSync.map(([id, fields]) => Product.updateOne({ id }, { $set: fields }))
+  )
+
+  // Ensure Croissant category exists
+  let croissantCat = await Category.findOne({ slug: 'croissant' }).lean()
+  if (!croissantCat) {
+    croissantCat = await Category.create({
+      id: 'cat-11',
+      slug: 'croissant',
+      name: 'Croissant',
+      color: '#F4D7B5',
+      sort_order: 11,
+      is_active: 1,
+    })
+  }
+
+  const newMenuItems = [
+    { id: 'p-44', category_id: croissantCat.id, name: 'Pistachio Croissant', price: 199, royalty_points: 15, badge: 'New Arrival', image: '/images/products/Pistachio_Salankatia.jpg', description: 'Buttery croissant layered with pistachio paste, Nutella, crispy kunafa and fresh cream, topped with icing sugar.' },
+    { id: 'p-45', category_id: croissantCat.id, name: 'Triple Chocolate Croissant', price: 179, royalty_points: 12, badge: 'New Arrival', image: '/images/products/Triple_Chocolate_Brownie.jpg', description: 'Served with vanilla ice cream, topped with triple chocolate drizzle.' },
+    { id: 'p-46', category_id: 'cat-8', name: 'Blueberry Tiramisu', price: 189, royalty_points: 14, badge: '', image: '/images/products/Tiramisu.jpg', description: 'Creamy mascarpone tiramisu infused with blueberry compote.' },
+    { id: 'p-47', category_id: 'cat-6', name: 'Cloud Cake', price: 179, royalty_points: 14, badge: 'New Arrival', image: '/images/products/Matilda_Cake.jpg', description: 'Light, fluffy cloud sponge cake with velvety cream.' },
+    { id: 'p-48', category_id: 'cat-7', name: 'Lotus Biscoff Cheesecake', price: 169, royalty_points: 12, badge: 'Bestseller', image: '/images/products/San_Sebastian_Cheese_Cake.jpg', description: 'Creamy smooth cheesecake with a buttery Lotus Biscoff biscuit base.' },
+    { id: 'p-49', category_id: 'cat-7', name: 'Chocolate Cheesecake', price: 169, royalty_points: 12, badge: '', image: '/images/products/San_Sebastian_Cheese_Cake.jpg', description: 'Creamy smooth chocolate cheesecake with a buttery biscuit base.' },
+    { id: 'p-50', category_id: 'cat-7', name: 'Nutella Cheesecake', price: 169, royalty_points: 12, badge: '', image: '/images/products/San_Sebastian_Cheese_Cake.jpg', description: 'Creamy smooth cheesecake swirled with authentic Nutella.' },
+    { id: 'p-51', category_id: 'cat-7', name: 'Blueberry Cheesecake', price: 169, royalty_points: 12, badge: '', image: '/images/products/San_Sebastian_Cheese_Cake.jpg', description: 'Creamy smooth cheesecake topped with rich blueberry compote.' },
+    { id: 'p-52', category_id: 'cat-3', name: 'OreO Cookie Pancake', price: 119, royalty_points: 10, badge: '', image: '/images/products/Triple_Chocolate.jpg', description: 'Fluffy mini pancakes topped with crushed Oreo cookies and chocolate drizzle.' },
+  ]
+  for (const item of newMenuItems) {
+    const exists = await Product.findOne({ $or: [{ id: item.id }, { name: item.name }] }).lean()
+    if (!exists) {
+      await Product.create({ ...item, is_available: 1, is_featured: 0, is_bestseller: 0, created_at: now })
+    }
+  }
+
   // 5. Seed Rewards Catalog
   const rewardCount = await Reward.countDocuments()
   if (rewardCount === 0) {

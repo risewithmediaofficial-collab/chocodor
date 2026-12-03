@@ -2,6 +2,7 @@ import express from 'express'
 import crypto from 'node:crypto'
 import net from 'node:net'
 import bcrypt from 'bcryptjs'
+import QRCode from 'qrcode'
 import { Customer, RoyaltyMember, Order, Invoice } from '../models/index.js'
 import { createOrder, updatePosOrder, updateOrderStatus, getOrderById } from '../services/orderService.js'
 import { generateCustomerQR } from '../services/qrService.js'
@@ -498,6 +499,34 @@ router.post('/test-tcp', async (req, res) => {
     res.status(422).json({
       error: `${err.message}. Note: Cloud server cannot reach private LAN IP (${req.body?.host || '192.168.1.100'}) directly — use Browser 80mm/AirPrint on iPad, RawBT/BLE on Android, or run backend on your shop LAN.`,
     })
+  }
+})
+
+// Generate UPI Payment QR Code for POS
+router.get('/upi-qr', async (req, res) => {
+  try {
+    const upiId = String(req.query.upiId || 'Q053745140@ybl').trim()
+    const amount = Math.max(0, Number(req.query.amount || 0))
+    if (!upiId) return res.status(400).json({ error: 'UPI ID is required' })
+
+    const params = new URLSearchParams({
+      pa: upiId,
+      pn: "Choco D'or",
+      cu: 'INR',
+    })
+    if (amount > 0) {
+      params.set('am', amount.toFixed(2))
+    }
+    const upiUri = `upi://pay?${params.toString()}`
+    const qrImage = await QRCode.toDataURL(upiUri, {
+      width: 280,
+      margin: 2,
+      color: { dark: '#101828', light: '#FFFFFF' },
+    })
+
+    res.json({ upiId, amount, upiUri, qrImage })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
   }
 })
 

@@ -1,4 +1,5 @@
 import { apiRequest } from '../api/client'
+import logoImg from '../assets/logo.jpg'
 
 /**
  * Multi-Platform ESC/POS Thermal Printer Utility
@@ -136,23 +137,33 @@ const BLE_PRINTER_SERVICES = [
   '000018f0-0000-1000-8000-00805f9b34fb',
   '49535343-fe7d-4ae5-8fa9-9fafd205e455',
   '0000ffe0-0000-1000-8000-00805f9b34fb',
+  '0000ff00-0000-1000-8000-00805f9b34fb',
   'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
 ]
 
 export async function connectBlePrinter() {
-  if (typeof navigator === 'undefined' || !('bluetooth' in navigator)) {
-    throw new Error('Bluetooth BLE requires Chrome on Android (or Bluefy browser on iPad/iPhone).')
+  if (typeof navigator === 'undefined' || !navigator.bluetooth) {
+    throw new Error('Bluetooth BLE is not available in this browser. On iPad/iPhone, open this page in the Bluefy browser app and allow Bluetooth permission.')
   }
-  const device = await navigator.bluetooth.requestDevice({
-    acceptAllDevices: true,
-    optionalServices: BLE_PRINTER_SERVICES,
-  })
+  let device
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: BLE_PRINTER_SERVICES,
+    })
+  } catch (err) {
+    // Some iOS BLE shims (Bluefy) prefer acceptAllDevices without optionalServices or fail with specific error
+    if (err?.name === 'NotFoundError') throw err
+    device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true })
+  }
   const server = await device.gatt.connect()
+
+  // 1. Try known ESC/POS BLE service UUIDs
   for (const svcUuid of BLE_PRINTER_SERVICES) {
     try {
       const service = await server.getPrimaryService(svcUuid)
       const chars = await service.getCharacteristics()
-      const writable = chars.find((c) => c.properties.write || c.properties.writeWithoutResponse)
+      const writable = chars.find((c) => c.properties?.writeWithoutResponse || c.properties?.write)
       if (writable) {
         activeBleChar = writable
         savePrinterConfig({ mode: 'ble' })
@@ -162,7 +173,24 @@ export async function connectBlePrinter() {
       // try next BLE service UUID
     }
   }
-  throw new Error('Connected to Bluetooth device, but no writable ESC/POS BLE characteristic was found. On Android, you can use RawBT mode with BT Classic (PIN 0000).')
+
+  // 2. Fallback: scan all primary services exposed by the printer
+  try {
+    const services = await server.getPrimaryServices()
+    for (const service of services) {
+      const chars = await service.getCharacteristics()
+      const writable = chars.find((c) => c.properties?.writeWithoutResponse || c.properties?.write)
+      if (writable) {
+        activeBleChar = writable
+        savePrinterConfig({ mode: 'ble' })
+        return device
+      }
+    }
+  } catch {
+    // ignore scan fallback failure
+  }
+
+  throw new Error('Connected to Bluetooth device, but no writable ESC/POS BLE characteristic was found. On Android, use RawBT mode with BT Classic (PIN 0000).')
 }
 
 function uint8ToBase64(bytes) {
@@ -183,19 +211,99 @@ function padLeft(str, len) {
   return ' '.repeat(Math.max(0, len - s.length)) + s
 }
 
-function formatLine48(left, right) {
+function formatLine(left, right, width = 48) {
   const l = String(left || '')
   const r = String(right || '')
-  const spaces = Math.max(1, 48 - l.length - r.length)
+  const spaces = Math.max(1, width - l.length - r.length)
   return `${l}${' '.repeat(spaces)}${r}`
 }
 
-export function buildEscPosReceipt(invoiceData, options = {}) {
+function wrapWords(text, maxWidth = 44) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return []
+  const lines = []
+  let current = ''
+  for (const word of words) {
+    if (!current) {
+      current = word.length > maxWidth ? word.slice(0, maxWidth) : word
+    } else if (current.length + 1 + word.length <= maxWidth) {
+      current += ` ${word}`
+    } else {
+      lines.push(current)
+      current = word.length > maxWidth ? word.slice(0, maxWidth) : word
+    }
+  }
+  if (current) lines.push(current)
+  return lines
+}
+
+let cachedLogoRaster = null
+
+async function getLogoEscPosRaster(maxWidthPx = 168) {
+  if (cachedLogoRaster) return cachedLogoRaster
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return null
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image()
+      i.crossOrigin = 'anonymous'
+      i.onload = () => resolve(i)
+      i.onerror = reject
+      i.src = logoImg
+    })
+    const targetW = Math.ceil(maxWidthPx / 8) * 8
+    const scale = targetW / (img.naturalWidth || targetW)
+    const targetH = Math.max(24, Math.round((img.naturalHeight || targetW) * scale))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = targetW
+    canvas.height = targetH
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fillRect(0, 0, targetW, targetH)
+    ctx.drawImage(img, 0, 0, targetW, targetH)
+
+    const { data } = ctx.getImageData(0, 0, targetW, targetH)
+    const bytesPerRow = targetW / 8
+    const header = [
+      0x1d, 0x76, 0x30, 0x00,
+      bytesPerRow & 0xff, (bytesPerRow >> 8) & 0xff,
+      targetH & 0xff, (targetH >> 8) & 0xff,
+    ]
+    const raster = new Uint8Array(header.length + bytesPerRow * targetH)
+    raster.set(header, 0)
+
+    for (let y = 0; y < targetH; y++) {
+      for (let xByte = 0; xByte < bytesPerRow; xByte++) {
+        let b = 0
+        for (let bit = 0; bit < 8; bit++) {
+          const x = xByte * 8 + bit
+          const idx = (y * targetW + x) * 4
+          const r = data[idx]
+          const g = data[idx + 1]
+          const bl = data[idx + 2]
+          const a = data[idx + 3]
+          const lum = a < 128 ? 255 : (0.299 * r + 0.587 * g + 0.114 * bl)
+          if (lum < 155) {
+            b |= 1 << (7 - bit)
+          }
+        }
+        raster[header.length + y * bytesPerRow + xByte] = b
+      }
+    }
+    cachedLogoRaster = raster
+    return raster
+  } catch {
+    return null
+  }
+}
+
+export function buildEscPosReceipt(invoiceData, options = {}, logoRaster = null) {
   const cfg = { ...getPrinterConfig(), ...options }
   const { invoice = {}, business = {} } = invoiceData || {}
   const ESC = 0x1b
   const GS = 0x1d
   const bytes = []
+  const lineWidth = cfg.paperWidth === '58mm' ? 32 : 48
 
   const pushText = (text) => {
     const encoder = new TextEncoder()
@@ -209,51 +317,82 @@ export function buildEscPosReceipt(invoiceData, options = {}) {
 
   // Initialize printer
   bytes.push(ESC, 0x40)
-  // Center align + Bold
-  bytes.push(ESC, 0x61, 0x01, ESC, 0x45, 0x01)
+
+  // Center Logo Raster (GS v 0)
+  if (logoRaster && logoRaster.length > 0) {
+    bytes.push(ESC, 0x61, 0x01)
+    bytes.push(...logoRaster)
+    pushText('')
+  }
+
+  // Center align + Bold + Double Size Brand Header
+  bytes.push(ESC, 0x61, 0x01, ESC, 0x45, 0x01, GS, 0x21, 0x11)
   pushText((business.name || "CHOCO D'OR").toUpperCase())
-  bytes.push(ESC, 0x45, 0x00)
-  if (business.address) pushText(business.address)
+  bytes.push(GS, 0x21, 0x00, ESC, 0x45, 0x00)
+
+  if (business.address) {
+    for (const addrLine of wrapWords(business.address, lineWidth - 4)) {
+      pushText(addrLine)
+    }
+  }
   pushText(`Ph: ${storePhone}`)
   if (business.fssai) pushText(`FSSAI: ${business.fssai}`)
+  if (business.enableGst && business.gst) pushText(`GSTIN: ${business.gst}`)
+  bytes.push(ESC, 0x45, 0x01)
   pushText('*** TAX INVOICE ***')
+  bytes.push(ESC, 0x45, 0x00)
 
-  // Left align
+  // Left align metadata
   bytes.push(ESC, 0x61, 0x00)
-  pushText('-'.repeat(48))
-  pushText(formatLine48(invoice.customer_name || 'Walk-in Guest', invoice.customer_mobile || ''))
-  pushText(formatLine48(`Inv: ${invoice.invoice_number || ''}`, `${(invoice.items || []).reduce((s, i) => s + Number(i.quantity || 1), 0)} Qty`))
-  pushText(formatLine48(new Date(invoice.created_at || Date.now()).toLocaleString(), invoice.order_type || 'POS'))
-  pushText('-'.repeat(48))
-  pushText(`${padRight('ITEM', 24)}${padLeft('QTY', 5)}${padLeft('RATE', 9)}${padLeft('AMT', 10)}`)
-  pushText('-'.repeat(48))
+  pushText('-'.repeat(lineWidth))
+  pushText(formatLine(invoice.customer_name || 'Walk-in Guest', invoice.customer_mobile || '', lineWidth))
+  const totalQty = (invoice.items || []).reduce((s, i) => s + Number(i.quantity || 1), 0)
+  pushText(formatLine(`Inv: ${invoice.invoice_number || ''}`, `${totalQty} Qty`, lineWidth))
+  pushText(formatLine(new Date(invoice.created_at || Date.now()).toLocaleString(), (invoice.order_type || 'POS').replace(/_/g, ' '), lineWidth))
+  pushText('-'.repeat(lineWidth))
+
+  const itemCol = lineWidth === 32 ? 14 : 23
+  const qtyCol = 4
+  const rateCol = lineWidth === 32 ? 6 : 9
+  const amtCol = lineWidth - itemCol - qtyCol - rateCol
+
+  bytes.push(ESC, 0x45, 0x01)
+  pushText(`${padRight('ITEM', itemCol)}${padLeft('QTY', qtyCol)}${padLeft('RATE', rateCol)}${padLeft('AMT', amtCol)}`)
+  bytes.push(ESC, 0x45, 0x00)
+  pushText('-'.repeat(lineWidth))
 
   for (const item of invoice.items || []) {
-    const name = String(item.product_name_snapshot || 'Item')
+    const nameLines = wrapWords(item.product_name_snapshot || 'Item', itemCol - 1)
     const qty = String(item.quantity || 1)
     const rate = Number(item.unit_price_snapshot || 0).toFixed(0)
     const amt = Number(item.subtotal || 0).toFixed(2)
-    pushText(`${padRight(name, 24)}${padLeft(qty, 5)}${padLeft(rate, 9)}${padLeft(amt, 10)}`)
-    if (name.length > 24) {
-      pushText(`  ${name.slice(24, 46)}`)
+    pushText(`${padRight(nameLines[0] || 'Item', itemCol)}${padLeft(qty, qtyCol)}${padLeft(rate, rateCol)}${padLeft(amt, amtCol)}`)
+    for (let i = 1; i < nameLines.length; i++) {
+      pushText(`  ${nameLines[i]}`)
     }
   }
 
-  pushText('-'.repeat(48))
-  pushText(formatLine48('Sub Total', `Rs.${Number(invoice.subtotal || 0).toFixed(2)}`))
-  if (Number(invoice.extra_discount || 0) > 0) {
-    pushText(formatLine48('Discount', `-Rs.${Number(invoice.extra_discount).toFixed(2)}`))
+  pushText('-'.repeat(lineWidth))
+  pushText(formatLine('Sub Total', `Rs.${Number(invoice.subtotal || 0).toFixed(2)}`, lineWidth))
+  if (Number(invoice.takeaway_extra_total || 0) > 0) {
+    pushText(formatLine('Parcel Charges', `Rs.${Number(invoice.takeaway_extra_total).toFixed(2)}`, lineWidth))
   }
-  bytes.push(ESC, 0x45, 0x01)
-  pushText(formatLine48('TOTAL', `Rs.${Number(invoice.total_amount || 0).toFixed(2)}`))
-  bytes.push(ESC, 0x45, 0x00)
-  pushText(formatLine48(`Paid (${invoice.payment_method || 'CASH'})`, `Rs.${Number(invoice.total_amount || 0).toFixed(2)}`))
-  pushText('-'.repeat(48))
+  if (Number(invoice.delivery_charge || 0) > 0) {
+    pushText(formatLine('Delivery Fee', `Rs.${Number(invoice.delivery_charge).toFixed(2)}`, lineWidth))
+  }
+  if (Number(invoice.extra_discount || 0) > 0) {
+    pushText(formatLine('Discount', `-Rs.${Number(invoice.extra_discount).toFixed(2)}`, lineWidth))
+  }
+  bytes.push(ESC, 0x45, 0x01, GS, 0x21, 0x01)
+  pushText(formatLine('TOTAL', `Rs.${Number(invoice.total_amount || 0).toFixed(2)}`, lineWidth))
+  bytes.push(GS, 0x21, 0x00, ESC, 0x45, 0x00)
+  pushText(formatLine(`Paid (${invoice.payment_method || 'CASH'})`, `Rs.${Number(invoice.total_amount || 0).toFixed(2)}`, lineWidth))
+  pushText('-'.repeat(lineWidth))
 
   // Center footer
   bytes.push(ESC, 0x61, 0x01)
-  if (Number(invoice.total_royalty_points || 0) > 0) {
-    pushText(`+${invoice.total_royalty_points} Loyalty Points Earned!`)
+  if (Number(invoice.royalty_points_earned || invoice.total_royalty_points || 0) > 0) {
+    pushText(`+${invoice.royalty_points_earned || invoice.total_royalty_points} Loyalty Points Earned!`)
   }
   pushText(cfg.footerNote || "Thank You! Visit Again - Choco D'or")
   pushText(`Helpline: ${storePhone}`)
@@ -340,7 +479,8 @@ export async function printRawBytes(payload) {
 
 export async function printInvoiceDirect(invoiceData) {
   const cfg = getPrinterConfig()
-  const payload = buildEscPosReceipt(invoiceData)
+  const logoRaster = await getLogoEscPosRaster(cfg.paperWidth === '58mm' ? 128 : 168)
+  const payload = buildEscPosReceipt(invoiceData, {}, logoRaster)
   const copies = Math.min(Math.max(1, Number(cfg.copies || 1)), 3)
   for (let c = 0; c < copies; c++) {
     await printRawBytes(payload)

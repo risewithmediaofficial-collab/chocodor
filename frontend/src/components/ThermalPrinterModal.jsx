@@ -198,7 +198,7 @@ export default function ThermalPrinterModal({ open, onClose, onConnected }) {
             <button
               type="button"
               className="pos-action-pill"
-              disabled={busy || !platform.hasWebBluetooth}
+              disabled={busy}
               onClick={handlePairBle}
             >
               <Bluetooth size={13} /> Pair Bluetooth BLE (Android / Bluefy)

@@ -460,27 +460,25 @@ export default function AdminSettingsPage() {
                 🔌 Pair Serial
               </button>
             )}
-            {platform.hasWebBluetooth && (
-              <button
-                type="button"
-                className="pos-action-pill"
-                disabled={printerBusy}
-                onClick={async () => {
-                  setPrinterBusy(true)
-                  try {
-                    await connectBlePrinter()
-                    setPrinterConfig(getPrinterConfig())
-                    setPrinterStatus(`✓ Paired Bluetooth BLE (${CAYSN_CN811_DEFAULTS.btName})!`)
-                  } catch (err) {
-                    setPrinterStatus(`✕ ${err.message}`)
-                  } finally {
-                    setPrinterBusy(false)
-                  }
-                }}
-              >
-                📶 Pair Bluetooth BLE
-              </button>
-            )}
+            <button
+              type="button"
+              className="pos-action-pill"
+              disabled={printerBusy}
+              onClick={async () => {
+                setPrinterBusy(true)
+                try {
+                  await connectBlePrinter()
+                  setPrinterConfig(getPrinterConfig())
+                  setPrinterStatus(`✓ Paired Bluetooth BLE (${CAYSN_CN811_DEFAULTS.btName})!`)
+                } catch (err) {
+                  setPrinterStatus(`✕ ${err.message}`)
+                } finally {
+                  setPrinterBusy(false)
+                }
+              }}
+            >
+              📶 Pair Bluetooth BLE
+            </button>
           </div>
 
           {/* Toggles */}

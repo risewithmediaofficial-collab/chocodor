@@ -32,11 +32,16 @@ import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { PRODUCTS, CATEGORIES } from '../../data/products'
 
 const POS_ADDONS = [
-  { name: 'Extra Chocolate', price: 20 },
-  { name: 'Extra Cream', price: 15 },
-  { name: 'Ice Cream Scoop', price: 40 },
-  { name: 'Gift Packing', price: 30 },
+  { name: 'Nutella', price: 30 },
+  { name: 'Biscoff', price: 30 },
+  { name: 'Chocolate', price: 20 },
+  { name: 'Kinderjoy Ball', price: 20 },
+  { name: 'Ice Cream', price: 30 },
+  { name: 'Choco Chips', price: 20 },
+  { name: 'Nuts', price: 20 },
 ]
+
+const POS_UPI_IDS = ['Q053745140@ybl', 'Q302887437@ybl']
 
 const ORDER_TYPES = [
   { value: 'DINE_IN', label: 'Dine-In', emoji: '🍽️' },
@@ -109,10 +114,15 @@ export default function AdminPOSPage() {
   const [autoPrintInvoice, setAutoPrintInvoice] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
-  // Split Quantity Popup & Kitchen Ready Notification State
+  // Split Quantity Popup, UPI QR Modal & Kitchen Ready Notification State
   const [splitModalItem, setSplitModalItem] = useState(null)
   const [splitQtyInput, setSplitQtyInput] = useState('1')
   const [readyKotNotice, setReadyKotNotice] = useState([])
+  const [upiQrOpen, setUpiQrOpen] = useState(false)
+  const [upiQrId, setUpiQrId] = useState(POS_UPI_IDS[0])
+  const [upiQrAmount, setUpiQrAmount] = useState(0)
+  const [upiQrData, setUpiQrData] = useState(null)
+  const [upiQrLoading, setUpiQrLoading] = useState(false)
 
   // Pine Labs Terminal State
   const [pinelabsState, setPinelabsState] = useState(null)
@@ -120,7 +130,27 @@ export default function AdminPOSPage() {
   const [pinelabsError, setPinelabsError] = useState('')
   const [pinelabsPollRef, setPinelabsPollRef] = useState(null)
 
-  useBodyScrollLock(Boolean(completedData || activeInvoiceNumber || payModalOpen || pinelabsState || mobileCartOpen || recentBillsOpen || onlineOrdersOpen || splitModalItem))
+  useBodyScrollLock(Boolean(completedData || activeInvoiceNumber || payModalOpen || pinelabsState || mobileCartOpen || recentBillsOpen || onlineOrdersOpen || splitModalItem || upiQrOpen))
+
+  const openUpiQrModal = async (targetAmount, preferredUpiId = upiQrId) => {
+    const amt = Math.max(0, Number(targetAmount ?? grandTotal))
+    if (amt <= 0) {
+      alert('Add items to bill before generating UPI QR.')
+      return
+    }
+    setUpiQrAmount(amt)
+    setUpiQrId(preferredUpiId)
+    setUpiQrOpen(true)
+    setUpiQrLoading(true)
+    try {
+      const res = await apiRequest(`/pos/upi-qr?upiId=${encodeURIComponent(preferredUpiId)}&amount=${encodeURIComponent(amt.toFixed(2))}`)
+      setUpiQrData(res)
+    } catch (err) {
+      alert(`QR generation error: ${err.message}`)
+    } finally {
+      setUpiQrLoading(false)
+    }
+  }
 
   // Load Order for Editing when ?editOrderId= is present
   const loadOrderForEdit = async (orderId) => {
@@ -1197,11 +1227,40 @@ export default function AdminPOSPage() {
                 </div>
               )}
               {selectedCustomer ? (
-                <div style={{ background: '#ECFDF3', color: '#15803D', padding: '5px 9px', borderRadius: '8px', fontSize: '11.5px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                    <UserCheck size={13} /> {selectedCustomer.name} ({selectedCustomer.current_points || 0} pts)
-                  </span>
-                  <button type="button" onClick={clearCustomer} style={{ background: 'none', border: 'none', color: '#15803D', cursor: 'pointer', fontWeight: 800 }}>✕</button>
+                <div style={{ background: '#ECFDF3', color: '#15803D', padding: '7px 10px', borderRadius: '8px', fontSize: '11.5px', fontWeight: 700, display: 'grid', gap: '4px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                      <UserCheck size={13} /> {selectedCustomer.name}
+                    </span>
+                    <button type="button" onClick={clearCustomer} style={{ background: 'none', border: 'none', color: '#15803D', cursor: 'pointer', fontWeight: 800 }}>✕</button>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap', fontSize: '11px', color: '#166534' }}>
+                    <span>
+                      👑 Available: <strong>{Number(selectedCustomer.current_points || 0)} pts</strong> (Redeemable: <strong>₹{Number(selectedCustomer.current_points || 0)}</strong>)
+                    </span>
+                    {Number(selectedCustomer.current_points || 0) > 0 && displaySubtotal > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const maxRedeem = Math.min(Number(selectedCustomer.current_points || 0), displaySubtotal)
+                          setExtraDiscount(maxRedeem)
+                          setShowDiscountBox(true)
+                        }}
+                        style={{
+                          padding: '2px 8px',
+                          borderRadius: '999px',
+                          border: '1px solid #16A34A',
+                          background: '#FFFFFF',
+                          color: '#15803D',
+                          fontSize: '10.5px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Redeem ₹{Math.min(Number(selectedCustomer.current_points || 0), displaySubtotal)}
+                      </button>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <input
@@ -1503,7 +1562,25 @@ export default function AdminPOSPage() {
             </div>
           </div>
 
-          {/* 1-Tap Payment Method Pills + Full-Width Completed & Print Button */}
+          {/* Selected Customer Loyalty Points & Redeemable Value Summary (always visible when customer is selected) */}
+          {selectedCustomer && !showCustomerBox && (
+            <div style={{ background: '#ECFDF3', border: '1px solid #BBF7D0', borderRadius: '8px', padding: '5px 9px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap', fontSize: '11px', fontWeight: 700, color: '#15803D' }}>
+              <span>
+                👑 {selectedCustomer.name}: <strong>{Number(selectedCustomer.current_points || 0)} pts</strong> (Worth <strong>₹{Number(selectedCustomer.current_points || 0)}</strong>)
+              </span>
+              {Number(selectedCustomer.current_points || 0) > 0 && displaySubtotal > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setExtraDiscount(Math.min(Number(selectedCustomer.current_points || 0), displaySubtotal))}
+                  style={{ padding: '2px 7px', borderRadius: '999px', border: '1px solid #16A34A', background: '#FFFFFF', color: '#15803D', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  Redeem ₹{Math.min(Number(selectedCustomer.current_points || 0), displaySubtotal)}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* 1-Tap Payment Method Pills + Inline Split Inputs + Completed & Print + QR Button */}
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             {['CASH', 'UPI', 'CARD', 'SPLIT'].map((m) => {
               const active = m === 'SPLIT' ? isSplitPayment : !isSplitPayment && paymentMethod === m
@@ -1514,7 +1591,9 @@ export default function AdminPOSPage() {
                   onClick={() => {
                     if (m === 'SPLIT') {
                       setIsSplitPayment(true)
-                      openPaymentModal()
+                      if (!splitCash && !splitUpi && !splitCard && grandTotal > 0) {
+                        setSplitUpi(String(grandTotal))
+                      }
                     } else {
                       setIsSplitPayment(false)
                       setPaymentMethod(m)
@@ -1538,7 +1617,79 @@ export default function AdminPOSPage() {
             })}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '6px' }}>
+          {/* Inline Split Payment Inputs (Auto-calculates remaining amount into UPI) */}
+          {isSplitPayment && (
+            <div style={{ background: '#F9FAFB', border: '1px solid #EAECF0', borderRadius: '10px', padding: '8px', display: 'grid', gap: '6px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px' }}>
+                <div>
+                  <label style={{ fontSize: '10px', fontWeight: 700, color: '#475467', display: 'block', marginBottom: '2px' }}>Cash (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0"
+                    value={splitCash}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setSplitCash(val)
+                      const cashAmt = Math.max(0, Number(val || 0))
+                      const cardAmt = Math.max(0, Number(splitCard || 0))
+                      const remUpi = Math.max(0, Number((grandTotal - cashAmt - cardAmt).toFixed(2)))
+                      setSplitUpi(remUpi > 0 ? String(remUpi) : '')
+                    }}
+                    style={{ width: '100%', padding: '5px 7px', borderRadius: '7px', border: '1px solid #D0D5DD', fontSize: '12px', fontWeight: 700 }}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '10px', fontWeight: 700, color: '#475467', display: 'block', marginBottom: '2px' }}>UPI (₹)</label>
+                  <div style={{ display: 'flex', gap: '3px' }}>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      placeholder="0"
+                      value={splitUpi}
+                      onChange={(e) => setSplitUpi(e.target.value)}
+                      style={{ width: '100%', minWidth: 0, padding: '5px 7px', borderRadius: '7px', border: '1px solid #D0D5DD', fontSize: '12px', fontWeight: 700 }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => openUpiQrModal(Number(splitUpi || 0) || grandTotal)}
+                      title="Generate UPI QR for remaining UPI amount"
+                      style={{ padding: '0 6px', borderRadius: '7px', border: '1px solid #FF6B00', background: '#FFF7ED', color: '#C2410C', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <QrCode size={13} />
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label style={{ fontSize: '10px', fontWeight: 700, color: '#475467', display: 'block', marginBottom: '2px' }}>Card (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0"
+                    value={splitCard}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setSplitCard(val)
+                      const cardAmt = Math.max(0, Number(val || 0))
+                      const cashAmt = Math.max(0, Number(splitCash || 0))
+                      const remUpi = Math.max(0, Number((grandTotal - cashAmt - cardAmt).toFixed(2)))
+                      setSplitUpi(remUpi > 0 ? String(remUpi) : '')
+                    }}
+                    style={{ width: '100%', padding: '5px 7px', borderRadius: '7px', border: '1px solid #D0D5DD', fontSize: '12px', fontWeight: 700 }}
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', fontWeight: 700, color: Math.abs(splitBalance) <= 0.01 ? '#15803D' : '#DC2626' }}>
+                <span>Entered: {formatPrice(splitTotal)}</span>
+                <span>{Math.abs(splitBalance) <= 0.01 ? '✓ Matched' : `Balance: ${formatPrice(splitBalance)}`}</span>
+              </div>
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '6px' }}>
             <button
               type="button"
               disabled={submitting || cartItems.length === 0}
@@ -1547,6 +1698,16 @@ export default function AdminPOSPage() {
               onClick={() => handleCheckoutBill({ holdBill: false, quickPrint: true })}
             >
               <Printer size={15} /> Completed &amp; Print
+            </button>
+            <button
+              type="button"
+              disabled={submitting || cartItems.length === 0}
+              className="pos-btn pos-btn--outline"
+              style={{ padding: '11px 12px', borderColor: '#FF6B00', color: '#C2410C', background: '#FFF7ED' }}
+              onClick={() => openUpiQrModal(isSplitPayment && Number(splitUpi) > 0 ? Number(splitUpi) : grandTotal)}
+              title="Generate UPI QR Code (Q053745140@ybl / Q302887437@ybl)"
+            >
+              <QrCode size={15} />
             </button>
             <button
               type="button"
@@ -2369,6 +2530,75 @@ export default function AdminPOSPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* UPI QR Code Generator Modal */}
+      {upiQrOpen && (
+        <div className="pos-pay-overlay" style={{ zIndex: 430 }}>
+          <div className="pos-pay-modal" style={{ maxWidth: '390px', padding: '20px', display: 'grid', gap: '12px', textAlign: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#101828' }}>
+                📱 Scan &amp; Pay UPI QR
+              </h3>
+              <button
+                type="button"
+                onClick={() => setUpiQrOpen(false)}
+                style={{ border: '1px solid #EAECF0', background: '#F9FAFB', borderRadius: '8px', width: '30px', height: '30px', cursor: 'pointer' }}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', gap: '6px', justifyContent: 'center', flexWrap: 'wrap' }}>
+              {POS_UPI_IDS.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => openUpiQrModal(upiQrAmount, id)}
+                  className={`pos-action-pill ${upiQrId === id ? 'pos-action-pill--primary' : ''}`}
+                  style={{ padding: '5px 10px', fontSize: '11.5px', fontWeight: 800 }}
+                >
+                  {id}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ fontSize: '22px', fontWeight: 900, color: '#FF6B00' }}>
+              {formatPrice(upiQrAmount)}
+            </div>
+
+            {upiQrLoading ? (
+              <div style={{ padding: '40px 0', color: '#667085', fontSize: '13px' }}>Generating QR...</div>
+            ) : upiQrData?.qrImage ? (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+                <img
+                  src={upiQrData.qrImage}
+                  alt="UPI Payment QR"
+                  style={{ width: '210px', height: '210px', borderRadius: '14px', border: '1px solid #EAECF0', padding: '8px', background: '#FFFFFF' }}
+                />
+                <span style={{ fontSize: '11.5px', color: '#475467', fontWeight: 700 }}>{upiQrId}</span>
+              </div>
+            ) : null}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: '8px' }}>
+              <button type="button" className="pos-action-pill" style={{ justifyContent: 'center' }} onClick={() => setUpiQrOpen(false)}>
+                Close
+              </button>
+              <button
+                type="button"
+                className="pos-btn pos-btn--orange"
+                disabled={submitting}
+                onClick={() => {
+                  setUpiQrOpen(false)
+                  if (!isSplitPayment) setPaymentMethod('UPI')
+                  handleCheckoutBill({ holdBill: false, quickPrint: true, overrideMethod: isSplitPayment ? 'SPLIT' : 'UPI' })
+                }}
+              >
+                ✓ Paid &amp; Print
+              </button>
+            </div>
           </div>
         </div>
       )}
