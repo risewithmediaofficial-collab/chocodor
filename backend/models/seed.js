@@ -267,6 +267,120 @@ export async function seedDefaultData() {
   const catThickshakes = await findOrCreateCat({ id: 'cat-16', slug: 'thickshakes', name: 'Thickshakes', color: '#D6C0B3', sort_order: 16 })
   const catMojitos = await findOrCreateCat({ id: 'cat-17', slug: 'mojitos', name: 'Mojitos', color: '#D4E2D4', sort_order: 17 })
   const catCombos = await findOrCreateCat({ id: 'cat-18', slug: 'combo-offers', name: 'Combo Offers', color: '#E6C5CE', sort_order: 18 })
+  const catLondonStrawberry = await findOrCreateCat({ id: 'cat-19', slug: 'london-strawberry', name: 'London Strawberry', aliases: ['london strawberry'], color: '#F7C6D0', sort_order: 19 })
+  const catLalban = await findOrCreateCat({ id: 'cat-1', slug: 'lalban', name: 'Lalban', aliases: ['laban'], color: '#C9B8D9', sort_order: 1 })
+  const catBrownies = await findOrCreateCat({ id: 'cat-4', slug: 'brownies', name: 'Brownies', color: '#E8A060', sort_order: 4 })
+  const catBomboloni = await findOrCreateCat({ id: 'cat-5', slug: 'bomboloni', name: 'Bomboloni', color: '#C4BFB8', sort_order: 5 })
+  const catBuns = await findOrCreateCat({ id: 'cat-9', slug: 'buns', name: 'Buns', color: '#E8D5BD', sort_order: 9 })
+  const catTresleches = await findOrCreateCat({ id: 'cat-10', slug: 'tresleches', name: 'Tresleches', aliases: ['tres leches'], color: '#D4E2D4', sort_order: 10 })
+
+  // Sync official Dessert Menu Card (Brownies, Tres Leches, Buns, Bomboloni, Laban/Salankatia, London Strawberry)
+  const officialDessertSync = [
+    // Laban (Salankatia + Kabsa)
+    { id: 'p-1', category_id: catLalban, name: 'Pistachio Salankatia', price: 249, royalty_points: 18, badge: 'Popular', image: '/images/products/Pistachio_Salankatia.jpg', description: 'Crispy outside, soft and syrupy inside (Served in 750g bowl).', portion_size: '750g Bowl' },
+    { id: 'p-3', category_id: catLalban, name: 'Nutella Salankatia', price: 249, royalty_points: 18, badge: 'Signature', image: '/images/products/Nutella_Salankatia.jpg', description: 'Crispy outside, soft and syrupy inside (Served in 750g bowl).', portion_size: '750g Bowl' },
+    { id: 'p-2', category_id: catLalban, name: 'Lotus Biscoff Salankatia', price: 249, royalty_points: 18, badge: 'Bestseller', image: '/images/products/Biscoff_Salankatia.jpg', description: 'Crispy outside, soft and syrupy inside (Served in 750g bowl).', portion_size: '750g Bowl' },
+    { id: 'p-7', category_id: catLalban, name: 'Pistachio Nutella Lotus Salankatia', price: 279, royalty_points: 20, badge: 'Supreme', image: '/images/products/Pistachio_+_Biscoff_+_Nutella_Salankatia.jpg', description: 'Triple blend of Pistachio, Nutella, and Lotus Biscoff (750g bowl).', portion_size: '750g Bowl' },
+    { id: 'p-73', category_id: catLalban, name: 'Kinder Bueno Salankatia', price: 299, royalty_points: 22, badge: 'New Arrival', image: '/images/products/Pistachio_+_Nutella_Salankatia.jpg', description: 'Crispy outside, soft and syrupy Kinder Bueno Salankatia (750g bowl).', portion_size: '750g Bowl' },
+    { id: 'p-74', category_id: catLalban, name: 'Kabsa', price: 229, royalty_points: 18, badge: 'New Arrival', image: '/images/products/Biscoff_+_Nutella_Salankatia.jpg', description: 'Soft chocolate cake layered with pistachio cream, Nutella, crunchy kunafa and chocos with silky choco filling.', portion_size: '1 Bowl' },
+
+    // Brownies
+    { id: 'p-27', category_id: catBrownies, name: 'Triple Chocolate Brownie', price: 99, royalty_points: 8, badge: 'Bestseller', image: '/images/products/Triple_Chocolate_Brownie.jpg', description: 'Indulgent triple chocolate brownie with deep cocoa flavor and smooth texture.' },
+    { id: 'p-26', category_id: catBrownies, name: 'Nuts Brownie', price: 99, royalty_points: 8, badge: 'Classic', image: '/images/products/Brownie_With_Ice_Cream.jpg', description: 'Indulgent chocolate brownie topped with crunchy roasted nuts.' },
+    { id: 'p-28', category_id: catBrownies, name: 'KitKat Brownie', price: 99, royalty_points: 8, badge: '', image: '/images/products/Sizzler_Brownie.jpg', description: 'Rich fudgy chocolate brownie topped with crispy KitKat wafer chunks.' },
+    { id: 'p-29', category_id: catBrownies, name: 'OreO Brownie', price: 99, royalty_points: 8, badge: '', image: '/images/products/Nutella_Brownie.jpg', description: 'Fudgy chocolate brownie loaded with crunchy OreO cookie pieces.' },
+    { id: 'p-30', category_id: catBrownies, name: 'Biscoff d.Choco Brownie', price: 149, royalty_points: 12, badge: 'Special', image: '/images/products/Lotus_Biscoff_Brownie.jpg', description: 'Double chocolate brownie drenched in caramelized Lotus Biscoff spread.' },
+    { id: 'p-31', category_id: catBrownies, name: 'Kinder Joy Bowl', price: 149, royalty_points: 12, badge: 'New Arrival', image: '/images/products/Nutella_Brownie_Sizzler.jpg', description: 'Warm brownie bowl topped with Kinder Joy cream and chocolate crunch.' },
+    { id: 'p-32', category_id: catBrownies, name: 'ChocoTub Treat', price: 159, royalty_points: 12, badge: 'New Arrival', image: '/images/products/Lotus_Biscoff_Sizzler.jpg', description: 'Soft brownie served with vanilla ice cream, loaded with chocolate sauce, choco chips and crunchy nuts toppings.' },
+    { id: 'p-75', category_id: catBrownies, name: 'Regular Tub (Brownie Tub)', price: 189, royalty_points: 15, badge: 'Tub', image: '/images/products/Triple_Chocolate_Brownie.jpg', description: 'Soft brownie cubes topped with rich chocolate sauce, crunchy KitKat and Kinder pieces.' },
+    { id: 'p-76', category_id: catBrownies, name: 'Loaded Tub (Brownie Tub)', price: 299, royalty_points: 22, badge: 'Loaded', image: '/images/products/Triple_Chocolate_Brownie.jpg', description: 'Large tub of soft brownie cubes loaded with rich chocolate sauce, crunchy KitKat and Kinder pieces.' },
+
+    // Tres Leches
+    { id: 'p-42', category_id: catTresleches, name: 'Classic Tres Leches', price: 99, royalty_points: 8, badge: 'Classic', image: '/images/products/Lotus_Biscoff_Tresleches.jpg', description: 'Soft sponge cake soaked in three rich milks, topped with light whipped cream.' },
+    { id: 'p-43', category_id: catTresleches, name: 'Rose Tres Leches', price: 99, royalty_points: 8, badge: 'Special', image: '/images/products/Rose_Tresleches.jpg', description: 'Soft sponge cake soaked in fragrant rose milk, topped with light whipped cream.' },
+    { id: 'p-41', category_id: catTresleches, name: 'Pistachio Tres Leches', price: 119, royalty_points: 10, badge: 'Popular', image: '/images/products/Pistachio_Tresleches.jpg', description: 'Soft sponge cake soaked in rich pistachio three-milk bath, topped with whipped cream.' },
+
+    // Buns
+    { id: 'p-40', category_id: catBuns, name: 'Korean Cheese Bun', price: 99, royalty_points: 8, badge: 'Fresh Baked', image: '/images/products/Korean_Cheese_Bun.jpg', description: 'Soft, fluffy Korean cheese bun filled with creamy, melted cheese — sweet, savory, and irresistible!' },
+
+    // Bomboloni
+    { id: 'p-33', category_id: catBomboloni, name: 'Choco Bomboloni', price: 99, royalty_points: 8, badge: 'Popular', image: '/images/products/Triple_Chocolate_Bomboloni.jpg', description: 'Crispy outside, creamy chocolate inside — pure indulgence.' },
+    { id: 'p-34', category_id: catBomboloni, name: 'Nutella Bomboloni', price: 129, royalty_points: 10, badge: 'Bestseller', image: '/images/products/Nutella_Bomboloni.jpg', description: 'Crispy outside, creamy Nutella inside — pure indulgence.' },
+    { id: 'p-35', category_id: catBomboloni, name: 'Biscoff Bomboloni', price: 149, royalty_points: 12, badge: 'Signature', image: '/images/products/Lotus_Biscoff_Bomboloni.jpg', description: 'Crispy outside, creamy Lotus Biscoff inside — pure indulgence.' },
+
+    // London Strawberry
+    { id: 'p-77', category_id: catLondonStrawberry, name: 'London Strawberry (Regular)', price: 189, royalty_points: 15, badge: 'Popular', image: '/images/products/hero_chocolate.jpg', description: 'Fresh strawberries layered with rich melted Belgian chocolate.' },
+    { id: 'p-78', category_id: catLondonStrawberry, name: 'London Strawberry (Loaded)', price: 249, royalty_points: 18, badge: 'Loaded', image: '/images/products/hero_chocolate.jpg', description: 'Fresh strawberries loaded generously with melted Belgian chocolate and toppings.' },
+  ]
+
+  for (const item of officialDessertSync) {
+    const existing = await Product.findOne({
+      $or: [
+        { id: item.id },
+        { name: { $regex: `^${item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } },
+      ],
+    }).lean()
+    if (!existing) {
+      await Product.create({
+        ...item,
+        slug: item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        is_available: 1,
+        is_featured: 0,
+        is_bestseller: 0,
+        created_at: now,
+        updated_at: now,
+      })
+    } else {
+      await Product.updateOne(
+        { _id: existing._id },
+        {
+          $set: {
+            category_id: item.category_id,
+            name: item.name,
+            price: item.price,
+            royalty_points: item.royalty_points,
+            badge: item.badge || '',
+            description: item.description,
+            is_available: 1,
+            updated_at: now,
+          },
+        }
+      )
+    }
+  }
+
+  // Deactivate legacy items in those categories that are not on the official menu card
+  await Product.updateMany(
+    { id: { $in: ['p-4', 'p-5', 'p-6', 'p-22', 'p-24', 'p-25', 'p-36'] } },
+    { $set: { is_available: 0, updated_at: now } }
+  )
+
+  // Ensure all 10 Waffles & 6 Mini Pancakes from official menu are present and active
+  const catWaffles = await findOrCreateCat({ id: 'cat-2', slug: 'waffles', name: 'Waffles', color: '#F0C14B', sort_order: 2 })
+  const waffleSync = [
+    { id: 'p-8', category_id: catWaffles, name: 'Triple Chocolate Waffle', price: 119, royalty_points: 10, badge: 'Bestseller', image: '/images/products/Triple_Chocolate_Waffle.jpg', description: 'Triple the chocolate, triple the joy.' },
+    { id: 'p-9', category_id: catWaffles, name: 'Lotus Biscoff Waffle', price: 159, royalty_points: 12, badge: 'Chef Pick', image: '/images/products/Lotus_Biscoff_Waffle.jpg', description: 'Crunch in every bite with Lotus Biscoff spread.' },
+    { id: 'p-14', category_id: catWaffles, name: 'Death By Chocolate Waffle', price: 119, royalty_points: 10, badge: 'Intense', image: '/images/products/Dead_By_Chocolate.jpg', description: 'For those who dare to indulge in intense dark chocolate.' },
+  ]
+  for (const w of waffleSync) {
+    const existingW = await Product.findOne({ id: w.id }).lean()
+    if (!existingW) {
+      await Product.create({
+        ...w,
+        slug: w.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        is_available: 1,
+        is_featured: 1,
+        is_bestseller: 1,
+        created_at: now,
+        updated_at: now,
+      })
+    } else {
+      await Product.updateOne(
+        { _id: existingW._id },
+        { $set: { category_id: w.category_id, name: w.name, price: w.price, is_available: 1, updated_at: now } }
+      )
+    }
+  }
 
   const newSavoryMenuItems = [
     { id: 'p-53', category_id: catFriedChicken, name: 'Boneless Fried Chicken (100g)', price: 89, royalty_points: 5, badge: 'Crispy', image: '/images/products/hero_chocolate.jpg', description: 'Golden crispy boneless fried chicken strips (100g) seasoned with signature spices.', ingredients: 'Tender Chicken Breast, Crispy Spiced Batter, Signature Seasoning', dietary_info: 'Freshly Prepared, Halal', portion_size: '100g', is_featured: 0, is_bestseller: 1 },
