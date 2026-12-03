@@ -31,7 +31,13 @@ import { isPrinterConnected, printInvoiceDirect } from '../../utils/thermalPrint
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { PRODUCTS, CATEGORIES } from '../../data/products'
 
+const CHEESE_ADDONS = [
+  { name: 'Single Cheese', price: 10 },
+  { name: 'Double Cheese', price: 20 },
+]
+
 const POS_ADDONS = [
+  ...CHEESE_ADDONS,
   { name: 'Nutella', price: 30 },
   { name: 'Biscoff', price: 30 },
   { name: 'Chocolate', price: 20 },
@@ -404,9 +410,22 @@ export default function AdminPOSPage() {
         if (getItemKey(item) !== cartKey) return item
         const addons = item.addons || []
         const exists = addons.some((row) => row.name === addon.name)
+        if (exists) {
+          return {
+            ...item,
+            addons: addons.filter((row) => row.name !== addon.name),
+          }
+        }
+        // Single Cheese & Double Cheese are mutually exclusive choices
+        const filtered =
+          addon.name === 'Single Cheese'
+            ? addons.filter((row) => row.name !== 'Double Cheese')
+            : addon.name === 'Double Cheese'
+            ? addons.filter((row) => row.name !== 'Single Cheese')
+            : addons
         return {
           ...item,
-          addons: exists ? addons.filter((row) => row.name !== addon.name) : [...addons, addon],
+          addons: [...filtered, addon],
         }
       })
     )
@@ -1414,6 +1433,34 @@ export default function AdminPOSPage() {
                         {formatPrice(lineTotal)}
                       </strong>
                     </div>
+
+                    {/loaded fries|fries|chicken|burger/i.test(item.name || '') && (
+                      <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', alignItems: 'center', marginTop: '4px' }}>
+                        <span style={{ fontSize: '10px', fontWeight: 700, color: '#667085' }}>🧀 Cheese:</span>
+                        {CHEESE_ADDONS.map((addon) => {
+                          const active = (item.addons || []).some((row) => row.name === addon.name)
+                          return (
+                            <button
+                              key={addon.name}
+                              type="button"
+                              onClick={() => toggleCartAddon(cKey, addon)}
+                              style={{
+                                padding: '2px 8px',
+                                borderRadius: '999px',
+                                border: active ? '1.5px solid #5B2333' : '1px solid #D0D5DD',
+                                background: active ? '#5B2333' : '#FFFFFF',
+                                color: active ? '#FFFFFF' : '#344054',
+                                fontSize: '10px',
+                                fontWeight: 800,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {addon.name} +₹{addon.price}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
 
                     {showAddons && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', paddingTop: '6px', marginTop: '4px', borderTop: '1px dashed #EAECF0' }}>
