@@ -30,6 +30,7 @@ import ThermalPrinterModal from '../../components/ThermalPrinterModal'
 import { isPrinterConnected, printInvoiceDirect } from '../../utils/thermalPrinter'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { PRODUCTS, CATEGORIES } from '../../data/products'
+import { getComboItems } from '../../utils/comboItems'
 
 const CHEESE_ADDONS = [
   { name: 'Single Cheese', price: 10 },
@@ -125,6 +126,7 @@ export default function AdminPOSPage() {
   const [splitModalItem, setSplitModalItem] = useState(null)
   const [splitQtyInput, setSplitQtyInput] = useState('1')
   const [readyKotNotice, setReadyKotNotice] = useState([])
+  const [expandedComboId, setExpandedComboId] = useState(null)
   const [upiQrOpen, setUpiQrOpen] = useState(false)
   const [upiQrId, setUpiQrId] = useState(POS_UPI_IDS[0])
   const [upiQrAmount, setUpiQrAmount] = useState(0)
@@ -996,6 +998,8 @@ export default function AdminPOSPage() {
             ) : (
               filteredProducts.map((p) => {
                 const inCartQty = getItemQty(p.id)
+                const comboItems = getComboItems(p)
+                const isComboOpen = expandedComboId === p.id
                 return (
                   <div
                     key={p.id}
@@ -1018,6 +1022,58 @@ export default function AdminPOSPage() {
                         </span>
                       )}
                     </div>
+
+                    {comboItems.length > 0 && (
+                      <div onClick={(e) => e.stopPropagation()} style={{ marginTop: '4px' }}>
+                        <button
+                          type="button"
+                          onClick={() => setExpandedComboId(isComboOpen ? null : p.id)}
+                          style={{
+                            width: '100%',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            padding: '4px 8px',
+                            borderRadius: '8px',
+                            border: '1px solid #E6C5CE',
+                            background: '#FBF3F5',
+                            color: '#5B2333',
+                            fontSize: '10.5px',
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <span>Combo Items ({comboItems.length})</span>
+                          <span>{isComboOpen ? '▲' : '▼'}</span>
+                        </button>
+                        {isComboOpen && (
+                          <div
+                            style={{
+                              marginTop: '4px',
+                              padding: '6px 8px',
+                              borderRadius: '8px',
+                              background: '#FFFFFF',
+                              border: '1px solid #EAECF0',
+                              boxShadow: '0 4px 12px rgba(16,24,40,0.06)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '3px',
+                              fontSize: '10.5px',
+                              color: '#344054',
+                              fontWeight: 600,
+                              textAlign: 'left',
+                            }}
+                          >
+                            {comboItems.map((cItem, cIdx) => (
+                              <div key={cIdx} style={{ display: 'flex', gap: '4px', alignItems: 'flex-start' }}>
+                                <span style={{ color: '#5B2333', fontWeight: 900 }}>•</span>
+                                <span>{cItem}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     <div className="pos-product-card__footer">
                       <span className="pos-product-card__price">{formatPrice(p.price)}</span>

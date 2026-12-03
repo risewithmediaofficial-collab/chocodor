@@ -5,6 +5,7 @@ import { ScrollReveal } from '../components/ScrollReveal'
 import { useCart } from '../context/CartContext'
 import { apiRequest } from '../api/client'
 import { categories as defaultCategories, allProducts as defaultProducts, formatPrice } from '../data/content'
+import { getComboItems } from '../utils/comboItems'
 
 export default function MenuPage() {
   const [categories, setCategories] = useState(defaultCategories || [])
@@ -15,6 +16,7 @@ export default function MenuPage() {
   const [activeCategory, setActiveCategory] = useState('ALL')
   const [searchQuery, setSearchQuery] = useState('')
   const [addedToast, setAddedToast] = useState(null)
+  const [expandedComboId, setExpandedComboId] = useState(null)
 
   const navigate = useNavigate()
   const { addToCart } = useCart()
@@ -222,6 +224,61 @@ export default function MenuPage() {
                     {product.description && (
                       <p className="fav-card__desc">{product.description}</p>
                     )}
+
+                    {(() => {
+                      const comboItems = getComboItems(product)
+                      if (comboItems.length === 0) return null
+                      const isOpen = expandedComboId === product.id
+                      return (
+                        <div onClick={(e) => e.stopPropagation()} style={{ marginBottom: '10px' }}>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedComboId(isOpen ? null : product.id)}
+                            style={{
+                              width: '100%',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              padding: '7px 11px',
+                              borderRadius: '10px',
+                              border: '1px solid #E6C5CE',
+                              background: '#FBF3F5',
+                              color: '#5B2333',
+                              fontSize: '12px',
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <span>🍱 Combo Items ({comboItems.length})</span>
+                            <span>{isOpen ? '▲' : '▼'}</span>
+                          </button>
+                          {isOpen && (
+                            <div
+                              style={{
+                                marginTop: '6px',
+                                padding: '8px 10px',
+                                borderRadius: '10px',
+                                background: '#FFFFFF',
+                                border: '1px solid rgba(61,37,30,0.12)',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '4px',
+                                fontSize: '12px',
+                                color: 'var(--cocoa)',
+                                fontWeight: 600,
+                              }}
+                            >
+                              {comboItems.map((cItem, cIdx) => (
+                                <div key={cIdx} style={{ display: 'flex', gap: '6px', alignItems: 'flex-start' }}>
+                                  <span style={{ color: '#5B2333', fontWeight: 900 }}>•</span>
+                                  <span>{cItem}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })()}
 
                     <button
                       type="button"
