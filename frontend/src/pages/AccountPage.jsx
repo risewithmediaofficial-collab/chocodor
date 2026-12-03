@@ -7,6 +7,7 @@ import { formatPrice } from '../data/content'
 import { useMouseTilt } from '../hooks/useMouseTilt'
 import ReviewModal from '../components/ReviewModal'
 import InvoiceModal from '../components/InvoiceModal'
+import { downloadLoyaltyCardPdf } from '../utils/pdfExport'
 
 export default function AccountPage() {
   const { customer, royalty, logout, openLogin, refreshProfile } = useAuth()
@@ -573,6 +574,17 @@ export default function AccountPage() {
               </div>
             </div>
 
+            <div style={{ margin: '-20px auto 28px' }}>
+              <button
+                type="button"
+                className="btn btn--gold"
+                style={{ padding: '12px 24px', fontSize: '13.5px', fontWeight: 800 }}
+                onClick={() => downloadLoyaltyCardPdf({ customer, royalty, cardData })}
+              >
+                ⬇️ Download Loyalty Card (PDF)
+              </button>
+            </div>
+
             {/* Stats */}
             <div className="brand-craft__left-grid" style={{ maxWidth: '780px', margin: '0 auto' }}>
               <div className="brand-craft__mini-card brand-craft__mini-card--cream">
@@ -902,6 +914,7 @@ export default function AccountPage() {
       {selectedInvoiceOrderId && (
         <InvoiceModal
           orderId={selectedInvoiceOrderId}
+          customerView={true}
           onClose={() => setSelectedInvoiceOrderId(null)}
         />
       )}

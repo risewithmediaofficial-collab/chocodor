@@ -3,14 +3,16 @@ import { apiRequest } from '../api/client'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { printElement } from '../utils/printHelper'
 import { getPrinterConfig, isPrinterConnected, printInvoiceDirect } from '../utils/thermalPrinter'
+import { downloadInvoicePdf } from '../utils/pdfExport'
 import ThermalPrinterModal from './ThermalPrinterModal'
 import logoImg from '../assets/logo.jpg'
 
-export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrint = false, printMode = 'all' }) {
+export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrint = false, printMode = 'all', customerView = false }) {
   useBodyScrollLock(true)
   const [invoiceData, setInvoiceData] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [printLayout, setPrintLayout] = useState('thermal') // 'thermal' | 'a4'
+  const [downloadingPdf, setDownloadingPdf] = useState(false)
+  const [printLayout, setPrintLayout] = useState(customerView ? 'a4' : 'thermal') // 'thermal' | 'a4'
   const [printerConnected, setPrinterConnected] = useState(() => isPrinterConnected())
   const [printerModalOpen, setPrinterModalOpen] = useState(false)
   const [printerCfg, setPrinterCfg] = useState(() => getPrinterConfig())
@@ -125,11 +127,14 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
   const orderTypeLabel = (invoice.order_type || 'DINE_IN').replace(/_/g, ' ')
   const tableOrTokenLabel = invoice.table_or_token_no || ''
   const showKot =
+    !customerView &&
     printLayout === 'thermal' &&
     printMode !== 'bills_only' &&
     (printMode === 'kot_only' || Boolean(printerCfg.printKotFirst))
   const billCopies =
-    printMode === 'kot_only'
+    customerView
+      ? [null]
+      : printMode === 'kot_only'
       ? []
       : printLayout === 'thermal' && printerCfg.printMerchantCopy
       ? ['CUSTOMER COPY', 'MERCHANT COPY']
@@ -389,45 +394,69 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
             </button>
           </div>
 
-          {/* Action Row: Layout Mode & Print Button */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+          {/* Action Row: Customer 1-Click PDF Download OR Admin Print Controls */}
+          {customerView ? (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '12px', color: '#667085', fontWeight: 600 }}>
+                Official Choco D&apos;or Tax Invoice
+              </span>
               <button
                 type="button"
-                className={`btn btn--sm ${printLayout === 'thermal' ? 'btn--gold' : 'btn--outline'}`}
-                style={{ padding: '6px 10px', fontSize: '11px', fontWeight: 800, whiteSpace: 'nowrap' }}
-                onClick={() => setPrintLayout('thermal')}
+                disabled={downloadingPdf}
+                className="btn btn--gold btn--sm"
+                style={{ padding: '8px 16px', fontSize: '12px', fontWeight: 900, whiteSpace: 'nowrap', marginLeft: 'auto' }}
+                onClick={async () => {
+                  try {
+                    setDownloadingPdf(true)
+                    await downloadInvoicePdf(invoiceData)
+                  } finally {
+                    setDownloadingPdf(false)
+                  }
+                }}
               >
-                🧾 Thermal 80mm
-              </button>
-              <button
-                type="button"
-                className={`btn btn--sm ${printLayout === 'a4' ? 'btn--gold' : 'btn--outline'}`}
-                style={{ padding: '6px 10px', fontSize: '11px', fontWeight: 800, whiteSpace: 'nowrap' }}
-                onClick={() => setPrintLayout('a4')}
-              >
-                📄 A4 Format
-              </button>
-              <button
-                type="button"
-                className={`btn btn--sm ${printerConnected ? 'btn--gold' : 'btn--outline'}`}
-                style={{ padding: '6px 10px', fontSize: '11px', fontWeight: 700, whiteSpace: 'nowrap' }}
-                onClick={handleConnectUsbPrinter}
-                title="Setup Caysn CN811-UEWB Printer (WiFi / LAN / Bluetooth / USB / iPad / Android)"
-              >
-                {printerConnected ? '✓ Printer Ready' : '🔌 Setup Printer'}
+                {downloadingPdf ? 'Generating PDF...' : '⬇️ Download PDF'}
               </button>
             </div>
+          ) : (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className={`btn btn--sm ${printLayout === 'thermal' ? 'btn--gold' : 'btn--outline'}`}
+                  style={{ padding: '6px 10px', fontSize: '11px', fontWeight: 800, whiteSpace: 'nowrap' }}
+                  onClick={() => setPrintLayout('thermal')}
+                >
+                  🧾 Thermal 80mm
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn--sm ${printLayout === 'a4' ? 'btn--gold' : 'btn--outline'}`}
+                  style={{ padding: '6px 10px', fontSize: '11px', fontWeight: 800, whiteSpace: 'nowrap' }}
+                  onClick={() => setPrintLayout('a4')}
+                >
+                  📄 A4 Format
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn--sm ${printerConnected ? 'btn--gold' : 'btn--outline'}`}
+                  style={{ padding: '6px 10px', fontSize: '11px', fontWeight: 700, whiteSpace: 'nowrap' }}
+                  onClick={handleConnectUsbPrinter}
+                  title="Setup Caysn CN811-UEWB Printer (WiFi / LAN / Bluetooth / USB / iPad / Android)"
+                >
+                  {printerConnected ? '✓ Printer Ready' : '🔌 Setup Printer'}
+                </button>
+              </div>
 
-            <button
-              type="button"
-              className="btn btn--gold btn--sm"
-              style={{ padding: '7px 14px', fontSize: '11.5px', fontWeight: 900, whiteSpace: 'nowrap', marginLeft: 'auto' }}
-              onClick={handlePrint}
-            >
-              🖨️ Print Bill
-            </button>
-          </div>
+              <button
+                type="button"
+                className="btn btn--gold btn--sm"
+                style={{ padding: '7px 14px', fontSize: '11.5px', fontWeight: 900, whiteSpace: 'nowrap', marginLeft: 'auto' }}
+                onClick={handlePrint}
+              >
+                🖨️ Print Bill
+              </button>
+            </div>
+          )}
         </div>
 
         {/* ─── SCROLLABLE PRINTABLE RECEIPT CONTENT ─── */}
