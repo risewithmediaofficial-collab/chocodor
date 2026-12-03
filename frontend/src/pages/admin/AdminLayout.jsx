@@ -140,6 +140,11 @@ export default function AdminLayout() {
     }
   }, [])
 
+  // Auto-close profile menu on route change
+  useEffect(() => {
+    setProfileMenuOpen(false)
+  }, [location.pathname])
+
   // Close profile module menu when clicking outside
   useEffect(() => {
     const onDocClick = (e) => {
@@ -608,7 +613,7 @@ export default function AdminLayout() {
               zIndex: 350,
             }}
           >
-            <div style={{ padding: '6px 8px 10px', borderBottom: '1px solid #F2F4F7', marginBottom: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ padding: '6px 8px 10px', borderBottom: isPosPage ? '1px solid #F2F4F7' : 'none', marginBottom: isPosPage ? '8px' : 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <div style={{ fontSize: '13px', fontWeight: 800, color: '#101828' }}>{admin.name}</div>
                 <div style={{ fontSize: '11px', color: '#667085', fontWeight: 600 }}>{admin.role?.replace(/_/g, ' ')}</div>
@@ -625,45 +630,47 @@ export default function AdminLayout() {
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '4px' }}>
-              {visibleNavItems.map((item) => {
-                const Icon = item.icon
-                const active = location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
-                return (
-                  <button
-                    key={`profile-nav-${item.key}`}
-                    type="button"
-                    onClick={() => {
-                      setProfileMenuOpen(false)
-                      navigate(item.to)
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '10px',
-                      width: '100%',
-                      padding: '8px 10px',
-                      borderRadius: '10px',
-                      border: 'none',
-                      background: active ? '#FFF7ED' : 'transparent',
-                      color: active ? '#C2410C' : '#344054',
-                      fontSize: '12.5px',
-                      fontWeight: active ? 800 : 600,
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                    }}
-                  >
-                    <Icon size={15} />
-                    <span style={{ flex: 1 }}>{item.label}</span>
-                    {item.badge > 0 && (
-                      <span style={{ background: item.badgeColor || '#FF6B00', color: '#FFFFFF', fontSize: '10px', fontWeight: 800, padding: '2px 7px', borderRadius: '999px' }}>
-                        {item.badge}
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
+            {isPosPage && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '4px' }}>
+                {visibleNavItems.map((item) => {
+                  const Icon = item.icon
+                  const active = location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
+                  return (
+                    <button
+                      key={`profile-nav-${item.key}`}
+                      type="button"
+                      onClick={() => {
+                        setProfileMenuOpen(false)
+                        navigate(item.to)
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '10px',
+                        width: '100%',
+                        padding: '8px 10px',
+                        borderRadius: '10px',
+                        border: 'none',
+                        background: active ? '#FFF7ED' : 'transparent',
+                        color: active ? '#C2410C' : '#344054',
+                        fontSize: '12.5px',
+                        fontWeight: active ? 800 : 600,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <Icon size={15} />
+                      <span style={{ flex: 1 }}>{item.label}</span>
+                      {item.badge > 0 && (
+                        <span style={{ background: item.badgeColor || '#FF6B00', color: '#FFFFFF', fontSize: '10px', fontWeight: 800, padding: '2px 7px', borderRadius: '999px' }}>
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
           </div>
         )}
 

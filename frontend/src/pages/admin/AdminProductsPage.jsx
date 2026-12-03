@@ -36,6 +36,7 @@ export default function AdminProductsPage() {
   const [deletingCat, setDeletingCat] = useState(false)
   const [confirmProdDelete, setConfirmProdDelete] = useState(null)
   const [deletingProd, setDeletingProd] = useState(false)
+  const [showCategoriesPanel, setShowCategoriesPanel] = useState(false)
   useBodyScrollLock(isModalOpen || catModalOpen)
   const [editingProduct, setEditingProduct] = useState(null) // null = create new
 
@@ -621,15 +622,15 @@ export default function AdminProductsPage() {
           </div>
         </div>
 
-        {/* Category Order & Click-to-Filter Panel */}
+        {/* Category Order & Click-to-Filter Panel (Collapsed by default) */}
         <div style={{ background: '#FFFFFF', padding: '14px 16px', borderRadius: '14px', border: '1px solid rgba(61,37,30,0.1)', marginBottom: '14px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: showCategoriesPanel ? '10px' : 0 }}>
             <div>
               <strong style={{ fontSize: '14px', color: 'var(--cocoa-dark)', display: 'block', lineHeight: 1.3 }}>
-                📂 Categories &amp; POS Order
+                📂 Categories &amp; POS Order ({categoriesList.length})
               </strong>
               <span style={{ fontSize: '11.5px', color: '#667085', display: 'block', marginTop: '2px' }}>
-                Tap a category to filter • Use ↑↓ or Serial # to reorder POS sidebar
+                {categoryFilter === 'ALL' ? 'Showing all categories' : `Filtered: ${categoryFilter}`} • Tap Show Categories to reorder, edit, or filter
               </span>
             </div>
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -641,16 +642,27 @@ export default function AdminProductsPage() {
               >
                 + Add Category
               </button>
+              {categoryFilter !== 'ALL' && (
+                <button
+                  type="button"
+                  onClick={() => setCategoryFilter('ALL')}
+                  className="pos-action-pill"
+                  style={{ padding: '5px 12px', fontSize: '11px' }}
+                >
+                  Clear Filter ({products.length})
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setCategoryFilter('ALL')}
-                className={`btn btn--sm ${categoryFilter === 'ALL' ? 'btn--gold' : 'btn--outline'}`}
-                style={{ padding: '5px 12px', fontSize: '11px' }}
+                onClick={() => setShowCategoriesPanel((v) => !v)}
+                className={`pos-action-pill ${showCategoriesPanel ? 'pos-action-pill--primary' : ''}`}
+                style={{ padding: '5px 12px', fontSize: '11px', fontWeight: 800 }}
               >
-                Show All Categories ({products.length})
+                {showCategoriesPanel ? 'Hide Categories ▲' : `Show Categories (${categoriesList.length}) ▼`}
               </button>
             </div>
           </div>
+          {showCategoriesPanel && (
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', maxHeight: '190px', overflowY: 'auto', paddingRight: '2px' }}>
             {categoriesList.map((cat, idx) => {
               const isSelected = categoryFilter === cat.name
@@ -745,6 +757,7 @@ export default function AdminProductsPage() {
               )
             })}
           </div>
+          )}
         </div>
 
         {/* Filter & Search Bar */}
