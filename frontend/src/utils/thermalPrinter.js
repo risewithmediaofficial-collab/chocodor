@@ -301,11 +301,11 @@ async function getLogoEscPosRaster(maxWidthPx = 168) {
   }
 }
 
-function getFooterEmojiRaster(footerLine, helplineLine, maxWidthPx = 528) {
+function getFooterEmojiRaster(footerLine, helplineLine, maxWidthPx = 384) {
   if (typeof document === 'undefined') return null
   try {
     const targetW = Math.ceil(maxWidthPx / 8) * 8
-    const targetH = 54
+    const targetH = 58
     const canvas = document.createElement('canvas')
     canvas.width = targetW
     canvas.height = targetH
@@ -315,10 +315,10 @@ function getFooterEmojiRaster(footerLine, helplineLine, maxWidthPx = 528) {
     ctx.fillStyle = '#000000'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.font = `700 ${targetW <= 384 ? 17 : 21}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", Arial, sans-serif`
-    ctx.fillText(footerLine, targetW / 2, 16)
-    ctx.font = `600 ${targetW <= 384 ? 15 : 18}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", Arial, sans-serif`
-    ctx.fillText(helplineLine, targetW / 2, 40)
+    ctx.font = `700 ${targetW <= 320 ? 15 : 17}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", Arial, sans-serif`
+    ctx.fillText(footerLine, targetW / 2, 18)
+    ctx.font = `600 ${targetW <= 320 ? 13 : 15}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", Arial, sans-serif`
+    ctx.fillText(helplineLine, targetW / 2, 42)
 
     const { data } = ctx.getImageData(0, 0, targetW, targetH)
     const bytesPerRow = targetW / 8
@@ -341,7 +341,7 @@ function getFooterEmojiRaster(footerLine, helplineLine, maxWidthPx = 528) {
           const bl = data[idx + 2]
           const a = data[idx + 3]
           const lum = a < 128 ? 255 : (0.299 * r + 0.587 * g + 0.114 * bl)
-          if (lum < 185) {
+          if (lum < 200) {
             b |= 1 << (7 - bit)
           }
         }
@@ -371,11 +371,8 @@ export function buildEscPosKot(invoiceData, options = {}) {
   const tableLabel = invoice.table_or_token_no ? `${invoice.table_or_token_no}` : orderTypeLabel
   const totalQty = (invoice.items || []).reduce((s, i) => s + Number(i.quantity || 1), 0)
 
-  // Initialize printer & center 80mm print block on paper (24 dots = 3mm left margin)
-  bytes.push(ESC, 0x40)
-  if (cfg.paperWidth !== '58mm') {
-    bytes.push(GS, 0x4c, 0x18, 0x00)
-  }
+  // Initialize printer & center all lines horizontally on paper
+  bytes.push(ESC, 0x40, ESC, 0x61, 0x01)
 
   // Centered KOT Title
   bytes.push(ESC, 0x61, 0x01, ESC, 0x45, 0x01, GS, 0x21, 0x11)
@@ -384,8 +381,8 @@ export function buildEscPosKot(invoiceData, options = {}) {
   pushText(`${tableLabel} | ${orderTypeLabel}`)
   bytes.push(ESC, 0x45, 0x00)
 
-  // Left align metadata
-  bytes.push(ESC, 0x61, 0x00)
+  // Center KOT metadata & items block
+  bytes.push(ESC, 0x61, 0x01)
   pushText('='.repeat(lineWidth))
   const kotId = invoice.kot_number || invoice.order_number || invoice.invoice_number || ''
   pushText(formatLine(`KOT: ${kotId}`, `Inv: ${invoice.invoice_number || ''}`, lineWidth))
@@ -404,9 +401,9 @@ export function buildEscPosKot(invoiceData, options = {}) {
     const qtyStr = `${Number(item.quantity || 1)}x`
     const nameLines = wrapWords(item.product_name_snapshot || item.name || 'Item', lineWidth - 7)
     bytes.push(ESC, 0x45, 0x01, GS, 0x21, 0x01)
-    pushText(`${padRight(qtyStr, 6)}${nameLines[0] || 'Item'}`)
+    pushText(padRight(`${padRight(qtyStr, 6)}${nameLines[0] || 'Item'}`, lineWidth))
     for (let i = 1; i < nameLines.length; i++) {
-      pushText(`${' '.repeat(6)}${nameLines[i]}`)
+      pushText(padRight(`${' '.repeat(6)}${nameLines[i]}`, lineWidth))
     }
     bytes.push(GS, 0x21, 0x00, ESC, 0x45, 0x00)
 
@@ -414,7 +411,7 @@ export function buildEscPosKot(invoiceData, options = {}) {
       const addonNames = item.addons_snapshot.map((a) => a.name || a).filter(Boolean).join(', ')
       if (addonNames) {
         for (const aLine of wrapWords(`+ ${addonNames}`, lineWidth - 8)) {
-          pushText(`${' '.repeat(6)}${aLine}`)
+          pushText(padRight(`${' '.repeat(6)}${aLine}`, lineWidth))
         }
       }
     }
@@ -460,11 +457,8 @@ export function buildEscPosReceipt(invoiceData, options = {}, logoRaster = null,
       ? '+91 7200121907'
       : business.phone
 
-  // Initialize printer & center 80mm print block on paper (24 dots = 3mm left margin)
-  bytes.push(ESC, 0x40)
-  if (cfg.paperWidth !== '58mm') {
-    bytes.push(GS, 0x4c, 0x18, 0x00)
-  }
+  // Initialize printer & center all lines horizontally on paper
+  bytes.push(ESC, 0x40, ESC, 0x61, 0x01)
 
   // Center Logo Raster (GS v 0)
   if (logoRaster && logoRaster.length > 0) {
@@ -493,8 +487,8 @@ export function buildEscPosReceipt(invoiceData, options = {}, logoRaster = null,
   }
   bytes.push(ESC, 0x45, 0x00)
 
-  // Justified metadata (left + right across full 80mm width)
-  bytes.push(ESC, 0x61, 0x00)
+  // Keep centered (ESC a 1) so the fixed-width 44-char block is centered on the 80mm paper
+  bytes.push(ESC, 0x61, 0x01)
   pushText('-'.repeat(lineWidth))
   pushText(formatLine(invoice.customer_name || 'Walk-in Guest', invoice.customer_mobile || '', lineWidth))
   const totalQty = (invoice.items || []).reduce((s, i) => s + Number(i.quantity || 1), 0)
@@ -522,7 +516,7 @@ export function buildEscPosReceipt(invoiceData, options = {}, logoRaster = null,
     const amt = Number(item.subtotal || 0).toFixed(2)
     pushText(`${padRight(nameLines[0] || 'Item', itemCol)}${padLeft(qty, qtyCol)}${padLeft(rate, rateCol)}${padLeft(amt, amtCol)}`)
     for (let i = 1; i < nameLines.length; i++) {
-      pushText(`  ${nameLines[i]}`)
+      pushText(padRight(`  ${nameLines[i]}`, lineWidth))
     }
   }
 
@@ -664,7 +658,7 @@ export async function printInvoiceDirect(invoiceData) {
       : business.phone
   const footerLine = `🍫 ${cfg.footerNote || "Thank You! Visit Again - Choco D'or"} ❤️`
   const helplineLine = `📞 Helpline: ${storePhone}`
-  const footerRaster = getFooterEmojiRaster(footerLine, helplineLine, cfg.paperWidth === '58mm' ? 384 : 528)
+  const footerRaster = getFooterEmojiRaster(footerLine, helplineLine, cfg.paperWidth === '58mm' ? 320 : 384)
 
   if (cfg.printMerchantCopy) {
     await printRawBytes(buildEscPosReceipt(invoiceData, { copyLabel: 'CUSTOMER COPY' }, logoRaster, footerRaster))
