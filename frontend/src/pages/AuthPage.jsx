@@ -53,16 +53,16 @@ export default function AuthPage({ mode: initialMode = 'login' }) {
   }
 
   return (
-    <main className="page page--auth" style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 16px' }}>
-      <div className="container" style={{ maxWidth: '480px', width: '100%', margin: '0 auto' }}>
+    <main className="page page--auth" style={{ minHeight: '80dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 'clamp(16px, 4vw, 40px) 12px' }}>
+      <div className="container" style={{ maxWidth: '480px', width: '100%', margin: '0 auto', padding: 0 }}>
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
           style={{
             background: '#FFFFFF',
-            borderRadius: '28px',
-            padding: 'clamp(24px, 5vw, 36px)',
+            borderRadius: 'clamp(20px, 4vw, 28px)',
+            padding: 'clamp(18px, 4.5vw, 36px)',
             boxShadow: '0 20px 60px rgba(43, 23, 18, 0.12)',
             border: '1px solid rgba(61, 37, 30, 0.08)',
           }}

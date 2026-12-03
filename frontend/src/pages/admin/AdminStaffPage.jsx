@@ -234,7 +234,7 @@ export default function AdminStaffPage() {
       {/* ─── DATE BAR & TAB SWITCHER ─── */}
       <div className="admin-card" style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <Calendar size={15} color="#FF6B00" />
+          <Calendar size={15} color="#5B2333" />
           <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#344054' }}>Attendance Date:</span>
           <input
             type="date"

@@ -852,8 +852,8 @@ export default function AdminPOSPage() {
             marginBottom: '12px',
             padding: '10px 14px',
             borderRadius: '12px',
-            background: '#FFF7ED',
-            border: '1px solid #FDBA74',
+            background: '#FBF3F5',
+            border: '1px solid #E6C5CE',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -862,7 +862,7 @@ export default function AdminPOSPage() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#C2410C' }}>
+            <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#5B2333' }}>
               🔔 Kitchen Ready / Completed:
             </span>
             {readyKotNotice.map((k) => {
@@ -934,7 +934,7 @@ export default function AdminPOSPage() {
               className="pos-action-pill"
               style={
                 onlineOrders.some((o) => o.status === 'NEW' || o.status === 'CONFIRMED')
-                  ? { background: '#FFF7ED', borderColor: '#FF6B00', color: '#C2410C' }
+                  ? { background: '#FBF3F5', borderColor: '#5B2333', color: '#5B2333' }
                   : undefined
               }
               onClick={() => {
@@ -1005,7 +1005,7 @@ export default function AdminPOSPage() {
                       {inCartQty > 0 && (
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#FFFFFF', border: '1px solid #FED7AA', borderRadius: '999px', padding: '2px 4px' }}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#FFFFFF', border: '1px solid #E6C5CE', borderRadius: '999px', padding: '2px 4px' }}
                         >
                           <button
                             type="button"
@@ -1020,7 +1020,7 @@ export default function AdminPOSPage() {
                           <button
                             type="button"
                             onClick={() => updateProductTotalQty(p.id, 1)}
-                            style={{ width: '20px', height: '20px', borderRadius: '50%', border: 'none', background: '#FF6B00', color: '#FFFFFF', fontWeight: 800, cursor: 'pointer', fontSize: '12px' }}
+                            style={{ width: '20px', height: '20px', borderRadius: '50%', border: 'none', background: '#5B2333', color: '#FFFFFF', fontWeight: 800, cursor: 'pointer', fontSize: '12px' }}
                           >
                             +
                           </button>
@@ -1046,14 +1046,14 @@ export default function AdminPOSPage() {
         <aside className={`pos-cart-panel ${mobileCartOpen ? 'pos-cart-panel--open' : ''}`}>
           {/* Editing Existing Bill Banner */}
           {editingOrderId && (
-            <div style={{ background: '#FFF7ED', border: '1.5px solid #FF6B00', borderRadius: '10px', padding: '7px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 800, color: '#C2410C' }}>
+            <div style={{ background: '#FBF3F5', border: '1.5px solid #5B2333', borderRadius: '10px', padding: '7px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 800, color: '#5B2333' }}>
                 ✎ Editing: {editingOrderNumber}
               </span>
               <button
                 type="button"
                 onClick={clearCart}
-                style={{ background: '#FFFFFF', border: '1px solid #FED7AA', color: '#C2410C', borderRadius: '6px', padding: '3px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                style={{ background: '#FFFFFF', border: '1px solid #E6C5CE', color: '#5B2333', borderRadius: '6px', padding: '3px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
               >
                 Cancel
               </button>
@@ -1083,8 +1083,8 @@ export default function AdminPOSPage() {
                       flex: 1,
                       padding: '7px 6px',
                       borderRadius: '8px',
-                      border: active ? '1.5px solid #FF6B00' : '1px solid #EAECF0',
-                      background: active ? '#FF6B00' : '#FFFFFF',
+                      border: active ? '1.5px solid #5B2333' : '1px solid #EAECF0',
+                      background: active ? '#5B2333' : '#FFFFFF',
                       color: active ? '#FFFFFF' : '#344054',
                       fontSize: '11.5px',
                       fontWeight: 800,
@@ -1101,7 +1101,7 @@ export default function AdminPOSPage() {
               <button
                 type="button"
                 onClick={handleClearAllClick}
-                style={{ background: 'none', border: 'none', color: '#EA580C', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                style={{ background: 'none', border: 'none', color: '#441825', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
               >
                 Clear all
               </button>
@@ -1209,9 +1209,9 @@ export default function AdminPOSPage() {
                   onClick={clearCustomer}
                   style={{
                     padding: '6px 9px', borderRadius: '8px',
-                    border: isWalkInGuest ? '1px solid #FF6B00' : '1px solid #E4E7EC',
-                    background: isWalkInGuest ? '#FFF7ED' : '#FFFFFF',
-                    color: isWalkInGuest ? '#FF6B00' : '#475467',
+                    border: isWalkInGuest ? '1px solid #5B2333' : '1px solid #E4E7EC',
+                    background: isWalkInGuest ? '#FBF3F5' : '#FFFFFF',
+                    color: isWalkInGuest ? '#5B2333' : '#475467',
                     fontSize: '11px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap',
                   }}
                 >
@@ -1222,7 +1222,7 @@ export default function AdminPOSPage() {
                 <div style={{ position: 'absolute', top: '42px', left: '8px', right: '8px', zIndex: 120, background: '#FFFFFF', borderRadius: '10px', boxShadow: '0 12px 28px rgba(16, 24, 40, 0.16)', border: '1px solid #EAECF0', maxHeight: '150px', overflowY: 'auto' }}>
                   {searchResults.map((c) => (
                     <div key={c.id} onClick={() => selectExistingCustomer(c)} style={{ padding: '8px 10px', borderBottom: '1px solid #F2F4F7', cursor: 'pointer', fontSize: '12px' }}>
-                      <strong>{c.name}</strong> &bull; {c.mobile} <span style={{ color: '#FF6B00', fontWeight: 700 }}>({c.current_points || 0} pts)</span>
+                      <strong>{c.name}</strong> &bull; {c.mobile} <span style={{ color: '#5B2333', fontWeight: 700 }}>({c.current_points || 0} pts)</span>
                     </div>
                   ))}
                 </div>
@@ -1369,7 +1369,7 @@ export default function AdminPOSPage() {
                           {item.name}
                         </div>
                         {isParcelLine && orderType === 'DINE_IN' && (
-                          <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#C2410C', background: '#FFF7ED', padding: '1px 5px', borderRadius: '4px' }}>
+                          <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#5B2333', background: '#FBF3F5', padding: '1px 5px', borderRadius: '4px' }}>
                             PARCEL
                           </span>
                         )}
@@ -1387,9 +1387,9 @@ export default function AdminPOSPage() {
                         title={item.quantity > 1 ? `Split 1 to ${isParcelLine ? 'Dine-In' : 'Parcel'}` : `Switch to ${isParcelLine ? 'Dine-In' : 'Parcel'}`}
                         style={{
                           width: '24px', height: '24px', borderRadius: '6px',
-                          border: isParcelLine ? '1px solid #FF6B00' : '1px solid #E4E7EC',
-                          background: isParcelLine ? '#FFF7ED' : '#FFFFFF',
-                          color: isParcelLine ? '#C2410C' : '#475467',
+                          border: isParcelLine ? '1px solid #5B2333' : '1px solid #E4E7EC',
+                          background: isParcelLine ? '#FBF3F5' : '#FFFFFF',
+                          color: isParcelLine ? '#5B2333' : '#475467',
                           display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0,
                         }}
                       >
@@ -1402,8 +1402,8 @@ export default function AdminPOSPage() {
                         title="Addons / Notes"
                         style={{
                           width: '22px', height: '24px', borderRadius: '6px', border: 'none',
-                          background: (item.addons || []).length > 0 ? '#FFF7ED' : 'transparent',
-                          color: (item.addons || []).length > 0 ? '#FF6B00' : '#667085',
+                          background: (item.addons || []).length > 0 ? '#FBF3F5' : 'transparent',
+                          color: (item.addons || []).length > 0 ? '#5B2333' : '#667085',
                           display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0,
                         }}
                       >
@@ -1446,7 +1446,7 @@ export default function AdminPOSPage() {
                                 onClick={() => toggleCartAddon(cKey, custom)}
                                 style={{
                                   padding: '3px 7px', borderRadius: '999px',
-                                  border: '1px solid #FF6B00', background: '#FFF7F2', color: '#C2410C',
+                                  border: '1px solid #5B2333', background: '#FBF3F5', color: '#5B2333',
                                   fontSize: '10px', fontWeight: 700, cursor: 'pointer',
                                 }}
                               >
@@ -1605,8 +1605,8 @@ export default function AdminPOSPage() {
                     flex: 1,
                     padding: '6px 8px',
                     borderRadius: '999px',
-                    border: active ? '1.5px solid #FF6B00' : '1px solid #E4E7EC',
-                    background: active ? '#FF6B00' : '#FFFFFF',
+                    border: active ? '1.5px solid #5B2333' : '1px solid #E4E7EC',
+                    background: active ? '#5B2333' : '#FFFFFF',
                     color: active ? '#FFFFFF' : '#344054',
                     fontSize: '11.5px',
                     fontWeight: 800,
@@ -1641,7 +1641,7 @@ export default function AdminPOSPage() {
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 Split: Cash ₹{Number(splitCash || 0)} • UPI ₹{Number(splitUpi || 0)} • Card ₹{Number(splitCard || 0)}
               </span>
-              <span style={{ color: '#FF6B00', fontWeight: 800, flexShrink: 0 }}>Edit</span>
+              <span style={{ color: '#5B2333', fontWeight: 800, flexShrink: 0 }}>Edit</span>
             </div>
           )}
 
@@ -1659,7 +1659,7 @@ export default function AdminPOSPage() {
               type="button"
               disabled={submitting || cartItems.length === 0}
               className="pos-btn pos-btn--outline"
-              style={{ padding: '11px 12px', borderColor: '#FF6B00', color: '#C2410C', background: '#FFF7ED' }}
+              style={{ padding: '11px 12px', borderColor: '#5B2333', color: '#5B2333', background: '#FBF3F5' }}
               onClick={() => openUpiQrModal(isSplitPayment && Number(splitUpi) > 0 ? Number(splitUpi) : grandTotal)}
               title="Generate UPI QR Code (Q053745140@ybl / Q302887437@ybl)"
             >
@@ -1760,7 +1760,7 @@ export default function AdminPOSPage() {
                 <div style={{ fontSize: '11px', color: '#667085', fontWeight: 600 }}>
                   {orderType === 'DINE_IN' ? tableNo : orderType}
                 </div>
-                <div style={{ fontSize: '16px', fontWeight: 800, color: '#FF6B00' }}>
+                <div style={{ fontSize: '16px', fontWeight: 800, color: '#5B2333' }}>
                   {formatPrice(grandTotal)}
                 </div>
               </div>
@@ -1797,7 +1797,7 @@ export default function AdminPOSPage() {
                 onClick={() => setIsSplitPayment(false)}
                 className="pos-btn"
                 style={{
-                  background: !isSplitPayment ? '#FF6B00' : '#F2F4F7',
+                  background: !isSplitPayment ? '#5B2333' : '#F2F4F7',
                   color: !isSplitPayment ? '#FFFFFF' : '#344054',
                 }}
               >
@@ -1956,7 +1956,7 @@ export default function AdminPOSPage() {
                         type="button"
                         onClick={() => openUpiQrModal(Number(splitUpi || 0) || grandTotal)}
                         title="Generate UPI QR"
-                        style={{ padding: '0 12px', borderRadius: '8px', border: '1px solid #FF6B00', background: '#FFF7ED', color: '#C2410C', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 800, fontSize: '12px' }}
+                        style={{ padding: '0 12px', borderRadius: '8px', border: '1px solid #5B2333', background: '#FBF3F5', color: '#5B2333', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 800, fontSize: '12px' }}
                       >
                         <QrCode size={15} /> QR
                       </button>
@@ -2226,14 +2226,14 @@ export default function AdminPOSPage() {
                       justifyContent: 'space-between',
                       alignItems: 'center',
                       gap: '10px',
-                      background: bill._isHold || bill.payment_status === 'PENDING' ? '#FFF7ED' : '#FFFFFF',
+                      background: bill._isHold || bill.payment_status === 'PENDING' ? '#FBF3F5' : '#FFFFFF',
                     }}
                   >
                     <div style={{ minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                         <strong style={{ fontSize: '13px', color: '#101828' }}>{bill.order_number}</strong>
                         {bill.table_or_token_no && (
-                          <span style={{ fontSize: '10.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '999px', background: '#FFF7ED', color: '#C2410C', border: '1px solid #FDBA74' }}>
+                          <span style={{ fontSize: '10.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '999px', background: '#FBF3F5', color: '#5B2333', border: '1px solid #E6C5CE' }}>
                             🪑 {bill.table_or_token_no}
                           </span>
                         )}
@@ -2294,7 +2294,7 @@ export default function AdminPOSPage() {
                     <div
                       key={ord.id}
                       style={{
-                        border: needsAccept ? '1.5px solid #FF6B00' : '1px solid #EAECF0',
+                        border: needsAccept ? '1.5px solid #5B2333' : '1px solid #EAECF0',
                         borderRadius: '14px',
                         padding: '12px 14px',
                         display: 'flex',
@@ -2302,7 +2302,7 @@ export default function AdminPOSPage() {
                         alignItems: 'center',
                         gap: '12px',
                         flexWrap: 'wrap',
-                        background: needsAccept ? '#FFF7ED' : '#FFFFFF',
+                        background: needsAccept ? '#FBF3F5' : '#FFFFFF',
                       }}
                     >
                       <div style={{ minWidth: 0, flex: '1 1 240px' }}>
@@ -2405,7 +2405,7 @@ export default function AdminPOSPage() {
             <p style={{ margin: '0 0 12px', fontSize: '13px', color: '#475467' }}>
               Move units of <strong>{splitModalItem.item.name}</strong> from{' '}
               <strong>{(splitModalItem.item.itemOrderType || 'DINE_IN') === 'PICKUP' ? 'Parcel' : 'Dine-In'}</strong> to{' '}
-              <strong style={{ color: '#FF6B00' }}>
+              <strong style={{ color: '#5B2333' }}>
                 {(splitModalItem.item.itemOrderType || 'DINE_IN') === 'PICKUP' ? 'Dine-In' : 'Parcel'}
               </strong>{' '}
               (max {splitModalItem.item.quantity}):
@@ -2471,7 +2471,7 @@ export default function AdminPOSPage() {
                 </h3>
                 <div style={{ fontSize: '12px', color: '#475467', fontWeight: 700, marginTop: '2px' }}>
                   {orderType === 'DINE_IN' ? `🪑 ${tableNo} • ` : `${orderType} • `}
-                  Bill Total: <strong style={{ color: '#FF6B00' }}>{formatPrice(grandTotal)}</strong>
+                  Bill Total: <strong style={{ color: '#5B2333' }}>{formatPrice(grandTotal)}</strong>
                 </div>
               </div>
               <button
@@ -2521,7 +2521,7 @@ export default function AdminPOSPage() {
                     type="button"
                     onClick={() => openUpiQrModal(Number(splitUpi || 0) || grandTotal)}
                     title="Generate UPI QR for remaining UPI amount"
-                    style={{ padding: '0 12px', borderRadius: '8px', border: '1px solid #FF6B00', background: '#FFF7ED', color: '#C2410C', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 800, fontSize: '12px' }}
+                    style={{ padding: '0 12px', borderRadius: '8px', border: '1px solid #5B2333', background: '#FBF3F5', color: '#5B2333', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 800, fontSize: '12px' }}
                   >
                     <QrCode size={16} /> QR
                   </button>
@@ -2691,7 +2691,7 @@ export default function AdminPOSPage() {
               ))}
             </div>
 
-            <div style={{ fontSize: '22px', fontWeight: 900, color: '#FF6B00' }}>
+            <div style={{ fontSize: '22px', fontWeight: 900, color: '#5B2333' }}>
               {formatPrice(upiQrAmount)}
             </div>
 

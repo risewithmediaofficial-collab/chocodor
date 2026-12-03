@@ -446,7 +446,7 @@ export default function AdminOrdersPage({ defaultSource = '' }) {
                       <Link
                         to={`/admin/pos?editOrderId=${ord.id}`}
                         className="btn btn--outline btn--sm"
-                        style={{ padding: '4px 8px', fontSize: '11px', color: '#FF6B00', borderColor: '#FED7AA' }}
+                        style={{ padding: '4px 8px', fontSize: '11px', color: '#5B2333', borderColor: '#E6C5CE' }}
                       >
                         ✎ Edit Bill
                       </Link>

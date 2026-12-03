@@ -6,6 +6,9 @@ export default function AdminRoyaltyPage() {
   const [transactions, setTransactions] = useState([])
   const [confirmTx, setConfirmTx] = useState(null)
   const [deletingTx, setDeletingTx] = useState(false)
+  const [editingTx, setEditingTx] = useState(null)
+  const [editForm, setEditForm] = useState({ amount: 0, direction: 'CREDIT', type: 'MANUAL_ADJUSTMENT', reason: '' })
+  const [savingEdit, setSavingEdit] = useState(false)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [directionFilter, setDirectionFilter] = useState('')
@@ -25,6 +28,40 @@ export default function AdminRoyaltyPage() {
       console.error('Failed to load transactions:', err)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleEditTransaction = (tx) => {
+    setEditingTx(tx)
+    setEditForm({
+      amount: Number(tx.amount || 0),
+      direction: tx.direction || 'CREDIT',
+      type: tx.type || 'MANUAL_ADJUSTMENT',
+      reason: tx.reason || '',
+    })
+  }
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault()
+    if (!editingTx) return
+    try {
+      setSavingEdit(true)
+      await apiRequest(`/admin/royalty/transactions/${editingTx.id || editingTx._id}`, {
+        method: 'PUT',
+        isAdmin: true,
+        body: {
+          amount: Number(editForm.amount || 0),
+          direction: editForm.direction,
+          type: editForm.type,
+          reason: editForm.reason,
+        },
+      })
+      setEditingTx(null)
+      loadTransactions()
+    } catch (err) {
+      alert(`Save failed: ${err.message}`)
+    } finally {
+      setSavingEdit(false)
     }
   }
 
@@ -148,15 +185,26 @@ export default function AdminRoyaltyPage() {
                   <td style={{ fontWeight: 800 }}>{tx.balance_after} PTS</td>
                   <td style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{tx.created_by}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="btn btn--sm"
-                      style={{ padding: '4px 8px', fontSize: '11px', background: '#FDE8E8', color: '#BA1B1B', border: '1px solid rgba(186,27,27,0.2)' }}
-                      onClick={() => handleDeleteTransaction(tx)}
-                      title="Delete record from ledger"
-                    >
-                      🗑️ Delete
-                    </button>
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        className="btn btn--sm"
+                        style={{ padding: '4px 8px', fontSize: '11px', background: '#FBF3F5', color: '#5B2333', border: '1px solid #E6C5CE', fontWeight: 700 }}
+                        onClick={() => handleEditTransaction(tx)}
+                        title="Edit ledger record"
+                      >
+                        ✏️ Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--sm"
+                        style={{ padding: '4px 8px', fontSize: '11px', background: '#FDE8E8', color: '#BA1B1B', border: '1px solid rgba(186,27,27,0.2)' }}
+                        onClick={() => handleDeleteTransaction(tx)}
+                        title="Delete record from ledger"
+                      >
+                        🗑️ Delete
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -164,6 +212,102 @@ export default function AdminRoyaltyPage() {
           </table>
         )}
       </div>
+
+      {editingTx && (
+        <div className="pos-pay-overlay" onClick={() => !savingEdit && setEditingTx(null)}>
+          <div className="pos-pay-modal" style={{ maxWidth: '420px', padding: '22px' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#101828' }}>
+                  Edit Ledger Entry
+                </h3>
+                <div style={{ fontSize: '12px', color: '#667085', marginTop: '2px' }}>
+                  {editingTx.customer_name} ({editingTx.royalty_id || editingTx.customer_mobile})
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={savingEdit}
+                onClick={() => setEditingTx(null)}
+                style={{ border: 'none', background: '#F2F4F7', borderRadius: '50%', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 700 }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div>
+                <label className="form-label">Direction</label>
+                <select
+                  className="form-input"
+                  value={editForm.direction}
+                  onChange={(e) => setEditForm((f) => ({ ...f, direction: e.target.value }))}
+                >
+                  <option value="CREDIT">CREDIT (+)</option>
+                  <option value="DEBIT">DEBIT (-)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="form-label">Points Amount</label>
+                <input
+                  type="number"
+                  min="0"
+                  required
+                  className="form-input"
+                  value={editForm.amount}
+                  onChange={(e) => setEditForm((f) => ({ ...f, amount: e.target.value }))}
+                />
+              </div>
+
+              <div>
+                <label className="form-label">Type</label>
+                <select
+                  className="form-input"
+                  value={editForm.type}
+                  onChange={(e) => setEditForm((f) => ({ ...f, type: e.target.value }))}
+                >
+                  <option value="ORDER_EARN">ORDER_EARN</option>
+                  <option value="REWARD_REDEEM">REWARD_REDEEM</option>
+                  <option value="BONUS">BONUS</option>
+                  <option value="MANUAL_ADJUSTMENT">MANUAL_ADJUSTMENT</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="form-label">Reason / Reference</label>
+                <input
+                  type="text"
+                  required
+                  className="form-input"
+                  value={editForm.reason}
+                  onChange={(e) => setEditForm((f) => ({ ...f, reason: e.target.value }))}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '6px' }}>
+                <button
+                  type="button"
+                  disabled={savingEdit}
+                  className="pos-action-pill"
+                  style={{ justifyContent: 'center', padding: '10px' }}
+                  onClick={() => setEditingTx(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="pos-btn pos-btn--orange"
+                  style={{ padding: '10px', fontSize: '13px' }}
+                >
+                  {savingEdit ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <ConfirmModal
         open={Boolean(confirmTx)}

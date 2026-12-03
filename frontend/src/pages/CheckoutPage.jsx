@@ -278,7 +278,7 @@ export default function CheckoutPage() {
               <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', color: 'var(--cocoa-dark)', marginBottom: '16px' }}>
                 1. Contact Information
               </h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: '14px' }}>
+              <div className="checkout-form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: '14px' }}>
                 <div>
                   <label className="form-label">Full Name *</label>
                   <input
@@ -339,7 +339,7 @@ export default function CheckoutPage() {
               </div>
 
               {orderType === 'DELIVERY' ? (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: '14px' }}>
+                <div className="checkout-form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: '14px' }}>
                   <div>
                     <label className="form-label">Door / Flat / House No.</label>
                     <input
@@ -475,7 +475,7 @@ export default function CheckoutPage() {
             </div>
 
             {/* Section 4: Notes */}
-            <div style={{ background: '#FFFFFF', padding: '24px', borderRadius: '20px', border: '1px solid rgba(61,37,30,0.1)' }}>
+            <div style={{ background: '#FFFFFF', padding: 'clamp(14px, 3vw, 24px)', borderRadius: '20px', border: '1px solid rgba(61,37,30,0.1)' }}>
               <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', color: 'var(--cocoa-dark)', marginBottom: '12px' }}>
                 4. Special Instructions / Kitchen Note
               </h3>

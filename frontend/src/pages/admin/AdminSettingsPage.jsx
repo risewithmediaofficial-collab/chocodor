@@ -301,9 +301,9 @@ export default function AdminSettingsPage() {
                 fontWeight: 800,
                 padding: '4px 10px',
                 borderRadius: '999px',
-                background: isPrinterConnected() ? '#ECFDF3' : '#FFF7ED',
-                color: isPrinterConnected() ? '#15803D' : '#C2410C',
-                border: isPrinterConnected() ? '1px solid #BBF7D0' : '1px solid #FED7AA',
+                background: isPrinterConnected() ? '#ECFDF3' : '#FBF3F5',
+                color: isPrinterConnected() ? '#15803D' : '#5B2333',
+                border: isPrinterConnected() ? '1px solid #BBF7D0' : '1px solid #E6C5CE',
               }}
             >
               {isPrinterConnected() ? `● Active (${printerConfig.mode.toUpperCase()})` : '○ Browser / AirPrint'}

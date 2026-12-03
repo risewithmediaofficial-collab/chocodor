@@ -93,7 +93,8 @@ export default function App() {
                 </Route>
 
                 {/* Admin & POS Portal */}
-                <Route path="admin/login" element={<AdminLoginPage />} />
+                <Route path="admin/login" element={<AdminLoginPage portalMode="admin" />} />
+                <Route path="biller" element={<AdminLoginPage portalMode="biller" />} />
                 <Route path="admin" element={<AdminLayout />}>
                   <Route index element={<Navigate to="/admin/dashboard" replace />} />
                   <Route path="dashboard" element={<AdminDashboardPage />} />

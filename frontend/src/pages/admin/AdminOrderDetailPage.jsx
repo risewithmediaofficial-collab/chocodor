@@ -102,7 +102,7 @@ export default function AdminOrderDetailPage() {
                 </div>
               )}
               {order.notes && (
-                <div style={{ marginTop: '10px', background: '#FFF7F2', border: '1px solid #FED7AA', padding: '10px 12px', borderRadius: '10px', fontSize: '12.5px', color: '#9A3412' }}>
+                <div style={{ marginTop: '10px', background: '#FBF3F5', border: '1px solid #E6C5CE', padding: '10px 12px', borderRadius: '10px', fontSize: '12.5px', color: '#9A3412' }}>
                   <strong>Customer Instructions:</strong> {order.notes}
                 </div>
               )}

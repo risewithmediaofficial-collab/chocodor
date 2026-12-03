@@ -166,7 +166,7 @@ export default function AdminDashboardPage() {
 
   const paymentSegments = [
     { label: 'Cash', value: paymentBreakdown.CASH || 0, display: formatPrice(paymentBreakdown.CASH || 0), color: '#16A34A' },
-    { label: 'UPI', value: paymentBreakdown.UPI || 0, display: formatPrice(paymentBreakdown.UPI || 0), color: '#FF6B00' },
+    { label: 'UPI', value: paymentBreakdown.UPI || 0, display: formatPrice(paymentBreakdown.UPI || 0), color: '#5B2333' },
     { label: 'Card', value: paymentBreakdown.CARD || 0, display: formatPrice(paymentBreakdown.CARD || 0), color: '#0F172A' },
     { label: 'Split', value: paymentBreakdown.SPLIT || 0, display: formatPrice(paymentBreakdown.SPLIT || 0), color: '#6366F1' },
     { label: 'Hold / Unpaid', value: paymentBreakdown.HOLD || 0, display: formatPrice(paymentBreakdown.HOLD || 0), color: '#F59E0B' },
@@ -186,8 +186,8 @@ export default function AdminDashboardPage() {
       value: formatPrice(stats?.todaySales || 0),
       sub: `Paid ${formatPrice(stats?.paidRevenue ?? stats?.todaySales ?? 0)} • Hold ${formatPrice(stats?.holdRevenue || 0)} • Lifetime ${formatPrice(stats?.totalSales || 0)}`,
       icon: IndianRupee,
-      tint: '#FFF7F2',
-      accent: '#FF6B00',
+      tint: '#FBF3F5',
+      accent: '#5B2333',
     },
     {
       label: `${periodLabel} Orders`,
@@ -290,7 +290,7 @@ export default function AdminDashboardPage() {
             {[
               { label: 'Orders', value: stats?.todayOrders || 0, color: '#0F172A' },
               { label: 'Pending', value: stats?.pendingOrders || 0, color: '#EF4444' },
-              { label: 'Kitchen', value: stats?.processingOrders || 0, color: '#FF6B00' },
+              { label: 'Kitchen', value: stats?.processingOrders || 0, color: '#5B2333' },
               { label: 'Done', value: stats?.completedOrders || 0, color: '#16A34A' },
             ].map((bar) => {
               const maxOrder = Math.max(stats?.todayOrders || 0, stats?.pendingOrders || 0, stats?.processingOrders || 0, stats?.completedOrders || 0, 1)
@@ -382,7 +382,7 @@ export default function AdminDashboardPage() {
           bars={[
             { label: 'Stock In', value: movementIn, display: movementIn, color: '#16A34A' },
             { label: 'Stock Out', value: movementOut, display: movementOut, color: '#EF4444' },
-            { label: 'Wastage', value: stats?.operationsSummary?.wastageQuantity || 0, display: stats?.operationsSummary?.wastageQuantity || 0, color: '#FF6B00' },
+            { label: 'Wastage', value: stats?.operationsSummary?.wastageQuantity || 0, display: stats?.operationsSummary?.wastageQuantity || 0, color: '#5B2333' },
           ]}
         />
 
@@ -450,7 +450,7 @@ export default function AdminDashboardPage() {
                   <div>
                     <strong style={{ fontSize: '13px', color: '#101828' }}>{row.staff_name}</strong>
                     <div style={{ marginTop: '5px', height: 7, borderRadius: 999, background: '#F2F4F7', overflow: 'hidden' }}>
-                      <div style={{ width: row.check_out ? '100%' : row.check_in ? '55%' : '5%', height: '100%', borderRadius: 999, background: row.check_out ? '#16A34A' : '#FF6B00' }} />
+                      <div style={{ width: row.check_out ? '100%' : row.check_in ? '55%' : '5%', height: '100%', borderRadius: 999, background: row.check_out ? '#16A34A' : '#5B2333' }} />
                     </div>
                   </div>
                   <span style={{ color: '#16A34A', fontWeight: 700, fontSize: '12px', whiteSpace: 'nowrap' }}>
@@ -468,9 +468,9 @@ export default function AdminDashboardPage() {
       <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
         <div style={cardStyle}>
           <div style={{ fontSize: '12px', color: '#667085', fontWeight: 700 }}>Loyalty Members</div>
-          <div style={{ marginTop: '8px', fontSize: '1.7rem', fontWeight: 800, color: '#FF6B00' }}>{stats?.totalMembers || 0}</div>
+          <div style={{ marginTop: '8px', fontSize: '1.7rem', fontWeight: 800, color: '#5B2333' }}>{stats?.totalMembers || 0}</div>
           <div style={{ marginTop: '10px', height: 8, borderRadius: 999, background: '#F2F4F7', overflow: 'hidden' }}>
-            <div style={{ width: `${Math.min((Number(stats?.activePointsPool || 0) / Math.max(Number(stats?.pointsIssued || 1), 1)) * 100, 100)}%`, height: '100%', borderRadius: 999, background: '#FF6B00' }} />
+            <div style={{ width: `${Math.min((Number(stats?.activePointsPool || 0) / Math.max(Number(stats?.pointsIssued || 1), 1)) * 100, 100)}%`, height: '100%', borderRadius: 999, background: '#5B2333' }} />
           </div>
           <div style={{ marginTop: '8px', color: '#667085', fontSize: '12px' }}>{stats?.activePointsPool || 0} active points pool</div>
         </div>
@@ -512,7 +512,7 @@ export default function AdminDashboardPage() {
               Click any bill to open full receipt, item breakdown &amp; QR pass.
             </span>
           </div>
-          <Link to="/admin/orders" className="pos-action-pill" style={{ color: '#FF6B00', borderColor: '#FED7AA', background: '#FFF7F2' }}>
+          <Link to="/admin/orders" className="pos-action-pill" style={{ color: '#5B2333', borderColor: '#E6C5CE', background: '#FBF3F5' }}>
             View Full Registry <ArrowUpRight size={14} />
           </Link>
         </div>
@@ -547,7 +547,7 @@ export default function AdminDashboardPage() {
                     <td style={{ fontWeight: 600 }}>{ord.customer_name}</td>
                     <td style={{ color: '#667085' }}>{ord.customer_mobile || '—'}</td>
                     <td>
-                      <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 9px', borderRadius: '999px', background: ord.order_source === 'OFFLINE' ? '#FFF7ED' : '#ECFDF3', color: ord.order_source === 'OFFLINE' ? '#C2410C' : '#15803D' }}>
+                      <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 9px', borderRadius: '999px', background: ord.order_source === 'OFFLINE' ? '#FBF3F5' : '#ECFDF3', color: ord.order_source === 'OFFLINE' ? '#5B2333' : '#15803D' }}>
                         {ord.order_source === 'OFFLINE' ? 'Offline POS' : 'Online Store'}
                       </span>
                     </td>
@@ -565,7 +565,7 @@ export default function AdminDashboardPage() {
                       )}
                     </td>
                     <td>
-                      <span style={{ color: '#FF6B00', fontWeight: 700 }}>+{ord.total_royalty_points} pts</span>
+                      <span style={{ color: '#5B2333', fontWeight: 700 }}>+{ord.total_royalty_points} pts</span>
                     </td>
                     <td>
                       <span className={`order-badge order-badge--${ord.status.toLowerCase()}`}>

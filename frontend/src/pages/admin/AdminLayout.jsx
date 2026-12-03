@@ -232,7 +232,7 @@ export default function AdminLayout() {
     { key: 'bills', permission: 'orders', label: 'Bills', to: '/admin/bills', icon: FileSpreadsheet, group: 'main' },
     { key: 'online-orders', permission: 'orders', label: 'Online Orders', to: '/admin/online-orders', icon: Globe, group: 'main', badge: onlineOrderBadge, badgeColor: '#4F46E5' },
     { key: 'orders', label: 'Live Orders', to: '/admin/orders', icon: ClipboardList, group: 'main' },
-    { key: 'kot', label: 'KOT Kitchen', to: '/admin/kot', icon: ChefHat, group: 'main', badge: kotBadge, badgeColor: '#FF6B00' },
+    { key: 'kot', label: 'KOT Kitchen', to: '/admin/kot', icon: ChefHat, group: 'main', badge: kotBadge, badgeColor: '#5B2333' },
     { key: 'operations', label: 'Tables & Ops', to: '/admin/operations', icon: PanelsTopLeft, group: 'offering' },
     { key: 'stock', label: 'Stock & Inventory', to: '/admin/stock', icon: Boxes, group: 'offering' },
     { key: 'products', label: 'Products & Menu', to: '/admin/products', icon: BadgePercent, group: 'offering' },
@@ -293,9 +293,9 @@ export default function AdminLayout() {
               style={{
                 padding: '4px 9px',
                 fontSize: '11px',
-                background: myAttendance?.check_in && !myAttendance?.check_out ? '#ECFDF3' : '#FFF7F2',
-                borderColor: myAttendance?.check_in && !myAttendance?.check_out ? '#BBF7D0' : '#FED7AA',
-                color: myAttendance?.check_in && !myAttendance?.check_out ? '#15803D' : '#C2410C',
+                background: myAttendance?.check_in && !myAttendance?.check_out ? '#ECFDF3' : '#FBF3F5',
+                borderColor: myAttendance?.check_in && !myAttendance?.check_out ? '#BBF7D0' : '#E6C5CE',
+                color: myAttendance?.check_in && !myAttendance?.check_out ? '#15803D' : '#5B2333',
               }}
             >
               <Clock size={12} strokeWidth={2.2} />
@@ -394,7 +394,7 @@ export default function AdminLayout() {
                         {item.badge > 0 && (
                           <span
                             style={{
-                              background: item.badgeColor || '#FF6B00',
+                              background: item.badgeColor || '#5B2333',
                               color: '#FFFFFF',
                               fontSize: '10.5px',
                               fontWeight: 800,
@@ -480,9 +480,9 @@ export default function AdminLayout() {
                         fontSize: '11.5px',
                         fontWeight: 800,
                         flexShrink: 0,
-                        background: isSelected ? '#FF6B00' : '#FFF7ED',
-                        borderColor: isSelected ? '#EA580C' : '#FDBA74',
-                        color: isSelected ? '#FFFFFF' : '#C2410C',
+                        background: isSelected ? '#5B2333' : '#FBF3F5',
+                        borderColor: isSelected ? '#441825' : '#E6C5CE',
+                        color: isSelected ? '#FFFFFF' : '#5B2333',
                       }}
                       title={`${bill.customer_name || 'Walk-in'} • ₹${Math.round(Number(bill.total_amount || 0))}`}
                     >
@@ -501,8 +501,8 @@ export default function AdminLayout() {
                   padding: '5px 10px',
                   fontSize: '11.5px',
                   fontWeight: 800,
-                  background: '#FF6B00',
-                  borderColor: '#EA580C',
+                  background: '#5B2333',
+                  borderColor: '#441825',
                   color: '#FFFFFF',
                 }}
               >
@@ -515,7 +515,7 @@ export default function AdminLayout() {
                   type="button"
                   onClick={openKotModal}
                   className="pos-action-pill"
-                  style={{ padding: '5px 10px', fontSize: '11.5px', background: '#FFF7ED', borderColor: '#FED7AA', color: '#C2410C' }}
+                  style={{ padding: '5px 10px', fontSize: '11.5px', background: '#FBF3F5', borderColor: '#E6C5CE', color: '#5B2333' }}
                 >
                   👨‍🍳 KOT ({kotBadge})
                 </button>
@@ -543,9 +543,9 @@ export default function AdminLayout() {
                 style={{
                   padding: '6px 10px',
                   fontSize: '11.5px',
-                  background: myAttendance?.check_in && !myAttendance?.check_out ? '#ECFDF3' : '#FFF7F2',
-                  borderColor: myAttendance?.check_in && !myAttendance?.check_out ? '#BBF7D0' : '#FED7AA',
-                  color: myAttendance?.check_in && !myAttendance?.check_out ? '#15803D' : '#C2410C',
+                  background: myAttendance?.check_in && !myAttendance?.check_out ? '#ECFDF3' : '#FBF3F5',
+                  borderColor: myAttendance?.check_in && !myAttendance?.check_out ? '#BBF7D0' : '#E6C5CE',
+                  color: myAttendance?.check_in && !myAttendance?.check_out ? '#15803D' : '#5B2333',
                 }}
                 title="Mark your daily Login / Logout Attendance"
               >
@@ -580,8 +580,8 @@ export default function AdminLayout() {
                 gap: '8px',
                 padding: '4px 10px 4px 5px',
                 borderRadius: '999px',
-                background: profileMenuOpen ? '#FFF7F2' : '#F8F9FB',
-                border: profileMenuOpen ? '1px solid #FF6B00' : '1px solid #EAECF0',
+                background: profileMenuOpen ? '#FBF3F5' : '#F8F9FB',
+                border: profileMenuOpen ? '1px solid #5B2333' : '1px solid #EAECF0',
                 cursor: 'pointer',
               }}
               title="Click to open all modules & account"
@@ -651,8 +651,8 @@ export default function AdminLayout() {
                         padding: '8px 10px',
                         borderRadius: '10px',
                         border: 'none',
-                        background: active ? '#FFF7ED' : 'transparent',
-                        color: active ? '#C2410C' : '#344054',
+                        background: active ? '#FBF3F5' : 'transparent',
+                        color: active ? '#5B2333' : '#344054',
                         fontSize: '12.5px',
                         fontWeight: active ? 800 : 600,
                         cursor: 'pointer',
@@ -662,7 +662,7 @@ export default function AdminLayout() {
                       <Icon size={15} />
                       <span style={{ flex: 1 }}>{item.label}</span>
                       {item.badge > 0 && (
-                        <span style={{ background: item.badgeColor || '#FF6B00', color: '#FFFFFF', fontSize: '10px', fontWeight: 800, padding: '2px 7px', borderRadius: '999px' }}>
+                        <span style={{ background: item.badgeColor || '#5B2333', color: '#FFFFFF', fontSize: '10px', fontWeight: 800, padding: '2px 7px', borderRadius: '999px' }}>
                           {item.badge}
                         </span>
                       )}
@@ -700,9 +700,9 @@ export default function AdminLayout() {
                       fontSize: '11.5px',
                       fontWeight: 800,
                       flexShrink: 0,
-                      background: isSelected ? '#FF6B00' : '#FFF7ED',
-                      borderColor: isSelected ? '#EA580C' : '#FDBA74',
-                      color: isSelected ? '#FFFFFF' : '#C2410C',
+                      background: isSelected ? '#5B2333' : '#FBF3F5',
+                      borderColor: isSelected ? '#441825' : '#E6C5CE',
+                      color: isSelected ? '#FFFFFF' : '#5B2333',
                     }}
                   >
                     #{shortNo}
@@ -719,8 +719,8 @@ export default function AdminLayout() {
                     fontSize: '11.5px',
                     fontWeight: 800,
                     flexShrink: 0,
-                    background: '#FF6B00',
-                    borderColor: '#EA580C',
+                    background: '#5B2333',
+                    borderColor: '#441825',
                     color: '#FFFFFF',
                   }}
                 >
@@ -737,9 +737,9 @@ export default function AdminLayout() {
                       padding: '5px 10px',
                       fontSize: '11.5px',
                       flexShrink: 0,
-                      background: '#FFF7ED',
-                      borderColor: '#FED7AA',
-                      color: '#C2410C',
+                      background: '#FBF3F5',
+                      borderColor: '#E6C5CE',
+                      color: '#5B2333',
                     }}
                   >
                     👨‍🍳 KOT ({kotBadge})
@@ -839,7 +839,7 @@ export default function AdminLayout() {
                           border: '1px solid #EAECF0',
                           borderRadius: '12px',
                           padding: '12px 14px',
-                          background: kot.status === 'READY' ? '#FFF7ED' : '#FFFFFF',
+                          background: kot.status === 'READY' ? '#FBF3F5' : '#FFFFFF',
                           display: 'grid',
                           gap: '8px',
                         }}
@@ -862,7 +862,7 @@ export default function AdminLayout() {
                               fontWeight: 800,
                               padding: '3px 9px',
                               borderRadius: '999px',
-                              background: kot.status === 'READY' ? '#FF6B00' : kot.status === 'PREPARING' ? '#FEF3C7' : kot.status === 'COMPLETED' ? '#ECFDF3' : '#EEF2FF',
+                              background: kot.status === 'READY' ? '#5B2333' : kot.status === 'PREPARING' ? '#FEF3C7' : kot.status === 'COMPLETED' ? '#ECFDF3' : '#EEF2FF',
                               color: kot.status === 'READY' ? '#FFFFFF' : kot.status === 'PREPARING' ? '#B45309' : kot.status === 'COMPLETED' ? '#15803D' : '#4338CA',
                             }}
                           >

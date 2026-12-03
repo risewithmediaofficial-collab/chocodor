@@ -638,7 +638,7 @@ export default function AdminProductsPage() {
                 type="button"
                 onClick={openAddCategoryModal}
                 className="pos-action-pill"
-                style={{ padding: '5px 12px', fontSize: '11px', background: '#FFF7ED', borderColor: '#FDBA74', color: '#C2410C', fontWeight: 800 }}
+                style={{ padding: '5px 12px', fontSize: '11px', background: '#FBF3F5', borderColor: '#E6C5CE', color: '#5B2333', fontWeight: 800 }}
               >
                 + Add Category
               </button>
@@ -676,8 +676,8 @@ export default function AdminProductsPage() {
                     gap: '6px',
                     padding: '5px 8px',
                     borderRadius: '12px',
-                    border: isSelected ? '1.5px solid #FF6B00' : '1px solid rgba(61,37,30,0.15)',
-                    background: isSelected ? '#FFF7ED' : '#FAF6F0',
+                    border: isSelected ? '1.5px solid #5B2333' : '1px solid rgba(61,37,30,0.15)',
+                    background: isSelected ? '#FBF3F5' : '#FAF6F0',
                   }}
                 >
                   <input
@@ -710,7 +710,7 @@ export default function AdminProductsPage() {
                     style={{
                       border: 'none',
                       background: 'transparent',
-                      color: isSelected ? '#C2410C' : 'var(--cocoa-dark)',
+                      color: isSelected ? '#5B2333' : 'var(--cocoa-dark)',
                       fontSize: '12px',
                       fontWeight: 800,
                       cursor: 'pointer',
@@ -916,7 +916,7 @@ export default function AdminProductsPage() {
                     {Number(p.takeawayExtraCost || 0) > 0 ? `+${formatPrice(p.takeawayExtraCost)}` : 'No extra'}
                   </td>
                   <td>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', background: '#FFF7ED', color: '#C2410C', padding: '4px 10px', borderRadius: '999px', fontWeight: 700, fontSize: '12px' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', background: '#FBF3F5', color: '#5B2333', padding: '4px 10px', borderRadius: '999px', fontWeight: 700, fontSize: '12px' }}>
                       👑 {p.royaltyPoints} pts
                     </span>
                   </td>
@@ -958,7 +958,7 @@ export default function AdminProductsPage() {
                             </span>
                           )}
                           {(p.packingMaterials?.length || 0) > 0 && (
-                            <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', background: '#FFF7F2', color: '#C2410C' }}>
+                            <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', background: '#FBF3F5', color: '#5B2333' }}>
                               📦 {p.packingMaterials.length} packing
                             </span>
                           )}
@@ -1040,7 +1040,7 @@ export default function AdminProductsPage() {
                         setCatNameInput('')
                         setCatModalOpen(true)
                       }}
-                      style={{ border: 'none', background: 'transparent', color: '#EA580C', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer', padding: 0 }}
+                      style={{ border: 'none', background: 'transparent', color: '#441825', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer', padding: 0 }}
                     >
                       + New Category
                     </button>
@@ -1277,7 +1277,7 @@ export default function AdminProductsPage() {
                   </div>
 
                   {/* Packing Materials */}
-                  <div style={{ background: '#FFF7F2', border: '1px solid #FED7AA', borderRadius: '14px', padding: '14px' }}>
+                  <div style={{ background: '#FBF3F5', border: '1px solid #E6C5CE', borderRadius: '14px', padding: '14px' }}>
                     <label className="form-label" style={{ display: 'block', marginBottom: '8px' }}>
                       📦 Materials Required for Packing
                     </label>
@@ -1329,7 +1329,7 @@ export default function AdminProductsPage() {
                         {formPackingMaterials.map((row) => {
                           const mat = rawMaterials.find((m) => m.id === row.materialId)
                           return (
-                            <span key={row.materialId} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#FFFFFF', border: '1px solid #FED7AA', borderRadius: '999px', padding: '3px 9px', fontSize: '11px', fontWeight: 700, color: '#C2410C' }}>
+                            <span key={row.materialId} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#FFFFFF', border: '1px solid #E6C5CE', borderRadius: '999px', padding: '3px 9px', fontSize: '11px', fontWeight: 700, color: '#5B2333' }}>
                               {mat?.name || row.materialId}: {row.quantity} {mat?.unit || ''}
                               <button type="button" onClick={() => setFormPackingMaterials((prev) => prev.filter((r) => r.materialId !== row.materialId))} style={{ background: 'none', border: 'none', color: '#DC2626', cursor: 'pointer', fontWeight: 800, padding: 0 }}>✕</button>
                             </span>

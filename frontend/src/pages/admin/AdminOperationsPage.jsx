@@ -230,8 +230,8 @@ export default function AdminOperationsPage() {
       title: 'Add Table',
       sub: `${(data?.tables || []).length} tables active`,
       icon: Armchair,
-      tint: '#FFF7F2',
-      color: '#FF6B00',
+      tint: '#FBF3F5',
+      color: '#5B2333',
     },
     {
       id: 'expense',
@@ -378,10 +378,10 @@ export default function AdminOperationsPage() {
                   <div
                     key={table.id}
                     style={{
-                      border: isEmpty ? '1px solid #EAECF0' : '1.5px solid #FF6B00',
+                      border: isEmpty ? '1px solid #EAECF0' : '1.5px solid #5B2333',
                       borderRadius: '12px',
                       padding: '12px',
-                      background: isEmpty ? '#FFFFFF' : '#FFF7F2',
+                      background: isEmpty ? '#FFFFFF' : '#FBF3F5',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '6px',

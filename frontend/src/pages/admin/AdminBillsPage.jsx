@@ -132,7 +132,7 @@ export default function AdminBillsPage() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px' }}>
         {[
           ['Total Bills', summary.count, '#101828'],
-          ['Total Billed Revenue', formatPrice(summary.totalBilled), '#FF6B00'],
+          ['Total Billed Revenue', formatPrice(summary.totalBilled), '#5B2333'],
           ['Paid Collected', formatPrice(summary.paidTotal), '#16A34A'],
           ['Hold / Unpaid Bills', formatPrice(summary.holdTotal), '#D97706'],
         ].map(([label, val, color]) => (
@@ -266,7 +266,7 @@ export default function AdminBillsPage() {
                         <Link
                           to={`/admin/pos?editOrderId=${bill.id}`}
                           className="pos-action-pill"
-                          style={{ padding: '5px 9px', fontSize: '11.5px', color: '#C2410C', borderColor: '#FED7AA' }}
+                          style={{ padding: '5px 9px', fontSize: '11.5px', color: '#5B2333', borderColor: '#E6C5CE' }}
                         >
                           <Pencil size={12} /> Edit
                         </Link>

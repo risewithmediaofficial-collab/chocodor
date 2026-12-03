@@ -2325,6 +2325,72 @@ router.delete('/kot/:id', adminAuth, async (req, res) => {
   }
 })
 
+// Edit / Update Royalty Transaction in Ledger (recalculates member balance delta)
+router.put('/royalty/transactions/:id', adminAuth, async (req, res) => {
+  try {
+    const txId = req.params.id
+    const tx = await RoyaltyTransaction.findOne({
+      $or: [{ id: txId }, { _id: txId.match(/^[0-9a-fA-F]{24}$/) ? txId : null }],
+    })
+    if (!tx) return res.status(404).json({ error: 'Transaction not found' })
+
+    const newAmount = req.body.amount !== undefined ? Math.max(0, parseInt(req.body.amount, 10) || 0) : tx.amount
+    const newDirection = ['CREDIT', 'DEBIT'].includes(req.body.direction) ? req.body.direction : tx.direction
+    const newType = req.body.type ? String(req.body.type).trim() : tx.type
+    const newReason = req.body.reason !== undefined ? String(req.body.reason).trim() : tx.reason
+
+    const oldSigned = tx.direction === 'CREDIT' ? Number(tx.amount || 0) : -Number(tx.amount || 0)
+    const newSigned = newDirection === 'CREDIT' ? newAmount : -newAmount
+    const diff = newSigned - oldSigned
+
+    let updatedBalanceAfter = tx.balance_after
+    if (diff !== 0 && tx.member_id) {
+      const member = await RoyaltyMember.findOne({ id: tx.member_id })
+      if (member) {
+        const nextCurrent = Math.max(0, Number(member.current_points || 0) + diff)
+        const nextLifetime = Math.max(
+          0,
+          Number(member.lifetime_points || 0) +
+            (newDirection === 'CREDIT' ? newAmount : 0) -
+            (tx.direction === 'CREDIT' ? Number(tx.amount || 0) : 0)
+        )
+        const nextRedeemed = Math.max(
+          0,
+          Number(member.points_redeemed || 0) +
+            (newDirection === 'DEBIT' ? newAmount : 0) -
+            (tx.direction === 'DEBIT' ? Number(tx.amount || 0) : 0)
+        )
+        await RoyaltyMember.updateOne(
+          { _id: member._id },
+          {
+            current_points: nextCurrent,
+            lifetime_points: nextLifetime,
+            points_redeemed: nextRedeemed,
+          }
+        )
+        updatedBalanceAfter = Math.max(0, Number(tx.balance_after || 0) + diff)
+      }
+    }
+
+    await RoyaltyTransaction.updateOne(
+      { _id: tx._id },
+      {
+        amount: newAmount,
+        direction: newDirection,
+        type: newType,
+        reason: newReason || tx.reason,
+        balance_after: updatedBalanceAfter,
+      }
+    )
+
+    const updated = await RoyaltyTransaction.findOne({ _id: tx._id }).lean()
+    res.json({ success: true, transaction: updated })
+  } catch (err) {
+    console.error('Error updating royalty transaction:', err)
+    res.status(500).json({ error: err.message })
+  }
+})
+
 // Delete Royalty Transaction from Ledger
 router.delete('/royalty/transactions/:id', adminAuth, async (req, res) => {
   try {

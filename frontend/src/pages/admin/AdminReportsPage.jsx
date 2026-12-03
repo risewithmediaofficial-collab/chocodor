@@ -121,7 +121,7 @@ export default function AdminReportsPage() {
       <body>
         <h2>Choco D'or — Sales, Expenses & Product Profit Report (${fromDate || 'All Time'} to ${toDate || 'Present'})</h2>
         <table border="1" cellspacing="0" cellpadding="6">
-          <tr><th colspan="2" style="background:#FF6B00;color:#fff;">Executive Summary</th></tr>
+          <tr><th colspan="2" style="background:#5B2333;color:#fff;">Executive Summary</th></tr>
           <tr><td>Total Orders</td><td>${totalOrders}</td></tr>
           <tr><td>Total Revenue</td><td>${totalRevenue}</td></tr>
           <tr><td>Making Cost</td><td>${totalMakingCost}</td></tr>
@@ -325,10 +325,10 @@ export default function AdminReportsPage() {
 
           {/* ─── SELECTED PRODUCT PROFIT SPOTLIGHT ─── */}
           {selectedProductId && (
-            <div className="admin-card" style={{ borderColor: '#FF6B00', background: '#FFF7F2' }}>
+            <div className="admin-card" style={{ borderColor: '#5B2333', background: '#FBF3F5' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '10px' }}>
                 <div>
-                  <span style={{ fontSize: '11px', fontWeight: 700, color: '#C2410C', textTransform: 'uppercase' }}>Selected Product Breakdown</span>
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: '#5B2333', textTransform: 'uppercase' }}>Selected Product Breakdown</span>
                   <h3 style={{ margin: '2px 0 0', fontSize: '16px', fontWeight: 800, color: '#101828' }}>
                     {selectedProductSummary?.name || allProducts.find((p) => p.id === selectedProductId)?.name || 'Product'}
                   </h3>
@@ -347,7 +347,7 @@ export default function AdminReportsPage() {
                     ['Total Cost', formatPrice(selectedProductSummary.total_cost || 0)],
                     ['Product Profit', formatPrice(selectedProductSummary.profit || 0)],
                   ].map(([lbl, val]) => (
-                    <div key={lbl} style={{ background: '#FFFFFF', border: '1px solid #FED7AA', borderRadius: '10px', padding: '10px 12px' }}>
+                    <div key={lbl} style={{ background: '#FFFFFF', border: '1px solid #E6C5CE', borderRadius: '10px', padding: '10px 12px' }}>
                       <div style={{ fontSize: '11px', color: '#667085', fontWeight: 600 }}>{lbl}</div>
                       <div style={{ fontSize: '15px', fontWeight: 800, color: '#101828', marginTop: '2px' }}>{val}</div>
                     </div>
@@ -400,7 +400,7 @@ export default function AdminReportsPage() {
                         <tr
                           key={p.product_id || idx}
                           onClick={() => setSelectedProductId(isSelected ? '' : p.product_id)}
-                          style={{ cursor: 'pointer', background: isSelected ? '#FFF7F2' : undefined }}
+                          style={{ cursor: 'pointer', background: isSelected ? '#FBF3F5' : undefined }}
                         >
                           <td style={{ fontWeight: 700, color: '#667085' }}>#{idx + 1}</td>
                           <td><strong style={{ color: '#101828' }}>{p.name}</strong></td>

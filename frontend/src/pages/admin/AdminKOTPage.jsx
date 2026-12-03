@@ -301,7 +301,7 @@ export default function AdminKOTPage() {
                       <td>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', alignItems: 'flex-start' }}>
                           {kot.table_or_token_no && (
-                            <span style={{ fontSize: '11.5px', fontWeight: 900, padding: '2px 8px', borderRadius: '6px', background: '#FF6B00', color: '#FFFFFF' }}>
+                            <span style={{ fontSize: '11.5px', fontWeight: 900, padding: '2px 8px', borderRadius: '6px', background: '#5B2333', color: '#FFFFFF' }}>
                               🪑 {kot.table_or_token_no}
                             </span>
                           )}
@@ -464,7 +464,7 @@ export default function AdminKOTPage() {
                       <strong>{kot.customer_name} {kot.customer_mobile && `(${kot.customer_mobile})`}</strong>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         {kot.table_or_token_no && (
-                          <span style={{ fontSize: '11px', fontWeight: 900, padding: '2px 8px', borderRadius: '6px', background: '#FF6B00', color: '#FFFFFF' }}>
+                          <span style={{ fontSize: '11px', fontWeight: 900, padding: '2px 8px', borderRadius: '6px', background: '#5B2333', color: '#FFFFFF' }}>
                             🪑 {kot.table_or_token_no}
                           </span>
                         )}
