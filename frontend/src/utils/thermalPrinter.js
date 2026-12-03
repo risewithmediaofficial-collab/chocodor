@@ -36,16 +36,24 @@ export function getPrinterConfig() {
       mode: parsed.mode || 'browser', // 'browser' | 'tcp' | 'usb' | 'serial' | 'ble' | 'rawbt'
       tcpHost: parsed.tcpHost || CAYSN_CN811_DEFAULTS.tcpHost,
       tcpPort: Number(parsed.tcpPort || CAYSN_CN811_DEFAULTS.tcpPort),
+      paperWidth: parsed.paperWidth === '58mm' ? '58mm' : '80mm',
+      copies: Math.min(Math.max(1, Number(parsed.copies || 1)), 3),
+      autoPrintOnComplete: parsed.autoPrintOnComplete !== undefined ? Boolean(parsed.autoPrintOnComplete) : true,
       beep: parsed.beep !== undefined ? Boolean(parsed.beep) : true,
       openDrawer: Boolean(parsed.openDrawer),
+      footerNote: parsed.footerNote || "Thank You! Visit Again - Choco D'or",
     }
   } catch {
     return {
       mode: 'browser',
       tcpHost: CAYSN_CN811_DEFAULTS.tcpHost,
       tcpPort: CAYSN_CN811_DEFAULTS.tcpPort,
+      paperWidth: '80mm',
+      copies: 1,
+      autoPrintOnComplete: true,
       beep: true,
       openDrawer: false,
+      footerNote: "Thank You! Visit Again - Choco D'or",
     }
   }
 }
@@ -247,7 +255,7 @@ export function buildEscPosReceipt(invoiceData, options = {}) {
   if (Number(invoice.total_royalty_points || 0) > 0) {
     pushText(`+${invoice.total_royalty_points} Loyalty Points Earned!`)
   }
-  pushText("Thank You! Visit Again - Choco D'or")
+  pushText(cfg.footerNote || "Thank You! Visit Again - Choco D'or")
   pushText(`Helpline: ${storePhone}`)
   pushText('\n\n\n')
 
@@ -331,8 +339,12 @@ export async function printRawBytes(payload) {
 }
 
 export async function printInvoiceDirect(invoiceData) {
+  const cfg = getPrinterConfig()
   const payload = buildEscPosReceipt(invoiceData)
-  await printRawBytes(payload)
+  const copies = Math.min(Math.max(1, Number(cfg.copies || 1)), 3)
+  for (let c = 0; c < copies; c++) {
+    await printRawBytes(payload)
+  }
 }
 
 export async function testTcpPrinter(host, port = 9100) {

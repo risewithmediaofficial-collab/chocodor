@@ -1,5 +1,17 @@
 import { useState, useEffect } from 'react'
 import { apiRequest } from '../../api/client'
+import ThermalPrinterModal from '../../components/ThermalPrinterModal'
+import {
+  CAYSN_CN811_DEFAULTS,
+  connectBlePrinter,
+  connectThermalPrinter,
+  connectUsbPrinter,
+  getPlatformSupport,
+  getPrinterConfig,
+  isPrinterConnected,
+  savePrinterConfig,
+  testTcpPrinter,
+} from '../../utils/thermalPrinter'
 
 export default function AdminSettingsPage() {
   const [delivery, setDelivery] = useState({ standardCharge: 40, freeThreshold: 500, enabled: true })
@@ -15,6 +27,11 @@ export default function AdminSettingsPage() {
 
   const [loading, setLoading] = useState(true)
   const [savedMsg, setSavedMsg] = useState('')
+  const [printerConfig, setPrinterConfig] = useState(() => getPrinterConfig())
+  const [printerModalOpen, setPrinterModalOpen] = useState(false)
+  const [printerBusy, setPrinterBusy] = useState(false)
+  const [printerStatus, setPrinterStatus] = useState('')
+  const platform = getPlatformSupport()
 
   useEffect(() => {
     async function loadSettings() {
@@ -265,6 +282,266 @@ export default function AdminSettingsPage() {
           </button>
         </form>
       </div>
+
+      {/* 4. Thermal Printer & Receipt Settings (POSITEASY Style) */}
+      <div className="admin-card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
+          <div>
+            <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#101828', margin: 0 }}>
+              🖨️ Thermal Printer &amp; Receipt Settings ({CAYSN_CN811_DEFAULTS.model})
+            </h3>
+            <span style={{ fontSize: '11.5px', color: '#667085' }}>
+              Pair USB, Bluetooth BLE, Android RawBT, WiFi/LAN TCP (Port 9100), or iPad AirPrint
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <span
+              style={{
+                fontSize: '11px',
+                fontWeight: 800,
+                padding: '4px 10px',
+                borderRadius: '999px',
+                background: isPrinterConnected() ? '#ECFDF3' : '#FFF7ED',
+                color: isPrinterConnected() ? '#15803D' : '#C2410C',
+                border: isPrinterConnected() ? '1px solid #BBF7D0' : '1px solid #FED7AA',
+              }}
+            >
+              {isPrinterConnected() ? `● Active (${printerConfig.mode.toUpperCase()})` : '○ Browser / AirPrint'}
+            </span>
+            <button
+              type="button"
+              className="pos-action-pill pos-action-pill--primary"
+              onClick={() => setPrinterModalOpen(true)}
+            >
+              🔌 Pair / Setup Printer
+            </button>
+          </div>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            const next = savePrinterConfig(printerConfig)
+            setPrinterConfig(next)
+            setSavedMsg('✓ Thermal printer & receipt settings saved!')
+            setPrinterStatus('✓ Printer preferences saved.')
+          }}
+          style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
+        >
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}>
+            <div>
+              <label className="form-label">Connection Mode</label>
+              <select
+                className="form-input"
+                value={printerConfig.mode}
+                onChange={(e) => setPrinterConfig((p) => ({ ...p, mode: e.target.value }))}
+              >
+                <option value="browser">Browser 80mm / iPad AirPrint</option>
+                <option value="tcp">WiFi / LAN TCP (Port 9100)</option>
+                <option value="usb">USB Direct (WebUSB • Desktop / Android)</option>
+                <option value="serial">USB-Serial (WebSerial • Desktop)</option>
+                <option value="ble">Bluetooth BLE ({CAYSN_CN811_DEFAULTS.btName})</option>
+                <option value="rawbt">Android RawBT App (BT PIN 0000)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="form-label">Paper Width</label>
+              <select
+                className="form-input"
+                value={printerConfig.paperWidth}
+                onChange={(e) => setPrinterConfig((p) => ({ ...p, paperWidth: e.target.value }))}
+              >
+                <option value="80mm">80mm (48 chars / 576 dots)</option>
+                <option value="58mm">58mm (32 chars / 384 dots)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="form-label">Bill Copies</label>
+              <select
+                className="form-input"
+                value={printerConfig.copies}
+                onChange={(e) => setPrinterConfig((p) => ({ ...p, copies: Number(e.target.value) || 1 }))}
+              >
+                <option value={1}>1 Copy</option>
+                <option value={2}>2 Copies</option>
+                <option value={3}>3 Copies</option>
+              </select>
+            </div>
+          </div>
+
+          {printerConfig.mode === 'tcp' && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 110px auto', gap: '10px', alignItems: 'end' }}>
+              <div>
+                <label className="form-label">Printer IP / Hostname</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={printerConfig.tcpHost}
+                  onChange={(e) => setPrinterConfig((p) => ({ ...p, tcpHost: e.target.value }))}
+                  placeholder="192.168.1.100 or CN811-UEWB-49CC"
+                />
+              </div>
+              <div>
+                <label className="form-label">TCP Port</label>
+                <input
+                  type="number"
+                  className="form-input"
+                  value={printerConfig.tcpPort}
+                  onChange={(e) => setPrinterConfig((p) => ({ ...p, tcpPort: Number(e.target.value) || 9100 }))}
+                />
+              </div>
+              <button
+                type="button"
+                className="pos-action-pill"
+                disabled={printerBusy}
+                style={{ height: '40px' }}
+                onClick={async () => {
+                  setPrinterBusy(true)
+                  setPrinterStatus('')
+                  try {
+                    savePrinterConfig(printerConfig)
+                    const res = await testTcpPrinter(printerConfig.tcpHost, printerConfig.tcpPort)
+                    setPrinterStatus(`✓ ${res.message || 'Test slip printed!'}`)
+                  } catch (err) {
+                    setPrinterStatus(`✕ ${err.message}`)
+                  } finally {
+                    setPrinterBusy(false)
+                  }
+                }}
+              >
+                {printerBusy ? 'Testing...' : 'Test TCP Print'}
+              </button>
+            </div>
+          )}
+
+          {/* Quick Device Pairing Buttons */}
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {platform.hasWebUSB && (
+              <button
+                type="button"
+                className="pos-action-pill"
+                disabled={printerBusy}
+                onClick={async () => {
+                  setPrinterBusy(true)
+                  try {
+                    await connectUsbPrinter()
+                    setPrinterConfig(getPrinterConfig())
+                    setPrinterStatus('✓ Paired via WebUSB (CN811-UEWB)!')
+                  } catch (err) {
+                    setPrinterStatus(`✕ ${err.message}`)
+                  } finally {
+                    setPrinterBusy(false)
+                  }
+                }}
+              >
+                🔌 Pair USB (CN811)
+              </button>
+            )}
+            {platform.hasWebSerial && (
+              <button
+                type="button"
+                className="pos-action-pill"
+                disabled={printerBusy}
+                onClick={async () => {
+                  setPrinterBusy(true)
+                  try {
+                    await connectThermalPrinter()
+                    setPrinterConfig(getPrinterConfig())
+                    setPrinterStatus('✓ Paired via USB-Serial!')
+                  } catch (err) {
+                    setPrinterStatus(`✕ ${err.message}`)
+                  } finally {
+                    setPrinterBusy(false)
+                  }
+                }}
+              >
+                🔌 Pair Serial
+              </button>
+            )}
+            {platform.hasWebBluetooth && (
+              <button
+                type="button"
+                className="pos-action-pill"
+                disabled={printerBusy}
+                onClick={async () => {
+                  setPrinterBusy(true)
+                  try {
+                    await connectBlePrinter()
+                    setPrinterConfig(getPrinterConfig())
+                    setPrinterStatus(`✓ Paired Bluetooth BLE (${CAYSN_CN811_DEFAULTS.btName})!`)
+                  } catch (err) {
+                    setPrinterStatus(`✕ ${err.message}`)
+                  } finally {
+                    setPrinterBusy(false)
+                  }
+                }}
+              >
+                📶 Pair Bluetooth BLE
+              </button>
+            )}
+          </div>
+
+          {/* Toggles */}
+          <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '12.5px', fontWeight: 700, color: '#344054' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={Boolean(printerConfig.autoPrintOnComplete)}
+                onChange={(e) => setPrinterConfig((p) => ({ ...p, autoPrintOnComplete: e.target.checked }))}
+              />
+              Auto-Print on Completed &amp; Print
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={Boolean(printerConfig.beep)}
+                onChange={(e) => setPrinterConfig((p) => ({ ...p, beep: e.target.checked }))}
+              />
+              Beep on Print
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={Boolean(printerConfig.openDrawer)}
+                onChange={(e) => setPrinterConfig((p) => ({ ...p, openDrawer: e.target.checked }))}
+              />
+              Open Cash Drawer on Print
+            </label>
+          </div>
+
+          <div>
+            <label className="form-label">Receipt Footer Message</label>
+            <input
+              type="text"
+              className="form-input"
+              value={printerConfig.footerNote}
+              onChange={(e) => setPrinterConfig((p) => ({ ...p, footerNote: e.target.value }))}
+              placeholder="Thank You! Visit Again - Choco D'or"
+            />
+          </div>
+
+          {printerStatus && (
+            <div style={{ fontSize: '12px', fontWeight: 700, color: printerStatus.startsWith('✓') ? '#15803D' : '#DC2626' }}>
+              {printerStatus}
+            </div>
+          )}
+
+          <button type="submit" className="btn btn--gold btn--sm" style={{ alignSelf: 'flex-start', padding: '10px 20px' }}>
+            Save Printer Settings →
+          </button>
+        </form>
+      </div>
+
+      <ThermalPrinterModal
+        open={printerModalOpen}
+        onClose={() => setPrinterModalOpen(false)}
+        onConnected={(next) => {
+          setPrinterConfig(next)
+          setPrinterStatus(`✓ Active printer mode: ${next.mode.toUpperCase()}`)
+        }}
+      />
     </div>
   )
 }
