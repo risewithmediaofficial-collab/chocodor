@@ -67,33 +67,11 @@ export async function seedDefaultData() {
     })
   }
 
-  const staffCheck = await Admin.findOne({ email: 'pos@chocodor.com' })
-  if (!staffCheck) {
-    const passwordHash = bcrypt.hashSync('pos2026', 10)
-    await Admin.create({
-      id: 'staff-pos-1',
-      name: 'Billing Counter 1',
-      email: 'pos@chocodor.com',
-      password_hash: passwordHash,
-      role: 'BILLING_STAFF',
-      pin: '1111',
-      created_at: now,
-    })
-  }
-
-  const kitchenCheck = await Admin.findOne({ email: 'kitchen@chocodor.com' })
-  if (!kitchenCheck) {
-    const passwordHash = bcrypt.hashSync('kitchen2026', 10)
-    await Admin.create({
-      id: 'staff-kitchen-1',
-      name: 'Kitchen Display Station',
-      email: 'kitchen@chocodor.com',
-      password_hash: passwordHash,
-      role: 'KITCHEN_STAFF',
-      pin: '2222',
-      created_at: now,
-    })
-  }
+  // Remove legacy default Billing Counter 1 & Kitchen Display Station accounts
+  await Admin.deleteMany({
+    id: { $in: ['staff-pos-1', 'staff-kitchen-1'] },
+    email: { $in: ['pos@chocodor.com', 'kitchen@chocodor.com'] },
+  })
 
   // 3. Seed Categories
   const categoryCount = await Category.countDocuments()

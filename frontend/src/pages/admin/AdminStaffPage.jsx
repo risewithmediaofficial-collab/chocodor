@@ -136,14 +136,15 @@ export default function AdminStaffPage() {
   const [deactivatingStaff, setDeactivatingStaff] = useState(false)
 
   const deactivateStaff = (staff) => {
-    setConfirmStaff(staff)
+    setConfirmStaff({ staff, permanent: !staff.isActive })
   }
 
   const executeDeactivateStaff = async () => {
     if (!confirmStaff) return
     try {
       setDeactivatingStaff(true)
-      await apiRequest(`/admin/staff/${confirmStaff.id}`, { method: 'DELETE', isAdmin: true })
+      const q = confirmStaff.permanent ? '?permanent=1' : ''
+      await apiRequest(`/admin/staff/${confirmStaff.staff.id}${q}`, { method: 'DELETE', isAdmin: true })
       setConfirmStaff(null)
       await load()
     } catch (err) {
@@ -363,9 +364,13 @@ export default function AdminStaffPage() {
                           <button type="button" className="pos-action-pill" style={{ padding: '5px 10px', fontSize: '11.5px' }} onClick={() => editStaff(staff)}>
                             Edit
                           </button>
-                          {staff.isActive && (
+                          {staff.isActive ? (
                             <button type="button" className="pos-action-pill" style={{ padding: '5px 10px', fontSize: '11.5px', color: '#DC2626', borderColor: '#FECACA' }} onClick={() => deactivateStaff(staff)}>
                               Deactivate
+                            </button>
+                          ) : (
+                            <button type="button" className="pos-action-pill" style={{ padding: '5px 10px', fontSize: '11.5px', color: '#DC2626', borderColor: '#FECACA', background: '#FEF2F2' }} onClick={() => deactivateStaff(staff)}>
+                              Delete
                             </button>
                           )}
                         </div>
@@ -517,9 +522,15 @@ export default function AdminStaffPage() {
 
       <ConfirmModal
         open={Boolean(confirmStaff)}
-        title="Deactivate Staff"
-        message={confirmStaff ? `Deactivate ${confirmStaff.name}? They cannot login after this.` : ''}
-        confirmLabel="Deactivate"
+        title={confirmStaff?.permanent ? 'Delete Staff Permanently' : 'Deactivate Staff'}
+        message={
+          confirmStaff
+            ? confirmStaff.permanent
+              ? `Permanently delete ${confirmStaff.staff.name}?`
+              : `Deactivate ${confirmStaff.staff.name}? They cannot login after this.`
+            : ''
+        }
+        confirmLabel={confirmStaff?.permanent ? 'Delete' : 'Deactivate'}
         loading={deactivatingStaff}
         onCancel={() => setConfirmStaff(null)}
         onConfirm={executeDeactivateStaff}

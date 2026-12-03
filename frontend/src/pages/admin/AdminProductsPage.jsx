@@ -807,6 +807,15 @@ export default function AdminProductsPage() {
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
+
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="pos-action-pill pos-action-pill--primary"
+            style={{ padding: '8px 14px', fontSize: '12px', fontWeight: 800, whiteSpace: 'nowrap', marginLeft: 'auto' }}
+          >
+            + Add Product
+          </button>
         </div>
       </div>
 

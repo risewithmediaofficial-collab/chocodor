@@ -307,9 +307,14 @@ router.patch('/staff/:id', adminAuth, superAdminOnly, async (req, res) => {
 
 router.delete('/staff/:id', adminAuth, superAdminOnly, async (req, res) => {
   try {
-    if (req.params.id === req.admin.id) return res.status(400).json({ error: 'You cannot deactivate your own login' })
-    const staff = await Admin.findOneAndUpdate({ id: req.params.id }, { is_active: 0, updated_at: new Date().toISOString() })
-    if (!staff) return res.status(404).json({ error: 'Staff not found' })
+    if (req.params.id === req.admin.id) return res.status(400).json({ error: 'You cannot delete or deactivate your own login' })
+    const existing = await Admin.findOne({ id: req.params.id })
+    if (!existing) return res.status(404).json({ error: 'Staff not found' })
+    if (req.query.permanent === '1' || existing.is_active === 0) {
+      await Admin.deleteOne({ id: req.params.id })
+      return res.json({ success: true, deleted: true })
+    }
+    await Admin.updateOne({ id: req.params.id }, { is_active: 0, updated_at: new Date().toISOString() })
     res.json({ success: true })
   } catch (err) {
     res.status(500).json({ error: err.message })
