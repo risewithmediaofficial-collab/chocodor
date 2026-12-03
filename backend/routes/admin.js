@@ -1780,6 +1780,66 @@ async function syncProductMaterials(productId, makingMaterials, packingMaterials
   }
 }
 
+// Create & Delete Categories
+router.post('/categories', adminAuth, async (req, res) => {
+  try {
+    const rawName = String(req.body?.name || '').trim()
+    if (!rawName) return res.status(400).json({ error: 'Category name is required' })
+
+    const baseSlug = rawName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || `cat-${Date.now()}`
+
+    let slug = baseSlug
+    let suffix = 1
+    while (await Category.findOne({ slug }).lean()) {
+      slug = `${baseSlug}-${suffix++}`
+    }
+
+    const lastCat = await Category.findOne().sort({ sort_order: -1 }).lean()
+    const nextOrder = Number(lastCat?.sort_order || 0) + 1
+
+    const category = await Category.create({
+      id: `cat_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+      slug,
+      name: rawName,
+      color: String(req.body?.color || '#FFE8D6').trim(),
+      sort_order: nextOrder,
+      is_active: 1,
+    })
+
+    res.status(201).json({
+      success: true,
+      category: {
+        id: category.id,
+        slug: category.slug,
+        name: category.name,
+        color: category.color,
+        sortOrder: category.sort_order,
+        isActive: true,
+      },
+    })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
+router.delete('/categories/:id', adminAuth, async (req, res) => {
+  try {
+    const cat = await Category.findOne({ id: req.params.id }).lean()
+    if (!cat) return res.status(404).json({ error: 'Category not found' })
+    const usedCount = await Product.countDocuments({ category_id: cat.id })
+    if (usedCount > 0) {
+      return res.status(400).json({ error: `Cannot delete "${cat.name}" because ${usedCount} product(s) are assigned to it.` })
+    }
+    await Category.deleteOne({ id: cat.id })
+    res.json({ success: true })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
 // Reorder Categories (1, 2, 3...)
 router.put('/categories/reorder', adminAuth, async (req, res) => {
   try {

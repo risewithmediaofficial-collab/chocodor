@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { apiRequest } from '../../api/client'
 import { formatPrice } from '../../data/content'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import ConfirmModal from '../../components/ConfirmModal'
 
 import { PRODUCTS, CATEGORIES } from '../../data/products'
 
@@ -26,7 +27,13 @@ export default function AdminProductsPage() {
 
   // Product Modal State (Add or Edit)
   const [isModalOpen, setIsModalOpen] = useState(false)
-  useBodyScrollLock(isModalOpen)
+  const [catModalOpen, setCatModalOpen] = useState(false)
+  const [catNameInput, setCatNameInput] = useState('')
+  const [catColorInput, setCatColorInput] = useState('#FFE8D6')
+  const [catSaving, setCatSaving] = useState(false)
+  const [confirmCatDelete, setConfirmCatDelete] = useState(null)
+  const [deletingCat, setDeletingCat] = useState(false)
+  useBodyScrollLock(isModalOpen || catModalOpen)
   const [editingProduct, setEditingProduct] = useState(null) // null = create new
 
   // Form Fields
@@ -95,6 +102,54 @@ export default function AdminProductsPage() {
   useEffect(() => {
     loadData()
   }, [])
+
+  const handleCreateCategory = async (e) => {
+    e?.preventDefault()
+    const cleanName = catNameInput.trim()
+    if (!cleanName) return
+    try {
+      setCatSaving(true)
+      const res = await apiRequest('/admin/categories', {
+        method: 'POST',
+        isAdmin: true,
+        body: { name: cleanName, color: catColorInput },
+      })
+      if (res?.category) {
+        setCategoriesList((prev) => [...prev, res.category])
+        setFormCategoryId(res.category.id)
+      } else {
+        await loadData()
+      }
+      setCatNameInput('')
+      setCatModalOpen(false)
+      setSaveMsg(`✓ Category "${cleanName}" added!`)
+      setTimeout(() => setSaveMsg(''), 3000)
+    } catch (err) {
+      alert(`Failed to add category: ${err.message}`)
+    } finally {
+      setCatSaving(false)
+    }
+  }
+
+  const executeDeleteCategory = async () => {
+    if (!confirmCatDelete) return
+    try {
+      setDeletingCat(true)
+      await apiRequest(`/admin/categories/${confirmCatDelete.id}`, {
+        method: 'DELETE',
+        isAdmin: true,
+      })
+      setCategoriesList((prev) => prev.filter((c) => c.id !== confirmCatDelete.id))
+      if (categoryFilter === confirmCatDelete.name) setCategoryFilter('ALL')
+      setConfirmCatDelete(null)
+      setSaveMsg(`✓ Category "${confirmCatDelete.name}" deleted.`)
+      setTimeout(() => setSaveMsg(''), 2500)
+    } catch (err) {
+      alert(err.message)
+    } finally {
+      setDeletingCat(false)
+    }
+  }
 
   const reorderCategoriesList = async (nextList) => {
     const normalized = nextList.map((c, idx) => ({ ...c, sortOrder: idx + 1 }))
@@ -535,14 +590,27 @@ export default function AdminProductsPage() {
                 Tap a category to filter • Use ↑↓ or Serial # to reorder POS sidebar
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => setCategoryFilter('ALL')}
-              className={`btn btn--sm ${categoryFilter === 'ALL' ? 'btn--gold' : 'btn--outline'}`}
-              style={{ padding: '5px 12px', fontSize: '11px' }}
-            >
-              Show All Categories ({products.length})
-            </button>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setCatNameInput('')
+                  setCatModalOpen(true)
+                }}
+                className="pos-action-pill"
+                style={{ padding: '5px 12px', fontSize: '11px', background: '#FFF7ED', borderColor: '#FDBA74', color: '#C2410C', fontWeight: 800 }}
+              >
+                + Add Category
+              </button>
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('ALL')}
+                className={`btn btn--sm ${categoryFilter === 'ALL' ? 'btn--gold' : 'btn--outline'}`}
+                style={{ padding: '5px 12px', fontSize: '11px' }}
+              >
+                Show All Categories ({products.length})
+              </button>
+            </div>
           </div>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', maxHeight: '190px', overflowY: 'auto', paddingRight: '2px' }}>
             {categoriesList.map((cat, idx) => {
@@ -618,6 +686,16 @@ export default function AdminProductsPage() {
                   >
                     ↓
                   </button>
+                  {catCount === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmCatDelete(cat)}
+                      title="Delete unused category"
+                      style={{ border: '1px solid #FECACA', background: '#FEF2F2', color: '#DC2626', borderRadius: '6px', padding: '2px 6px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                    >
+                      ✕
+                    </button>
+                  )}
                 </div>
               )
             })}
@@ -887,7 +965,19 @@ export default function AdminProductsPage() {
                 </div>
 
                 <div>
-                  <label className="form-label">Category *</label>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <label className="form-label" style={{ margin: 0 }}>Category *</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCatNameInput('')
+                        setCatModalOpen(true)
+                      }}
+                      style={{ border: 'none', background: 'transparent', color: '#EA580C', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer', padding: 0 }}
+                    >
+                      + New Category
+                    </button>
+                  </div>
                   <select
                     value={formCategoryId}
                     onChange={(e) => setFormCategoryId(e.target.value)}
@@ -1338,6 +1428,70 @@ export default function AdminProductsPage() {
           </div>
         </div>
       )}
+
+      {/* Add Category Modal */}
+      {catModalOpen && (
+        <div className="pos-pay-overlay" style={{ zIndex: 420 }}>
+          <div className="pos-pay-modal" style={{ maxWidth: '400px', padding: '20px', display: 'grid', gap: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#101828' }}>
+                📂 Add New Category
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCatModalOpen(false)}
+                disabled={catSaving}
+                style={{ border: '1px solid #EAECF0', background: '#F9FAFB', borderRadius: '8px', width: '30px', height: '30px', cursor: 'pointer', fontWeight: 700 }}
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleCreateCategory} style={{ display: 'grid', gap: '12px' }}>
+              <div>
+                <label className="form-label">Category Name *</label>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  value={catNameInput}
+                  onChange={(e) => setCatNameInput(e.target.value)}
+                  placeholder="e.g. Milkshakes, Ice Creams, Combos"
+                  className="form-input"
+                />
+              </div>
+              <div>
+                <label className="form-label">Tag Color</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <input
+                    type="color"
+                    value={catColorInput}
+                    onChange={(e) => setCatColorInput(e.target.value)}
+                    style={{ width: '44px', height: '34px', border: '1px solid #D0D5DD', borderRadius: '8px', padding: '2px', cursor: 'pointer' }}
+                  />
+                  <span style={{ fontSize: '12px', color: '#667085' }}>{catColorInput}</span>
+                </div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button type="button" className="pos-action-pill" onClick={() => setCatModalOpen(false)} disabled={catSaving}>
+                  Cancel
+                </button>
+                <button type="submit" className="pos-action-pill pos-action-pill--primary" disabled={catSaving}>
+                  {catSaving ? 'Saving...' : 'Create Category'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <ConfirmModal
+        open={Boolean(confirmCatDelete)}
+        title="Delete Category"
+        message={confirmCatDelete ? `Delete empty category "${confirmCatDelete.name}"?` : ''}
+        loading={deletingCat}
+        onCancel={() => setConfirmCatDelete(null)}
+        onConfirm={executeDeleteCategory}
+      />
     </div>
   )
 }
