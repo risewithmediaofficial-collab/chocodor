@@ -346,12 +346,9 @@ export function buildEscPosKot(invoiceData, options = {}) {
 
   for (const item of invoice.items || []) {
     const qtyStr = `${Number(item.quantity || 1)}x`
-    const nameLines = wrapWords(item.product_name_snapshot || item.name || 'Item', lineWidth - 7)
+    const itemName = String(item.product_name_snapshot || item.name || 'Item').trim().slice(0, lineWidth - 5)
     bytes.push(ESC, 0x45, 0x01)
-    pushText(padRight(`${padRight(qtyStr, 6)}${nameLines[0] || 'Item'}`, lineWidth))
-    for (let i = 1; i < nameLines.length; i++) {
-      pushText(padRight(`${' '.repeat(6)}${nameLines[i]}`, lineWidth))
-    }
+    pushText(padRight(`${padRight(qtyStr, 5)}${itemName}`, lineWidth))
     bytes.push(ESC, 0x45, 0x00)
 
     if (Array.isArray(item.addons_snapshot) && item.addons_snapshot.length > 0) {
@@ -446,9 +443,9 @@ export function buildEscPosReceipt(invoiceData, options = {}, logoRaster = null)
   pushText(formatLine(new Date(invoice.created_at || Date.now()).toLocaleString(), typeOrTable, lineWidth))
   pushText('-'.repeat(lineWidth))
 
-  const itemCol = lineWidth === 32 ? 14 : 21
-  const qtyCol = lineWidth === 32 ? 4 : 4
-  const rateCol = lineWidth === 32 ? 6 : 8
+  const itemCol = lineWidth === 32 ? 16 : 27
+  const qtyCol = lineWidth === 32 ? 3 : 3
+  const rateCol = lineWidth === 32 ? 5 : 6
   const amtCol = lineWidth - itemCol - qtyCol - rateCol
 
   bytes.push(ESC, 0x45, 0x01)
@@ -457,14 +454,11 @@ export function buildEscPosReceipt(invoiceData, options = {}, logoRaster = null)
   pushText('-'.repeat(lineWidth))
 
   for (const item of invoice.items || []) {
-    const nameLines = wrapWords(item.product_name_snapshot || 'Item', itemCol - 1)
+    const singleLineName = String(item.product_name_snapshot || 'Item').trim().slice(0, itemCol - 1)
     const qty = String(item.quantity || 1)
     const rate = Number(item.unit_price_snapshot || 0).toFixed(0)
     const amt = Number(item.subtotal || 0).toFixed(2)
-    pushText(`${padRight(nameLines[0] || 'Item', itemCol)}${padLeft(qty, qtyCol)}${padLeft(rate, rateCol)}${padLeft(amt, amtCol)}`)
-    for (let i = 1; i < nameLines.length; i++) {
-      pushText(padRight(`  ${nameLines[i]}`, lineWidth))
-    }
+    pushText(`${padRight(singleLineName, itemCol)}${padLeft(qty, qtyCol)}${padLeft(rate, rateCol)}${padLeft(amt, amtCol)}`)
   }
 
   pushText('-'.repeat(lineWidth))

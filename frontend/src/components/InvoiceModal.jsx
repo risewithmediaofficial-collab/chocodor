@@ -206,21 +206,21 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
         </div>
       </div>
 
-      {/* Item Table (Full 100% Width) */}
+      {/* Item Table (Full 100% Width, 1-line item names) */}
       <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', margin: '3px 0', fontSize: '10.5px', color: '#000' }}>
         <thead>
           <tr style={{ borderBottom: '1px solid #000' }}>
-            <th style={{ padding: '2px 0', textAlign: 'left', width: '46%', fontWeight: 800, color: '#000' }}>ITEM</th>
-            <th style={{ padding: '2px 0', textAlign: 'center', width: '12%', fontWeight: 800, color: '#000' }}>QTY</th>
-            <th style={{ padding: '2px 0', textAlign: 'right', width: '18%', fontWeight: 800, color: '#000' }}>RATE</th>
-            <th style={{ padding: '2px 0', textAlign: 'right', width: '24%', fontWeight: 800, color: '#000' }}>AMT</th>
+            <th style={{ padding: '2px 0', textAlign: 'left', width: '52%', fontWeight: 800, color: '#000' }}>ITEM</th>
+            <th style={{ padding: '2px 0', textAlign: 'center', width: '10%', fontWeight: 800, color: '#000' }}>QTY</th>
+            <th style={{ padding: '2px 0', textAlign: 'right', width: '16%', fontWeight: 800, color: '#000' }}>RATE</th>
+            <th style={{ padding: '2px 0', textAlign: 'right', width: '22%', fontWeight: 800, color: '#000' }}>AMT</th>
           </tr>
         </thead>
         <tbody>
           {invoice.items?.map((item, itemIdx) => (
             <tr key={itemIdx} style={{ verticalAlign: 'top' }}>
-              <td style={{ padding: '2px 2px 1px 0', wordBreak: 'break-word' }}>
-                <div style={{ fontWeight: 700, color: '#000' }}>{item.product_name_snapshot || item.name}</div>
+              <td style={{ padding: '2px 4px 1px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <span style={{ fontWeight: 700, color: '#000' }}>{item.product_name_snapshot || item.name}</span>
               </td>
               <td style={{ padding: '2px 0 1px', textAlign: 'center', fontWeight: 700, color: '#000' }}>
                 {item.quantity}
@@ -492,7 +492,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
                           <td style={{ padding: '3px 0', fontWeight: 900, fontSize: '13px', color: '#000' }}>
                             {item.quantity}x
                           </td>
-                          <td style={{ padding: '3px 0', fontWeight: 800, fontSize: '12px', color: '#000', wordBreak: 'break-word' }}>
+                          <td style={{ padding: '3px 0', fontWeight: 800, fontSize: '12px', color: '#000', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             <div>{item.product_name_snapshot || item.name}</div>
                             {addonsText && (
                               <div style={{ fontSize: '10px', fontWeight: 700, marginTop: '1px' }}>
