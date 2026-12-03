@@ -3,7 +3,7 @@ import { apiRequest } from '../api/client'
 import { formatPrice } from '../data/content'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { printElement } from '../utils/printHelper'
-import { isPrinterConnected, printInvoiceDirect } from '../utils/thermalPrinter'
+import { getPrinterConfig, isPrinterConnected, printInvoiceDirect } from '../utils/thermalPrinter'
 import ThermalPrinterModal from './ThermalPrinterModal'
 import logoImg from '../assets/logo.jpg'
 
@@ -14,6 +14,13 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
   const [printLayout, setPrintLayout] = useState('thermal') // 'thermal' | 'a4'
   const [printerConnected, setPrinterConnected] = useState(() => isPrinterConnected())
   const [printerModalOpen, setPrinterModalOpen] = useState(false)
+  const [printerCfg, setPrinterCfg] = useState(() => getPrinterConfig())
+
+  useEffect(() => {
+    const syncCfg = () => setPrinterCfg(getPrinterConfig())
+    window.addEventListener('chocodor:printer-config-changed', syncCfg)
+    return () => window.removeEventListener('chocodor:printer-config-changed', syncCfg)
+  }, [])
 
   // Close on Escape key
   useEffect(() => {
@@ -21,7 +28,205 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
       if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    const orderTypeLabel = (invoice.order_type || 'DINE_IN').replace(/_/g, ' ')
+  const tableOrTokenLabel = invoice.table_or_token_no || ''
+  const showKot = printLayout === 'thermal' && Boolean(printerCfg.printKotFirst)
+  const billCopies =
+    printLayout === 'thermal' && printerCfg.printMerchantCopy
+      ? ['CUSTOMER COPY', 'MERCHANT COPY']
+      : [null]
+
+  const renderBillCopy = (copyLabel, idx) => (
+    <div
+      key={copyLabel || idx}
+      className="thermal-ticket"
+      style={{
+        width: '100%',
+        marginTop: idx > 0 || showKot ? '14px' : '0',
+        paddingTop: idx > 0 || showKot ? '12px' : '0',
+        borderTop: idx > 0 || showKot ? '2px dashed rgba(61,37,30,0.28)' : 'none',
+      }}
+    >
+      {/* Header Section (Centered) */}
+      <div style={{ textAlign: 'center', marginBottom: '6px', width: '100%' }}>
+        <img
+          src={logoImg}
+          alt="Logo"
+          style={{
+            width: '42px',
+            height: '42px',
+            margin: '0 auto 4px',
+            borderRadius: '6px',
+            objectFit: 'cover',
+            display: 'block',
+            filter: 'contrast(140%) grayscale(100%)',
+          }}
+        />
+
+        <div style={{ fontWeight: 900, fontSize: '14px', letterSpacing: '0.04em', textTransform: 'uppercase', color: '#000' }}>
+          {business.name || "Choco D'or"}
+        </div>
+        <div style={{ fontSize: '9.5px', color: '#000', width: '100%', margin: '2px auto 0', lineHeight: 1.2, textAlign: 'center' }}>
+          {storeAddress}
+        </div>
+        <div style={{ fontSize: '9.5px', color: '#000', marginTop: '1px' }}>
+          Ph: {storePhone}
+        </div>
+        {Boolean(business.enableGst) && (
+          <div style={{ fontSize: '9px', color: '#000' }}>
+            GSTIN: {storeGst}
+          </div>
+        )}
+        <div style={{ fontSize: '9px', color: '#000' }}>
+          FSSAI: {storeFssai}
+        </div>
+        <div style={{ fontWeight: 900, fontSize: '11px', marginTop: '3px', letterSpacing: '0.05em', color: '#000' }}>
+          *** TAX INVOICE ***
+        </div>
+        {copyLabel && (
+          <div style={{ fontWeight: 900, fontSize: '10px', marginTop: '2px', letterSpacing: '0.06em', color: '#000' }}>
+            [ {copyLabel} ]
+          </div>
+        )}
+      </div>
+
+      {/* Customer & Bill Identifier Details (Justified) */}
+      <div style={{ borderTop: '1px dashed #000', borderBottom: '1px dashed #000', padding: '4px 0', margin: '4px 0', fontSize: '10.5px', color: '#000', width: '100%' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, gap: '6px' }}>
+          <span style={{ textTransform: 'uppercase' }}>{invoice.customer_name || 'WALK-IN GUEST'}</span>
+          <span>{invoice.customer_mobile || ''}</span>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px', gap: '6px' }}>
+          <span style={{ fontWeight: 800 }}>Inv: {invoice.invoice_number}</span>
+          <span>{totalItemsCount} Qty</span>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px', gap: '6px' }}>
+          <span>
+            {new Date(invoice.created_at).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}{' '}
+            {new Date(invoice.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </span>
+          <span style={{ fontWeight: 800 }}>
+            {tableOrTokenLabel ? `${tableOrTokenLabel} (${orderTypeLabel})` : orderTypeLabel}
+          </span>
+        </div>
+      </div>
+
+      {/* Item Table (Full 100% Width) */}
+      <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', margin: '3px 0', fontSize: '10.5px', color: '#000' }}>
+        <thead>
+          <tr style={{ borderBottom: '1px solid #000' }}>
+            <th style={{ padding: '2px 0', textAlign: 'left', width: '46%', fontWeight: 800, color: '#000' }}>ITEM</th>
+            <th style={{ padding: '2px 0', textAlign: 'center', width: '12%', fontWeight: 800, color: '#000' }}>QTY</th>
+            <th style={{ padding: '2px 0', textAlign: 'right', width: '18%', fontWeight: 800, color: '#000' }}>RATE</th>
+            <th style={{ padding: '2px 0', textAlign: 'right', width: '24%', fontWeight: 800, color: '#000' }}>AMT</th>
+          </tr>
+        </thead>
+        <tbody>
+          {invoice.items?.map((item, itemIdx) => (
+            <tr key={itemIdx} style={{ verticalAlign: 'top' }}>
+              <td style={{ padding: '2px 2px 1px 0', wordBreak: 'break-word' }}>
+                <div style={{ fontWeight: 700, color: '#000' }}>{item.product_name_snapshot || item.name}</div>
+              </td>
+              <td style={{ padding: '2px 0 1px', textAlign: 'center', fontWeight: 700, color: '#000' }}>
+                {item.quantity}
+              </td>
+              <td style={{ padding: '2px 0 1px', textAlign: 'right', color: '#000' }}>
+                {Number(item.unit_price_snapshot || item.price || 0).toFixed(0)}
+              </td>
+              <td style={{ padding: '2px 0 1px', textAlign: 'right', fontWeight: 800, color: '#000' }}>
+                {Number((item.unit_price_snapshot || item.price || 0) * item.quantity).toFixed(2)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {/* Subtotal and Tax Breakdown */}
+      <div style={{ borderTop: '1px solid #000', paddingTop: '4px', fontSize: '10.5px', color: '#000', width: '100%' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px' }}>
+          <span>Sub Total</span>
+          <span>₹ {Number(taxableSubtotal).toFixed(2)}</span>
+        </div>
+
+        {Boolean(business.enableGst) && (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000' }}>
+              <span>CGST 2.5%</span>
+              <span>₹ {cgstAmount.toFixed(2)}</span>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000' }}>
+              <span>SGST 2.5%</span>
+              <span>₹ {sgstAmount.toFixed(2)}</span>
+            </div>
+          </>
+        )}
+
+        {invoice.delivery_charge > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px' }}>
+            <span>Delivery</span>
+            <span>₹ {Number(invoice.delivery_charge).toFixed(2)}</span>
+          </div>
+        )}
+
+        {invoice.first_order_discount > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000', fontWeight: 700 }}>
+            <span>Discount</span>
+            <span>−₹ {Number(invoice.first_order_discount).toFixed(2)}</span>
+          </div>
+        )}
+
+        {invoice.reward_discount > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000', fontWeight: 700 }}>
+            <span>Reward Disc</span>
+            <span>−₹ {Number(invoice.reward_discount).toFixed(2)}</span>
+          </div>
+        )}
+
+        {/* Bill Total Rounded (Prominent) */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '3px', paddingTop: '3px', borderTop: '1px solid #000', borderBottom: '1px solid #000', fontSize: '13px', fontWeight: 900, color: '#000' }}>
+          <span>TOTAL (ROUNDED)</span>
+          <span style={{ fontSize: '15px' }}>₹ {roundedTotal.toFixed(2)}</span>
+        </div>
+      </div>
+
+      {/* Payment Summary */}
+      <div style={{ marginTop: '3px', paddingTop: '2px', fontSize: '10.5px', color: '#000', width: '100%' }}>
+        {invoice.payment_method === 'SPLIT' && Array.isArray(invoice.payment_breakdown) ? (
+          invoice.payment_breakdown.map((part) => (
+            <div key={part.method} style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span>Paid ({part.method}):</span>
+              <span>₹ {Number(part.amount || 0).toFixed(2)}</span>
+            </div>
+          ))
+        ) : (
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>Paid ({invoice.payment_method || 'UPI'}):</span>
+            <span>₹ {roundedTotal.toFixed(2)}</span>
+          </div>
+        )}
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1px' }}>
+          <span>Change Due:</span>
+          <span>₹ 0.00</span>
+        </div>
+      </div>
+
+      {/* Loyalty and Hospitality Note (Centered) */}
+      <div style={{ marginTop: '6px', paddingTop: '4px', borderTop: '1px dashed #000', textAlign: 'center', fontSize: '9.5px', color: '#000', lineHeight: 1.25 }}>
+        <div style={{ fontWeight: 800, color: '#000' }}>
+          👑 +{invoice.royalty_points_earned || 0} Loyalty Points Earned!
+        </div>
+        <div style={{ marginTop: '1px', color: '#000' }}>
+          Thank You! Visit Again — Choco D&apos;or
+        </div>
+        <div style={{ fontSize: '8.5px', color: '#000', marginTop: '2px' }}>
+          Helpline: {storePhone}
+        </div>
+      </div>
+    </div>
+  )
+
+  return () => window.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
   useEffect(() => {
@@ -70,11 +275,407 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
       }
       printElement('printable-invoice', `Invoice_${invoiceData.invoice.invoice_number || 'ChocoDor'}`, printLayout)
     }, 350)
-    return () => clearTimeout(timer)
+    const orderTypeLabel = (invoice.order_type || 'DINE_IN').replace(/_/g, ' ')
+  const tableOrTokenLabel = invoice.table_or_token_no || ''
+  const showKot = printLayout === 'thermal' && Boolean(printerCfg.printKotFirst)
+  const billCopies =
+    printLayout === 'thermal' && printerCfg.printMerchantCopy
+      ? ['CUSTOMER COPY', 'MERCHANT COPY']
+      : [null]
+
+  const renderBillCopy = (copyLabel, idx) => (
+    <div
+      key={copyLabel || idx}
+      className="thermal-ticket"
+      style={{
+        width: '100%',
+        marginTop: idx > 0 || showKot ? '14px' : '0',
+        paddingTop: idx > 0 || showKot ? '12px' : '0',
+        borderTop: idx > 0 || showKot ? '2px dashed rgba(61,37,30,0.28)' : 'none',
+      }}
+    >
+      {/* Header Section (Centered) */}
+      <div style={{ textAlign: 'center', marginBottom: '6px', width: '100%' }}>
+        <img
+          src={logoImg}
+          alt="Logo"
+          style={{
+            width: '42px',
+            height: '42px',
+            margin: '0 auto 4px',
+            borderRadius: '6px',
+            objectFit: 'cover',
+            display: 'block',
+            filter: 'contrast(140%) grayscale(100%)',
+          }}
+        />
+
+        <div style={{ fontWeight: 900, fontSize: '14px', letterSpacing: '0.04em', textTransform: 'uppercase', color: '#000' }}>
+          {business.name || "Choco D'or"}
+        </div>
+        <div style={{ fontSize: '9.5px', color: '#000', width: '100%', margin: '2px auto 0', lineHeight: 1.2, textAlign: 'center' }}>
+          {storeAddress}
+        </div>
+        <div style={{ fontSize: '9.5px', color: '#000', marginTop: '1px' }}>
+          Ph: {storePhone}
+        </div>
+        {Boolean(business.enableGst) && (
+          <div style={{ fontSize: '9px', color: '#000' }}>
+            GSTIN: {storeGst}
+          </div>
+        )}
+        <div style={{ fontSize: '9px', color: '#000' }}>
+          FSSAI: {storeFssai}
+        </div>
+        <div style={{ fontWeight: 900, fontSize: '11px', marginTop: '3px', letterSpacing: '0.05em', color: '#000' }}>
+          *** TAX INVOICE ***
+        </div>
+        {copyLabel && (
+          <div style={{ fontWeight: 900, fontSize: '10px', marginTop: '2px', letterSpacing: '0.06em', color: '#000' }}>
+            [ {copyLabel} ]
+          </div>
+        )}
+      </div>
+
+      {/* Customer & Bill Identifier Details (Justified) */}
+      <div style={{ borderTop: '1px dashed #000', borderBottom: '1px dashed #000', padding: '4px 0', margin: '4px 0', fontSize: '10.5px', color: '#000', width: '100%' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, gap: '6px' }}>
+          <span style={{ textTransform: 'uppercase' }}>{invoice.customer_name || 'WALK-IN GUEST'}</span>
+          <span>{invoice.customer_mobile || ''}</span>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px', gap: '6px' }}>
+          <span style={{ fontWeight: 800 }}>Inv: {invoice.invoice_number}</span>
+          <span>{totalItemsCount} Qty</span>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px', gap: '6px' }}>
+          <span>
+            {new Date(invoice.created_at).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}{' '}
+            {new Date(invoice.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </span>
+          <span style={{ fontWeight: 800 }}>
+            {tableOrTokenLabel ? `${tableOrTokenLabel} (${orderTypeLabel})` : orderTypeLabel}
+          </span>
+        </div>
+      </div>
+
+      {/* Item Table (Full 100% Width) */}
+      <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', margin: '3px 0', fontSize: '10.5px', color: '#000' }}>
+        <thead>
+          <tr style={{ borderBottom: '1px solid #000' }}>
+            <th style={{ padding: '2px 0', textAlign: 'left', width: '46%', fontWeight: 800, color: '#000' }}>ITEM</th>
+            <th style={{ padding: '2px 0', textAlign: 'center', width: '12%', fontWeight: 800, color: '#000' }}>QTY</th>
+            <th style={{ padding: '2px 0', textAlign: 'right', width: '18%', fontWeight: 800, color: '#000' }}>RATE</th>
+            <th style={{ padding: '2px 0', textAlign: 'right', width: '24%', fontWeight: 800, color: '#000' }}>AMT</th>
+          </tr>
+        </thead>
+        <tbody>
+          {invoice.items?.map((item, itemIdx) => (
+            <tr key={itemIdx} style={{ verticalAlign: 'top' }}>
+              <td style={{ padding: '2px 2px 1px 0', wordBreak: 'break-word' }}>
+                <div style={{ fontWeight: 700, color: '#000' }}>{item.product_name_snapshot || item.name}</div>
+              </td>
+              <td style={{ padding: '2px 0 1px', textAlign: 'center', fontWeight: 700, color: '#000' }}>
+                {item.quantity}
+              </td>
+              <td style={{ padding: '2px 0 1px', textAlign: 'right', color: '#000' }}>
+                {Number(item.unit_price_snapshot || item.price || 0).toFixed(0)}
+              </td>
+              <td style={{ padding: '2px 0 1px', textAlign: 'right', fontWeight: 800, color: '#000' }}>
+                {Number((item.unit_price_snapshot || item.price || 0) * item.quantity).toFixed(2)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {/* Subtotal and Tax Breakdown */}
+      <div style={{ borderTop: '1px solid #000', paddingTop: '4px', fontSize: '10.5px', color: '#000', width: '100%' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px' }}>
+          <span>Sub Total</span>
+          <span>₹ {Number(taxableSubtotal).toFixed(2)}</span>
+        </div>
+
+        {Boolean(business.enableGst) && (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000' }}>
+              <span>CGST 2.5%</span>
+              <span>₹ {cgstAmount.toFixed(2)}</span>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000' }}>
+              <span>SGST 2.5%</span>
+              <span>₹ {sgstAmount.toFixed(2)}</span>
+            </div>
+          </>
+        )}
+
+        {invoice.delivery_charge > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px' }}>
+            <span>Delivery</span>
+            <span>₹ {Number(invoice.delivery_charge).toFixed(2)}</span>
+          </div>
+        )}
+
+        {invoice.first_order_discount > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000', fontWeight: 700 }}>
+            <span>Discount</span>
+            <span>−₹ {Number(invoice.first_order_discount).toFixed(2)}</span>
+          </div>
+        )}
+
+        {invoice.reward_discount > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000', fontWeight: 700 }}>
+            <span>Reward Disc</span>
+            <span>−₹ {Number(invoice.reward_discount).toFixed(2)}</span>
+          </div>
+        )}
+
+        {/* Bill Total Rounded (Prominent) */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '3px', paddingTop: '3px', borderTop: '1px solid #000', borderBottom: '1px solid #000', fontSize: '13px', fontWeight: 900, color: '#000' }}>
+          <span>TOTAL (ROUNDED)</span>
+          <span style={{ fontSize: '15px' }}>₹ {roundedTotal.toFixed(2)}</span>
+        </div>
+      </div>
+
+      {/* Payment Summary */}
+      <div style={{ marginTop: '3px', paddingTop: '2px', fontSize: '10.5px', color: '#000', width: '100%' }}>
+        {invoice.payment_method === 'SPLIT' && Array.isArray(invoice.payment_breakdown) ? (
+          invoice.payment_breakdown.map((part) => (
+            <div key={part.method} style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span>Paid ({part.method}):</span>
+              <span>₹ {Number(part.amount || 0).toFixed(2)}</span>
+            </div>
+          ))
+        ) : (
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>Paid ({invoice.payment_method || 'UPI'}):</span>
+            <span>₹ {roundedTotal.toFixed(2)}</span>
+          </div>
+        )}
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1px' }}>
+          <span>Change Due:</span>
+          <span>₹ 0.00</span>
+        </div>
+      </div>
+
+      {/* Loyalty and Hospitality Note (Centered) */}
+      <div style={{ marginTop: '6px', paddingTop: '4px', borderTop: '1px dashed #000', textAlign: 'center', fontSize: '9.5px', color: '#000', lineHeight: 1.25 }}>
+        <div style={{ fontWeight: 800, color: '#000' }}>
+          👑 +{invoice.royalty_points_earned || 0} Loyalty Points Earned!
+        </div>
+        <div style={{ marginTop: '1px', color: '#000' }}>
+          Thank You! Visit Again — Choco D&apos;or
+        </div>
+        <div style={{ fontSize: '8.5px', color: '#000', marginTop: '2px' }}>
+          Helpline: {storePhone}
+        </div>
+      </div>
+    </div>
+  )
+
+  return () => clearTimeout(timer)
   }, [autoPrint, loading, invoiceData, printLayout, onClose])
 
   if (loading) {
-    return (
+    const orderTypeLabel = (invoice.order_type || 'DINE_IN').replace(/_/g, ' ')
+  const tableOrTokenLabel = invoice.table_or_token_no || ''
+  const showKot = printLayout === 'thermal' && Boolean(printerCfg.printKotFirst)
+  const billCopies =
+    printLayout === 'thermal' && printerCfg.printMerchantCopy
+      ? ['CUSTOMER COPY', 'MERCHANT COPY']
+      : [null]
+
+  const renderBillCopy = (copyLabel, idx) => (
+    <div
+      key={copyLabel || idx}
+      className="thermal-ticket"
+      style={{
+        width: '100%',
+        marginTop: idx > 0 || showKot ? '14px' : '0',
+        paddingTop: idx > 0 || showKot ? '12px' : '0',
+        borderTop: idx > 0 || showKot ? '2px dashed rgba(61,37,30,0.28)' : 'none',
+      }}
+    >
+      {/* Header Section (Centered) */}
+      <div style={{ textAlign: 'center', marginBottom: '6px', width: '100%' }}>
+        <img
+          src={logoImg}
+          alt="Logo"
+          style={{
+            width: '42px',
+            height: '42px',
+            margin: '0 auto 4px',
+            borderRadius: '6px',
+            objectFit: 'cover',
+            display: 'block',
+            filter: 'contrast(140%) grayscale(100%)',
+          }}
+        />
+
+        <div style={{ fontWeight: 900, fontSize: '14px', letterSpacing: '0.04em', textTransform: 'uppercase', color: '#000' }}>
+          {business.name || "Choco D'or"}
+        </div>
+        <div style={{ fontSize: '9.5px', color: '#000', width: '100%', margin: '2px auto 0', lineHeight: 1.2, textAlign: 'center' }}>
+          {storeAddress}
+        </div>
+        <div style={{ fontSize: '9.5px', color: '#000', marginTop: '1px' }}>
+          Ph: {storePhone}
+        </div>
+        {Boolean(business.enableGst) && (
+          <div style={{ fontSize: '9px', color: '#000' }}>
+            GSTIN: {storeGst}
+          </div>
+        )}
+        <div style={{ fontSize: '9px', color: '#000' }}>
+          FSSAI: {storeFssai}
+        </div>
+        <div style={{ fontWeight: 900, fontSize: '11px', marginTop: '3px', letterSpacing: '0.05em', color: '#000' }}>
+          *** TAX INVOICE ***
+        </div>
+        {copyLabel && (
+          <div style={{ fontWeight: 900, fontSize: '10px', marginTop: '2px', letterSpacing: '0.06em', color: '#000' }}>
+            [ {copyLabel} ]
+          </div>
+        )}
+      </div>
+
+      {/* Customer & Bill Identifier Details (Justified) */}
+      <div style={{ borderTop: '1px dashed #000', borderBottom: '1px dashed #000', padding: '4px 0', margin: '4px 0', fontSize: '10.5px', color: '#000', width: '100%' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, gap: '6px' }}>
+          <span style={{ textTransform: 'uppercase' }}>{invoice.customer_name || 'WALK-IN GUEST'}</span>
+          <span>{invoice.customer_mobile || ''}</span>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px', gap: '6px' }}>
+          <span style={{ fontWeight: 800 }}>Inv: {invoice.invoice_number}</span>
+          <span>{totalItemsCount} Qty</span>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px', gap: '6px' }}>
+          <span>
+            {new Date(invoice.created_at).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}{' '}
+            {new Date(invoice.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </span>
+          <span style={{ fontWeight: 800 }}>
+            {tableOrTokenLabel ? `${tableOrTokenLabel} (${orderTypeLabel})` : orderTypeLabel}
+          </span>
+        </div>
+      </div>
+
+      {/* Item Table (Full 100% Width) */}
+      <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', margin: '3px 0', fontSize: '10.5px', color: '#000' }}>
+        <thead>
+          <tr style={{ borderBottom: '1px solid #000' }}>
+            <th style={{ padding: '2px 0', textAlign: 'left', width: '46%', fontWeight: 800, color: '#000' }}>ITEM</th>
+            <th style={{ padding: '2px 0', textAlign: 'center', width: '12%', fontWeight: 800, color: '#000' }}>QTY</th>
+            <th style={{ padding: '2px 0', textAlign: 'right', width: '18%', fontWeight: 800, color: '#000' }}>RATE</th>
+            <th style={{ padding: '2px 0', textAlign: 'right', width: '24%', fontWeight: 800, color: '#000' }}>AMT</th>
+          </tr>
+        </thead>
+        <tbody>
+          {invoice.items?.map((item, itemIdx) => (
+            <tr key={itemIdx} style={{ verticalAlign: 'top' }}>
+              <td style={{ padding: '2px 2px 1px 0', wordBreak: 'break-word' }}>
+                <div style={{ fontWeight: 700, color: '#000' }}>{item.product_name_snapshot || item.name}</div>
+              </td>
+              <td style={{ padding: '2px 0 1px', textAlign: 'center', fontWeight: 700, color: '#000' }}>
+                {item.quantity}
+              </td>
+              <td style={{ padding: '2px 0 1px', textAlign: 'right', color: '#000' }}>
+                {Number(item.unit_price_snapshot || item.price || 0).toFixed(0)}
+              </td>
+              <td style={{ padding: '2px 0 1px', textAlign: 'right', fontWeight: 800, color: '#000' }}>
+                {Number((item.unit_price_snapshot || item.price || 0) * item.quantity).toFixed(2)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {/* Subtotal and Tax Breakdown */}
+      <div style={{ borderTop: '1px solid #000', paddingTop: '4px', fontSize: '10.5px', color: '#000', width: '100%' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px' }}>
+          <span>Sub Total</span>
+          <span>₹ {Number(taxableSubtotal).toFixed(2)}</span>
+        </div>
+
+        {Boolean(business.enableGst) && (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000' }}>
+              <span>CGST 2.5%</span>
+              <span>₹ {cgstAmount.toFixed(2)}</span>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000' }}>
+              <span>SGST 2.5%</span>
+              <span>₹ {sgstAmount.toFixed(2)}</span>
+            </div>
+          </>
+        )}
+
+        {invoice.delivery_charge > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px' }}>
+            <span>Delivery</span>
+            <span>₹ {Number(invoice.delivery_charge).toFixed(2)}</span>
+          </div>
+        )}
+
+        {invoice.first_order_discount > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000', fontWeight: 700 }}>
+            <span>Discount</span>
+            <span>−₹ {Number(invoice.first_order_discount).toFixed(2)}</span>
+          </div>
+        )}
+
+        {invoice.reward_discount > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000', fontWeight: 700 }}>
+            <span>Reward Disc</span>
+            <span>−₹ {Number(invoice.reward_discount).toFixed(2)}</span>
+          </div>
+        )}
+
+        {/* Bill Total Rounded (Prominent) */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '3px', paddingTop: '3px', borderTop: '1px solid #000', borderBottom: '1px solid #000', fontSize: '13px', fontWeight: 900, color: '#000' }}>
+          <span>TOTAL (ROUNDED)</span>
+          <span style={{ fontSize: '15px' }}>₹ {roundedTotal.toFixed(2)}</span>
+        </div>
+      </div>
+
+      {/* Payment Summary */}
+      <div style={{ marginTop: '3px', paddingTop: '2px', fontSize: '10.5px', color: '#000', width: '100%' }}>
+        {invoice.payment_method === 'SPLIT' && Array.isArray(invoice.payment_breakdown) ? (
+          invoice.payment_breakdown.map((part) => (
+            <div key={part.method} style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span>Paid ({part.method}):</span>
+              <span>₹ {Number(part.amount || 0).toFixed(2)}</span>
+            </div>
+          ))
+        ) : (
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>Paid ({invoice.payment_method || 'UPI'}):</span>
+            <span>₹ {roundedTotal.toFixed(2)}</span>
+          </div>
+        )}
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1px' }}>
+          <span>Change Due:</span>
+          <span>₹ 0.00</span>
+        </div>
+      </div>
+
+      {/* Loyalty and Hospitality Note (Centered) */}
+      <div style={{ marginTop: '6px', paddingTop: '4px', borderTop: '1px dashed #000', textAlign: 'center', fontSize: '9.5px', color: '#000', lineHeight: 1.25 }}>
+        <div style={{ fontWeight: 800, color: '#000' }}>
+          👑 +{invoice.royalty_points_earned || 0} Loyalty Points Earned!
+        </div>
+        <div style={{ marginTop: '1px', color: '#000' }}>
+          Thank You! Visit Again — Choco D&apos;or
+        </div>
+        <div style={{ fontSize: '8.5px', color: '#000', marginTop: '2px' }}>
+          Helpline: {storePhone}
+        </div>
+      </div>
+    </div>
+  )
+
+  return (
       <div className="cart-drawer-overlay">
         <div className="product-modal" style={{ maxWidth: '440px', padding: '40px', textAlign: 'center', background: '#FFFFFF', borderRadius: '20px' }}>
           Loading bill details...
@@ -84,7 +685,205 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
   }
 
   if (!invoiceData || !invoiceData.invoice) {
-    return (
+    const orderTypeLabel = (invoice.order_type || 'DINE_IN').replace(/_/g, ' ')
+  const tableOrTokenLabel = invoice.table_or_token_no || ''
+  const showKot = printLayout === 'thermal' && Boolean(printerCfg.printKotFirst)
+  const billCopies =
+    printLayout === 'thermal' && printerCfg.printMerchantCopy
+      ? ['CUSTOMER COPY', 'MERCHANT COPY']
+      : [null]
+
+  const renderBillCopy = (copyLabel, idx) => (
+    <div
+      key={copyLabel || idx}
+      className="thermal-ticket"
+      style={{
+        width: '100%',
+        marginTop: idx > 0 || showKot ? '14px' : '0',
+        paddingTop: idx > 0 || showKot ? '12px' : '0',
+        borderTop: idx > 0 || showKot ? '2px dashed rgba(61,37,30,0.28)' : 'none',
+      }}
+    >
+      {/* Header Section (Centered) */}
+      <div style={{ textAlign: 'center', marginBottom: '6px', width: '100%' }}>
+        <img
+          src={logoImg}
+          alt="Logo"
+          style={{
+            width: '42px',
+            height: '42px',
+            margin: '0 auto 4px',
+            borderRadius: '6px',
+            objectFit: 'cover',
+            display: 'block',
+            filter: 'contrast(140%) grayscale(100%)',
+          }}
+        />
+
+        <div style={{ fontWeight: 900, fontSize: '14px', letterSpacing: '0.04em', textTransform: 'uppercase', color: '#000' }}>
+          {business.name || "Choco D'or"}
+        </div>
+        <div style={{ fontSize: '9.5px', color: '#000', width: '100%', margin: '2px auto 0', lineHeight: 1.2, textAlign: 'center' }}>
+          {storeAddress}
+        </div>
+        <div style={{ fontSize: '9.5px', color: '#000', marginTop: '1px' }}>
+          Ph: {storePhone}
+        </div>
+        {Boolean(business.enableGst) && (
+          <div style={{ fontSize: '9px', color: '#000' }}>
+            GSTIN: {storeGst}
+          </div>
+        )}
+        <div style={{ fontSize: '9px', color: '#000' }}>
+          FSSAI: {storeFssai}
+        </div>
+        <div style={{ fontWeight: 900, fontSize: '11px', marginTop: '3px', letterSpacing: '0.05em', color: '#000' }}>
+          *** TAX INVOICE ***
+        </div>
+        {copyLabel && (
+          <div style={{ fontWeight: 900, fontSize: '10px', marginTop: '2px', letterSpacing: '0.06em', color: '#000' }}>
+            [ {copyLabel} ]
+          </div>
+        )}
+      </div>
+
+      {/* Customer & Bill Identifier Details (Justified) */}
+      <div style={{ borderTop: '1px dashed #000', borderBottom: '1px dashed #000', padding: '4px 0', margin: '4px 0', fontSize: '10.5px', color: '#000', width: '100%' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, gap: '6px' }}>
+          <span style={{ textTransform: 'uppercase' }}>{invoice.customer_name || 'WALK-IN GUEST'}</span>
+          <span>{invoice.customer_mobile || ''}</span>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px', gap: '6px' }}>
+          <span style={{ fontWeight: 800 }}>Inv: {invoice.invoice_number}</span>
+          <span>{totalItemsCount} Qty</span>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px', gap: '6px' }}>
+          <span>
+            {new Date(invoice.created_at).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}{' '}
+            {new Date(invoice.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </span>
+          <span style={{ fontWeight: 800 }}>
+            {tableOrTokenLabel ? `${tableOrTokenLabel} (${orderTypeLabel})` : orderTypeLabel}
+          </span>
+        </div>
+      </div>
+
+      {/* Item Table (Full 100% Width) */}
+      <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', margin: '3px 0', fontSize: '10.5px', color: '#000' }}>
+        <thead>
+          <tr style={{ borderBottom: '1px solid #000' }}>
+            <th style={{ padding: '2px 0', textAlign: 'left', width: '46%', fontWeight: 800, color: '#000' }}>ITEM</th>
+            <th style={{ padding: '2px 0', textAlign: 'center', width: '12%', fontWeight: 800, color: '#000' }}>QTY</th>
+            <th style={{ padding: '2px 0', textAlign: 'right', width: '18%', fontWeight: 800, color: '#000' }}>RATE</th>
+            <th style={{ padding: '2px 0', textAlign: 'right', width: '24%', fontWeight: 800, color: '#000' }}>AMT</th>
+          </tr>
+        </thead>
+        <tbody>
+          {invoice.items?.map((item, itemIdx) => (
+            <tr key={itemIdx} style={{ verticalAlign: 'top' }}>
+              <td style={{ padding: '2px 2px 1px 0', wordBreak: 'break-word' }}>
+                <div style={{ fontWeight: 700, color: '#000' }}>{item.product_name_snapshot || item.name}</div>
+              </td>
+              <td style={{ padding: '2px 0 1px', textAlign: 'center', fontWeight: 700, color: '#000' }}>
+                {item.quantity}
+              </td>
+              <td style={{ padding: '2px 0 1px', textAlign: 'right', color: '#000' }}>
+                {Number(item.unit_price_snapshot || item.price || 0).toFixed(0)}
+              </td>
+              <td style={{ padding: '2px 0 1px', textAlign: 'right', fontWeight: 800, color: '#000' }}>
+                {Number((item.unit_price_snapshot || item.price || 0) * item.quantity).toFixed(2)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {/* Subtotal and Tax Breakdown */}
+      <div style={{ borderTop: '1px solid #000', paddingTop: '4px', fontSize: '10.5px', color: '#000', width: '100%' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px' }}>
+          <span>Sub Total</span>
+          <span>₹ {Number(taxableSubtotal).toFixed(2)}</span>
+        </div>
+
+        {Boolean(business.enableGst) && (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000' }}>
+              <span>CGST 2.5%</span>
+              <span>₹ {cgstAmount.toFixed(2)}</span>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000' }}>
+              <span>SGST 2.5%</span>
+              <span>₹ {sgstAmount.toFixed(2)}</span>
+            </div>
+          </>
+        )}
+
+        {invoice.delivery_charge > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px' }}>
+            <span>Delivery</span>
+            <span>₹ {Number(invoice.delivery_charge).toFixed(2)}</span>
+          </div>
+        )}
+
+        {invoice.first_order_discount > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000', fontWeight: 700 }}>
+            <span>Discount</span>
+            <span>−₹ {Number(invoice.first_order_discount).toFixed(2)}</span>
+          </div>
+        )}
+
+        {invoice.reward_discount > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000', fontWeight: 700 }}>
+            <span>Reward Disc</span>
+            <span>−₹ {Number(invoice.reward_discount).toFixed(2)}</span>
+          </div>
+        )}
+
+        {/* Bill Total Rounded (Prominent) */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '3px', paddingTop: '3px', borderTop: '1px solid #000', borderBottom: '1px solid #000', fontSize: '13px', fontWeight: 900, color: '#000' }}>
+          <span>TOTAL (ROUNDED)</span>
+          <span style={{ fontSize: '15px' }}>₹ {roundedTotal.toFixed(2)}</span>
+        </div>
+      </div>
+
+      {/* Payment Summary */}
+      <div style={{ marginTop: '3px', paddingTop: '2px', fontSize: '10.5px', color: '#000', width: '100%' }}>
+        {invoice.payment_method === 'SPLIT' && Array.isArray(invoice.payment_breakdown) ? (
+          invoice.payment_breakdown.map((part) => (
+            <div key={part.method} style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span>Paid ({part.method}):</span>
+              <span>₹ {Number(part.amount || 0).toFixed(2)}</span>
+            </div>
+          ))
+        ) : (
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>Paid ({invoice.payment_method || 'UPI'}):</span>
+            <span>₹ {roundedTotal.toFixed(2)}</span>
+          </div>
+        )}
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1px' }}>
+          <span>Change Due:</span>
+          <span>₹ 0.00</span>
+        </div>
+      </div>
+
+      {/* Loyalty and Hospitality Note (Centered) */}
+      <div style={{ marginTop: '6px', paddingTop: '4px', borderTop: '1px dashed #000', textAlign: 'center', fontSize: '9.5px', color: '#000', lineHeight: 1.25 }}>
+        <div style={{ fontWeight: 800, color: '#000' }}>
+          👑 +{invoice.royalty_points_earned || 0} Loyalty Points Earned!
+        </div>
+        <div style={{ marginTop: '1px', color: '#000' }}>
+          Thank You! Visit Again — Choco D&apos;or
+        </div>
+        <div style={{ fontSize: '8.5px', color: '#000', marginTop: '2px' }}>
+          Helpline: {storePhone}
+        </div>
+      </div>
+    </div>
+  )
+
+  return (
       <div className="cart-drawer-overlay">
         <div className="product-modal" style={{ maxWidth: '440px', padding: '40px', textAlign: 'center', background: '#FFFFFF', borderRadius: '20px' }}>
           Invoice not found.
@@ -115,6 +914,204 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
       : business.phone
   const storeGst = business.gst || '33ADEPA2229C2ZG'
   const storeFssai = business.fssai || '22418107000384'
+
+  const orderTypeLabel = (invoice.order_type || 'DINE_IN').replace(/_/g, ' ')
+  const tableOrTokenLabel = invoice.table_or_token_no || ''
+  const showKot = printLayout === 'thermal' && Boolean(printerCfg.printKotFirst)
+  const billCopies =
+    printLayout === 'thermal' && printerCfg.printMerchantCopy
+      ? ['CUSTOMER COPY', 'MERCHANT COPY']
+      : [null]
+
+  const renderBillCopy = (copyLabel, idx) => (
+    <div
+      key={copyLabel || idx}
+      className="thermal-ticket"
+      style={{
+        width: '100%',
+        marginTop: idx > 0 || showKot ? '14px' : '0',
+        paddingTop: idx > 0 || showKot ? '12px' : '0',
+        borderTop: idx > 0 || showKot ? '2px dashed rgba(61,37,30,0.28)' : 'none',
+      }}
+    >
+      {/* Header Section (Centered) */}
+      <div style={{ textAlign: 'center', marginBottom: '6px', width: '100%' }}>
+        <img
+          src={logoImg}
+          alt="Logo"
+          style={{
+            width: '42px',
+            height: '42px',
+            margin: '0 auto 4px',
+            borderRadius: '6px',
+            objectFit: 'cover',
+            display: 'block',
+            filter: 'contrast(140%) grayscale(100%)',
+          }}
+        />
+
+        <div style={{ fontWeight: 900, fontSize: '14px', letterSpacing: '0.04em', textTransform: 'uppercase', color: '#000' }}>
+          {business.name || "Choco D'or"}
+        </div>
+        <div style={{ fontSize: '9.5px', color: '#000', width: '100%', margin: '2px auto 0', lineHeight: 1.2, textAlign: 'center' }}>
+          {storeAddress}
+        </div>
+        <div style={{ fontSize: '9.5px', color: '#000', marginTop: '1px' }}>
+          Ph: {storePhone}
+        </div>
+        {Boolean(business.enableGst) && (
+          <div style={{ fontSize: '9px', color: '#000' }}>
+            GSTIN: {storeGst}
+          </div>
+        )}
+        <div style={{ fontSize: '9px', color: '#000' }}>
+          FSSAI: {storeFssai}
+        </div>
+        <div style={{ fontWeight: 900, fontSize: '11px', marginTop: '3px', letterSpacing: '0.05em', color: '#000' }}>
+          *** TAX INVOICE ***
+        </div>
+        {copyLabel && (
+          <div style={{ fontWeight: 900, fontSize: '10px', marginTop: '2px', letterSpacing: '0.06em', color: '#000' }}>
+            [ {copyLabel} ]
+          </div>
+        )}
+      </div>
+
+      {/* Customer & Bill Identifier Details (Justified) */}
+      <div style={{ borderTop: '1px dashed #000', borderBottom: '1px dashed #000', padding: '4px 0', margin: '4px 0', fontSize: '10.5px', color: '#000', width: '100%' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, gap: '6px' }}>
+          <span style={{ textTransform: 'uppercase' }}>{invoice.customer_name || 'WALK-IN GUEST'}</span>
+          <span>{invoice.customer_mobile || ''}</span>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px', gap: '6px' }}>
+          <span style={{ fontWeight: 800 }}>Inv: {invoice.invoice_number}</span>
+          <span>{totalItemsCount} Qty</span>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px', gap: '6px' }}>
+          <span>
+            {new Date(invoice.created_at).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}{' '}
+            {new Date(invoice.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          </span>
+          <span style={{ fontWeight: 800 }}>
+            {tableOrTokenLabel ? `${tableOrTokenLabel} (${orderTypeLabel})` : orderTypeLabel}
+          </span>
+        </div>
+      </div>
+
+      {/* Item Table (Full 100% Width) */}
+      <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', margin: '3px 0', fontSize: '10.5px', color: '#000' }}>
+        <thead>
+          <tr style={{ borderBottom: '1px solid #000' }}>
+            <th style={{ padding: '2px 0', textAlign: 'left', width: '46%', fontWeight: 800, color: '#000' }}>ITEM</th>
+            <th style={{ padding: '2px 0', textAlign: 'center', width: '12%', fontWeight: 800, color: '#000' }}>QTY</th>
+            <th style={{ padding: '2px 0', textAlign: 'right', width: '18%', fontWeight: 800, color: '#000' }}>RATE</th>
+            <th style={{ padding: '2px 0', textAlign: 'right', width: '24%', fontWeight: 800, color: '#000' }}>AMT</th>
+          </tr>
+        </thead>
+        <tbody>
+          {invoice.items?.map((item, itemIdx) => (
+            <tr key={itemIdx} style={{ verticalAlign: 'top' }}>
+              <td style={{ padding: '2px 2px 1px 0', wordBreak: 'break-word' }}>
+                <div style={{ fontWeight: 700, color: '#000' }}>{item.product_name_snapshot || item.name}</div>
+              </td>
+              <td style={{ padding: '2px 0 1px', textAlign: 'center', fontWeight: 700, color: '#000' }}>
+                {item.quantity}
+              </td>
+              <td style={{ padding: '2px 0 1px', textAlign: 'right', color: '#000' }}>
+                {Number(item.unit_price_snapshot || item.price || 0).toFixed(0)}
+              </td>
+              <td style={{ padding: '2px 0 1px', textAlign: 'right', fontWeight: 800, color: '#000' }}>
+                {Number((item.unit_price_snapshot || item.price || 0) * item.quantity).toFixed(2)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {/* Subtotal and Tax Breakdown */}
+      <div style={{ borderTop: '1px solid #000', paddingTop: '4px', fontSize: '10.5px', color: '#000', width: '100%' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px' }}>
+          <span>Sub Total</span>
+          <span>₹ {Number(taxableSubtotal).toFixed(2)}</span>
+        </div>
+
+        {Boolean(business.enableGst) && (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000' }}>
+              <span>CGST 2.5%</span>
+              <span>₹ {cgstAmount.toFixed(2)}</span>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000' }}>
+              <span>SGST 2.5%</span>
+              <span>₹ {sgstAmount.toFixed(2)}</span>
+            </div>
+          </>
+        )}
+
+        {invoice.delivery_charge > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px' }}>
+            <span>Delivery</span>
+            <span>₹ {Number(invoice.delivery_charge).toFixed(2)}</span>
+          </div>
+        )}
+
+        {invoice.first_order_discount > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000', fontWeight: 700 }}>
+            <span>Discount</span>
+            <span>−₹ {Number(invoice.first_order_discount).toFixed(2)}</span>
+          </div>
+        )}
+
+        {invoice.reward_discount > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000', fontWeight: 700 }}>
+            <span>Reward Disc</span>
+            <span>−₹ {Number(invoice.reward_discount).toFixed(2)}</span>
+          </div>
+        )}
+
+        {/* Bill Total Rounded (Prominent) */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '3px', paddingTop: '3px', borderTop: '1px solid #000', borderBottom: '1px solid #000', fontSize: '13px', fontWeight: 900, color: '#000' }}>
+          <span>TOTAL (ROUNDED)</span>
+          <span style={{ fontSize: '15px' }}>₹ {roundedTotal.toFixed(2)}</span>
+        </div>
+      </div>
+
+      {/* Payment Summary */}
+      <div style={{ marginTop: '3px', paddingTop: '2px', fontSize: '10.5px', color: '#000', width: '100%' }}>
+        {invoice.payment_method === 'SPLIT' && Array.isArray(invoice.payment_breakdown) ? (
+          invoice.payment_breakdown.map((part) => (
+            <div key={part.method} style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span>Paid ({part.method}):</span>
+              <span>₹ {Number(part.amount || 0).toFixed(2)}</span>
+            </div>
+          ))
+        ) : (
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>Paid ({invoice.payment_method || 'UPI'}):</span>
+            <span>₹ {roundedTotal.toFixed(2)}</span>
+          </div>
+        )}
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1px' }}>
+          <span>Change Due:</span>
+          <span>₹ 0.00</span>
+        </div>
+      </div>
+
+      {/* Loyalty and Hospitality Note (Centered) */}
+      <div style={{ marginTop: '6px', paddingTop: '4px', borderTop: '1px dashed #000', textAlign: 'center', fontSize: '9.5px', color: '#000', lineHeight: 1.25 }}>
+        <div style={{ fontWeight: 800, color: '#000' }}>
+          👑 +{invoice.royalty_points_earned || 0} Loyalty Points Earned!
+        </div>
+        <div style={{ marginTop: '1px', color: '#000' }}>
+          Thank You! Visit Again — Choco D&apos;or
+        </div>
+        <div style={{ fontSize: '8.5px', color: '#000', marginTop: '2px' }}>
+          Helpline: {storePhone}
+        </div>
+      </div>
+    </div>
+  )
 
   return (
     <div className="cart-drawer-overlay" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '10px' }}>
@@ -230,181 +1227,89 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
               fontSize: printLayout === 'thermal' ? '11px' : '12px',
               lineHeight: 1.25,
               background: '#FFFFFF',
-              maxWidth: printLayout === 'thermal' ? '280px' : '100%',
+              maxWidth: printLayout === 'thermal' ? '320px' : '100%',
+              width: '100%',
               margin: '0 auto',
               padding: printLayout === 'thermal' ? '4px 2px' : '20px',
               fontWeight: printLayout === 'thermal' ? 700 : 'normal',
             }}
           >
-            {/* Header Section */}
-            <div style={{ textAlign: 'center', marginBottom: '6px' }}>
-              <img
-                src={logoImg}
-                alt="Logo"
-                style={{
-                  width: '40px',
-                  height: '40px',
-                  margin: '0 auto 4px',
-                  borderRadius: '6px',
-                  objectFit: 'cover',
-                  display: 'block',
-                  filter: 'contrast(140%) grayscale(100%)',
-                }}
-              />
-
-              <div style={{ fontWeight: 900, fontSize: '14px', letterSpacing: '0.04em', textTransform: 'uppercase', color: '#000' }}>
-                {business.name || "Choco D'or"}
-              </div>
-              <div style={{ fontSize: '9.5px', color: '#000', maxWidth: '260px', margin: '2px auto 0', lineHeight: 1.15 }}>
-                {storeAddress}
-              </div>
-              <div style={{ fontSize: '9.5px', color: '#000', marginTop: '1px' }}>
-                Ph: {storePhone}
-              </div>
-              {Boolean(business.enableGst) && (
-                <div style={{ fontSize: '9px', color: '#000' }}>
-                  GSTIN: {storeGst}
-                </div>
-              )}
-              <div style={{ fontSize: '9px', color: '#000' }}>
-                FSSAI: {storeFssai}
-              </div>
-              <div style={{ fontWeight: 900, fontSize: '11px', marginTop: '3px', letterSpacing: '0.05em', color: '#000' }}>
-                *** TAX INVOICE ***
-              </div>
-            </div>
-
-            {/* Customer & Bill Identifier Details */}
-            <div style={{ borderTop: '1px dashed #000', borderBottom: '1px dashed #000', padding: '3px 0', margin: '4px 0', fontSize: '10.5px', color: '#000' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}>
-                <span style={{ textTransform: 'uppercase' }}>{invoice.customer_name || 'WALK-IN GUEST'}</span>
-                <span>{invoice.customer_mobile || ''}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px' }}>
-                <span style={{ fontWeight: 800 }}>Inv: {invoice.invoice_number}</span>
-                <span>{totalItemsCount} Qty</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px' }}>
-                <span>
-                  {new Date(invoice.created_at).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}{' '}
-                  {new Date(invoice.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </span>
-                <span>Cashier</span>
-              </div>
-            </div>
-
-            {/* Item Table */}
-            <table style={{ width: '100%', borderCollapse: 'collapse', margin: '3px 0', fontSize: '10.5px', color: '#000' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid #000', textAlign: 'left' }}>
-                  <th style={{ padding: '2px 0', fontWeight: 800, color: '#000' }}>ITEM</th>
-                  <th style={{ padding: '2px 0', textAlign: 'center', width: '28px', fontWeight: 800, color: '#000' }}>QTY</th>
-                  <th style={{ padding: '2px 0', textAlign: 'right', width: '50px', fontWeight: 800, color: '#000' }}>RATE</th>
-                  <th style={{ padding: '2px 0', textAlign: 'right', width: '60px', fontWeight: 800, color: '#000' }}>AMT</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoice.items?.map((item, idx) => (
-                  <tr key={idx} style={{ verticalAlign: 'top' }}>
-                    <td style={{ padding: '2px 0 1px' }}>
-                      <div style={{ fontWeight: 700, color: '#000' }}>{item.product_name_snapshot || item.name}</div>
-                    </td>
-                    <td style={{ padding: '2px 0 1px', textAlign: 'center', fontWeight: 700, color: '#000' }}>
-                      {item.quantity}
-                    </td>
-                    <td style={{ padding: '2px 0 1px', textAlign: 'right', color: '#000' }}>
-                      {Number(item.unit_price_snapshot || item.price || 0).toFixed(0)}
-                    </td>
-                    <td style={{ padding: '2px 0 1px', textAlign: 'right', fontWeight: 800, color: '#000' }}>
-                      {Number((item.unit_price_snapshot || item.price || 0) * item.quantity).toFixed(2)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            {/* Subtotal and Tax Breakdown */}
-            <div style={{ borderTop: '1px solid #000', paddingTop: '4px', fontSize: '10.5px', color: '#000' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px' }}>
-                <span>Sub Total</span>
-                <span>₹ {Number(taxableSubtotal).toFixed(2)}</span>
-              </div>
-
-              {Boolean(business.enableGst) && (
-                <>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000' }}>
-                    <span>CGST 2.5%</span>
-                    <span>₹ {cgstAmount.toFixed(2)}</span>
+            {/* 1st Ticket: Kitchen Order Ticket (KOT) */}
+            {showKot && (
+              <div className="thermal-ticket" style={{ width: '100%' }}>
+                <div style={{ textAlign: 'center', marginBottom: '6px' }}>
+                  <div style={{ fontWeight: 900, fontSize: '14px', letterSpacing: '0.05em', color: '#000' }}>
+                    KITCHEN ORDER (KOT)
                   </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000' }}>
-                    <span>SGST 2.5%</span>
-                    <span>₹ {sgstAmount.toFixed(2)}</span>
+                  <div style={{ fontWeight: 900, fontSize: '13px', marginTop: '2px', border: '1px solid #000', padding: '3px 6px', display: 'inline-block', color: '#000' }}>
+                    {tableOrTokenLabel ? `${tableOrTokenLabel} • ${orderTypeLabel}` : orderTypeLabel}
                   </div>
-                </>
-              )}
-
-              {invoice.delivery_charge > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px' }}>
-                  <span>Delivery</span>
-                  <span>₹ {Number(invoice.delivery_charge).toFixed(2)}</span>
                 </div>
-              )}
 
-              {invoice.first_order_discount > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000', fontWeight: 700 }}>
-                  <span>Discount</span>
-                  <span>−₹ {Number(invoice.first_order_discount).toFixed(2)}</span>
-                </div>
-              )}
-
-              {invoice.reward_discount > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1px', color: '#000', fontWeight: 700 }}>
-                  <span>Reward Disc</span>
-                  <span>−₹ {Number(invoice.reward_discount).toFixed(2)}</span>
-                </div>
-              )}
-
-              {/* Bill Total Rounded (Prominent) */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '3px', paddingTop: '3px', borderTop: '1px solid #000', borderBottom: '1px solid #000', fontSize: '13px', fontWeight: 900, color: '#000' }}>
-                <span>TOTAL (ROUNDED)</span>
-                <span style={{ fontSize: '15px' }}>₹ {roundedTotal.toFixed(2)}</span>
-              </div>
-            </div>
-
-            {/* Payment Summary */}
-            <div style={{ marginTop: '3px', paddingTop: '2px', fontSize: '10.5px', color: '#000' }}>
-              {invoice.payment_method === 'SPLIT' && Array.isArray(invoice.payment_breakdown) ? (
-                invoice.payment_breakdown.map((part) => (
-                  <div key={part.method} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Paid ({part.method}):</span>
-                    <span>₹ {Number(part.amount || 0).toFixed(2)}</span>
+                <div style={{ borderTop: '1px dashed #000', borderBottom: '1px dashed #000', padding: '4px 0', margin: '4px 0', fontSize: '10.5px', color: '#000' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}>
+                    <span>KOT: {invoice.kot_number || invoice.order_number || invoice.invoice_number}</span>
+                    <span>Inv: {invoice.invoice_number}</span>
                   </div>
-                ))
-              ) : (
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Paid ({invoice.payment_method || 'UPI'}):</span>
-                  <span>₹ {roundedTotal.toFixed(2)}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px' }}>
+                    <span>
+                      {new Date(invoice.created_at).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}{' '}
+                      {new Date(invoice.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                    <span style={{ fontWeight: 800 }}>{totalItemsCount} Qty</span>
+                  </div>
+                  {invoice.customer_name && invoice.customer_name !== 'Walk-in Guest' && (
+                    <div style={{ marginTop: '2px', fontWeight: 700 }}>
+                      Customer: {invoice.customer_name}
+                    </div>
+                  )}
                 </div>
-              )}
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1px' }}>
-                <span>Change Due:</span>
-                <span>₹ 0.00</span>
-              </div>
-            </div>
 
-            {/* Loyalty and Hospitality Note - Compact 3 Lines */}
-            <div style={{ marginTop: '6px', paddingTop: '4px', borderTop: '1px dashed #000', textAlign: 'center', fontSize: '9.5px', color: '#000', lineHeight: 1.25 }}>
-              <div style={{ fontWeight: 800, color: '#000' }}>
-                👑 +{invoice.royalty_points_earned || 0} Loyalty Points Earned!
+                <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', margin: '4px 0', fontSize: '11.5px', color: '#000' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid #000' }}>
+                      <th style={{ padding: '2px 0', textAlign: 'left', width: '20%', fontWeight: 900, color: '#000' }}>QTY</th>
+                      <th style={{ padding: '2px 0', textAlign: 'left', width: '80%', fontWeight: 900, color: '#000' }}>ITEM</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invoice.items?.map((item, kIdx) => {
+                      const addonsText = Array.isArray(item.addons_snapshot) && item.addons_snapshot.length > 0
+                        ? item.addons_snapshot.map((a) => a.name || a).filter(Boolean).join(', ')
+                        : ''
+                      return (
+                        <tr key={kIdx} style={{ verticalAlign: 'top', borderBottom: '1px dotted #999' }}>
+                          <td style={{ padding: '3px 0', fontWeight: 900, fontSize: '13px', color: '#000' }}>
+                            {item.quantity}x
+                          </td>
+                          <td style={{ padding: '3px 0', fontWeight: 800, fontSize: '12px', color: '#000', wordBreak: 'break-word' }}>
+                            <div>{item.product_name_snapshot || item.name}</div>
+                            {addonsText && (
+                              <div style={{ fontSize: '10px', fontWeight: 700, marginTop: '1px' }}>
+                                + {addonsText}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+
+                {invoice.notes && (
+                  <div style={{ borderTop: '1px dashed #000', padding: '4px 0', fontSize: '10.5px', fontWeight: 800, color: '#000' }}>
+                    NOTE: {invoice.notes}
+                  </div>
+                )}
+
+                <div style={{ borderTop: '1px solid #000', paddingTop: '4px', marginTop: '4px', textAlign: 'center', fontWeight: 900, fontSize: '11.5px', color: '#000' }}>
+                  TOTAL ITEMS: {totalItemsCount}
+                </div>
               </div>
-              <div style={{ marginTop: '1px', color: '#000' }}>
-                Thank You! Visit Again — Choco D&apos;or
-              </div>
-              <div style={{ fontSize: '8.5px', color: '#000', marginTop: '2px' }}>
-                Helpline: {storePhone}
-              </div>
-            </div>
+            )}
+
+            {/* 2nd & 3rd Tickets: Customer Copy & Merchant Copy */}
+            {billCopies.map((copyLabel, idx) => renderBillCopy(copyLabel, idx))}
           </div>
 
           {/* Secondary Bottom Close Button for extra convenience */}

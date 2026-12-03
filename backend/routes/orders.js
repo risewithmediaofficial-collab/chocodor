@@ -1,6 +1,6 @@
 import express from 'express'
 import jwt from 'jsonwebtoken'
-import { Order, OrderItem, Invoice, StoreSetting } from '../models/index.js'
+import { Order, OrderItem, Invoice, KOT, StoreSetting } from '../models/index.js'
 import {
   createOrder,
   getOrderById,
@@ -184,13 +184,17 @@ router.get('/invoice/:identifier', async (req, res) => {
 
     const order = await Order.findOne({ id: invoice.order_id }).lean()
     const items = await OrderItem.find({ order_id: invoice.order_id }).lean()
+    const kot = await KOT.findOne({ order_id: invoice.order_id }).lean()
     const businessSetting = await StoreSetting.findOne({ key: 'business' }).lean()
     const business = businessSetting?.value || {}
 
     res.json({
       invoice: {
         ...invoice,
+        order_number: order?.order_number || invoice.order_number || '',
         order_type: order?.order_type || 'DELIVERY',
+        table_or_token_no: order?.table_or_token_no || invoice.table_or_token_no || '',
+        kot_number: kot?.kot_number || '',
         order_time: order?.created_at || invoice.created_at,
         notes: order?.notes || '',
         order_source: order?.order_source || 'ONLINE',

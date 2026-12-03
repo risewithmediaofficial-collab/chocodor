@@ -39,6 +39,8 @@ export function getPrinterConfig() {
       tcpPort: Number(parsed.tcpPort || CAYSN_CN811_DEFAULTS.tcpPort),
       paperWidth: parsed.paperWidth === '58mm' ? '58mm' : '80mm',
       copies: Math.min(Math.max(1, Number(parsed.copies || 1)), 3),
+      printKotFirst: parsed.printKotFirst !== undefined ? Boolean(parsed.printKotFirst) : true,
+      printMerchantCopy: parsed.printMerchantCopy !== undefined ? Boolean(parsed.printMerchantCopy) : true,
       autoPrintOnComplete: parsed.autoPrintOnComplete !== undefined ? Boolean(parsed.autoPrintOnComplete) : true,
       beep: parsed.beep !== undefined ? Boolean(parsed.beep) : true,
       openDrawer: Boolean(parsed.openDrawer),
@@ -51,6 +53,8 @@ export function getPrinterConfig() {
       tcpPort: CAYSN_CN811_DEFAULTS.tcpPort,
       paperWidth: '80mm',
       copies: 1,
+      printKotFirst: true,
+      printMerchantCopy: true,
       autoPrintOnComplete: true,
       beep: true,
       openDrawer: false,
@@ -297,6 +301,91 @@ async function getLogoEscPosRaster(maxWidthPx = 168) {
   }
 }
 
+export function buildEscPosKot(invoiceData, options = {}) {
+  const cfg = { ...getPrinterConfig(), ...options }
+  const { invoice = {} } = invoiceData || {}
+  const ESC = 0x1b
+  const GS = 0x1d
+  const bytes = []
+  const lineWidth = cfg.paperWidth === '58mm' ? 32 : 48
+
+  const pushText = (text) => {
+    const encoder = new TextEncoder()
+    bytes.push(...encoder.encode(`${text}\n`))
+  }
+
+  const orderTypeLabel = (invoice.order_type || 'DINE_IN').replace(/_/g, ' ')
+  const tableLabel = invoice.table_or_token_no ? `${invoice.table_or_token_no}` : orderTypeLabel
+  const totalQty = (invoice.items || []).reduce((s, i) => s + Number(i.quantity || 1), 0)
+
+  // Initialize printer
+  bytes.push(ESC, 0x40)
+
+  // Centered KOT Title
+  bytes.push(ESC, 0x61, 0x01, ESC, 0x45, 0x01, GS, 0x21, 0x11)
+  pushText('KITCHEN ORDER (KOT)')
+  bytes.push(GS, 0x21, 0x00)
+  pushText(`${tableLabel} • ${orderTypeLabel}`)
+  bytes.push(ESC, 0x45, 0x00)
+
+  // Left align metadata
+  bytes.push(ESC, 0x61, 0x00)
+  pushText('='.repeat(lineWidth))
+  const kotId = invoice.kot_number || invoice.order_number || invoice.invoice_number || ''
+  pushText(formatLine(`KOT: ${kotId}`, `Inv: ${invoice.invoice_number || ''}`, lineWidth))
+  pushText(formatLine(new Date(invoice.created_at || Date.now()).toLocaleString(), `${totalQty} Qty`, lineWidth))
+  if (invoice.customer_name && invoice.customer_name !== 'Walk-in Guest') {
+    pushText(`Customer: ${invoice.customer_name}`)
+  }
+  pushText('-'.repeat(lineWidth))
+
+  bytes.push(ESC, 0x45, 0x01)
+  pushText(`${padRight('QTY', 6)}${padRight('ITEM', lineWidth - 6)}`)
+  bytes.push(ESC, 0x45, 0x00)
+  pushText('-'.repeat(lineWidth))
+
+  for (const item of invoice.items || []) {
+    const qtyStr = `${Number(item.quantity || 1)}x`
+    const nameLines = wrapWords(item.product_name_snapshot || item.name || 'Item', lineWidth - 7)
+    bytes.push(ESC, 0x45, 0x01, GS, 0x21, 0x01)
+    pushText(`${padRight(qtyStr, 6)}${nameLines[0] || 'Item'}`)
+    for (let i = 1; i < nameLines.length; i++) {
+      pushText(`${' '.repeat(6)}${nameLines[i]}`)
+    }
+    bytes.push(GS, 0x21, 0x00, ESC, 0x45, 0x00)
+
+    if (Array.isArray(item.addons_snapshot) && item.addons_snapshot.length > 0) {
+      const addonNames = item.addons_snapshot.map((a) => a.name || a).filter(Boolean).join(', ')
+      if (addonNames) {
+        for (const aLine of wrapWords(`+ ${addonNames}`, lineWidth - 8)) {
+          pushText(`${' '.repeat(6)}${aLine}`)
+        }
+      }
+    }
+  }
+
+  if (invoice.notes) {
+    pushText('-'.repeat(lineWidth))
+    bytes.push(ESC, 0x45, 0x01)
+    for (const nLine of wrapWords(`NOTE: ${invoice.notes}`, lineWidth)) {
+      pushText(nLine)
+    }
+    bytes.push(ESC, 0x45, 0x00)
+  }
+
+  pushText('='.repeat(lineWidth))
+  bytes.push(ESC, 0x61, 0x01, ESC, 0x45, 0x01)
+  pushText(`TOTAL ITEMS: ${totalQty}`)
+  bytes.push(ESC, 0x45, 0x00)
+  pushText('\n\n\n')
+
+  if (cfg.beep) {
+    bytes.push(ESC, 0x42, 0x02, 0x01)
+  }
+  bytes.push(GS, 0x56, 0x42, 0x00)
+  return new Uint8Array(bytes)
+}
+
 export function buildEscPosReceipt(invoiceData, options = {}, logoRaster = null) {
   const cfg = { ...getPrinterConfig(), ...options }
   const { invoice = {}, business = {} } = invoiceData || {}
@@ -331,7 +420,7 @@ export function buildEscPosReceipt(invoiceData, options = {}, logoRaster = null)
   bytes.push(GS, 0x21, 0x00, ESC, 0x45, 0x00)
 
   if (business.address) {
-    for (const addrLine of wrapWords(business.address, lineWidth - 4)) {
+    for (const addrLine of wrapWords(business.address, lineWidth - 2)) {
       pushText(addrLine)
     }
   }
@@ -340,20 +429,26 @@ export function buildEscPosReceipt(invoiceData, options = {}, logoRaster = null)
   if (business.enableGst && business.gst) pushText(`GSTIN: ${business.gst}`)
   bytes.push(ESC, 0x45, 0x01)
   pushText('*** TAX INVOICE ***')
+  if (options.copyLabel) {
+    pushText(`[ ${options.copyLabel} ]`)
+  }
   bytes.push(ESC, 0x45, 0x00)
 
-  // Left align metadata
+  // Justified metadata (left + right across full 80mm width)
   bytes.push(ESC, 0x61, 0x00)
   pushText('-'.repeat(lineWidth))
   pushText(formatLine(invoice.customer_name || 'Walk-in Guest', invoice.customer_mobile || '', lineWidth))
   const totalQty = (invoice.items || []).reduce((s, i) => s + Number(i.quantity || 1), 0)
   pushText(formatLine(`Inv: ${invoice.invoice_number || ''}`, `${totalQty} Qty`, lineWidth))
-  pushText(formatLine(new Date(invoice.created_at || Date.now()).toLocaleString(), (invoice.order_type || 'POS').replace(/_/g, ' '), lineWidth))
+  const typeOrTable = invoice.table_or_token_no
+    ? `${invoice.table_or_token_no} (${(invoice.order_type || 'DINE_IN').replace(/_/g, ' ')})`
+    : (invoice.order_type || 'POS').replace(/_/g, ' ')
+  pushText(formatLine(new Date(invoice.created_at || Date.now()).toLocaleString(), typeOrTable, lineWidth))
   pushText('-'.repeat(lineWidth))
 
-  const itemCol = lineWidth === 32 ? 14 : 23
-  const qtyCol = 4
-  const rateCol = lineWidth === 32 ? 6 : 9
+  const itemCol = lineWidth === 32 ? 14 : 24
+  const qtyCol = lineWidth === 32 ? 4 : 5
+  const rateCol = lineWidth === 32 ? 6 : 8
   const amtCol = lineWidth - itemCol - qtyCol - rateCol
 
   bytes.push(ESC, 0x45, 0x01)
@@ -380,13 +475,25 @@ export function buildEscPosReceipt(invoiceData, options = {}, logoRaster = null)
   if (Number(invoice.delivery_charge || 0) > 0) {
     pushText(formatLine('Delivery Fee', `Rs.${Number(invoice.delivery_charge).toFixed(2)}`, lineWidth))
   }
+  if (Number(invoice.first_order_discount || 0) > 0) {
+    pushText(formatLine('Discount', `-Rs.${Number(invoice.first_order_discount).toFixed(2)}`, lineWidth))
+  }
+  if (Number(invoice.reward_discount || 0) > 0) {
+    pushText(formatLine('Reward Disc', `-Rs.${Number(invoice.reward_discount).toFixed(2)}`, lineWidth))
+  }
   if (Number(invoice.extra_discount || 0) > 0) {
-    pushText(formatLine('Discount', `-Rs.${Number(invoice.extra_discount).toFixed(2)}`, lineWidth))
+    pushText(formatLine('Extra Discount', `-Rs.${Number(invoice.extra_discount).toFixed(2)}`, lineWidth))
   }
   bytes.push(ESC, 0x45, 0x01, GS, 0x21, 0x01)
   pushText(formatLine('TOTAL', `Rs.${Number(invoice.total_amount || 0).toFixed(2)}`, lineWidth))
   bytes.push(GS, 0x21, 0x00, ESC, 0x45, 0x00)
-  pushText(formatLine(`Paid (${invoice.payment_method || 'CASH'})`, `Rs.${Number(invoice.total_amount || 0).toFixed(2)}`, lineWidth))
+  if (invoice.payment_method === 'SPLIT' && Array.isArray(invoice.payment_breakdown)) {
+    for (const part of invoice.payment_breakdown) {
+      pushText(formatLine(`Paid (${part.method})`, `Rs.${Number(part.amount || 0).toFixed(2)}`, lineWidth))
+    }
+  } else {
+    pushText(formatLine(`Paid (${invoice.payment_method || 'CASH'})`, `Rs.${Number(invoice.total_amount || 0).toFixed(2)}`, lineWidth))
+  }
   pushText('-'.repeat(lineWidth))
 
   // Center footer
@@ -479,7 +586,18 @@ export async function printRawBytes(payload) {
 
 export async function printInvoiceDirect(invoiceData) {
   const cfg = getPrinterConfig()
+  if (cfg.printKotFirst) {
+    const kotPayload = buildEscPosKot(invoiceData)
+    await printRawBytes(kotPayload)
+  }
+
   const logoRaster = await getLogoEscPosRaster(cfg.paperWidth === '58mm' ? 128 : 168)
+  if (cfg.printMerchantCopy) {
+    await printRawBytes(buildEscPosReceipt(invoiceData, { copyLabel: 'CUSTOMER COPY' }, logoRaster))
+    await printRawBytes(buildEscPosReceipt(invoiceData, { copyLabel: 'MERCHANT COPY' }, logoRaster))
+    return
+  }
+
   const payload = buildEscPosReceipt(invoiceData, {}, logoRaster)
   const copies = Math.min(Math.max(1, Number(cfg.copies || 1)), 3)
   for (let c = 0; c < copies; c++) {

@@ -39,7 +39,7 @@ export function printElement(elementId, title = "Choco D'or Thermal Bill", layou
         <title>${title}</title>
         <style>
           @page {
-            size: ${isThermal ? 'portrait' : 'A4 portrait'};
+            size: ${isThermal ? '80mm auto' : 'A4 portrait'};
             margin: ${isThermal ? '0mm' : '8mm'};
           }
           * {
@@ -50,14 +50,14 @@ export function printElement(elementId, title = "Choco D'or Thermal Bill", layou
           }
           html, body {
             width: 100% !important;
-            max-width: ${isThermal ? '70mm' : '190mm'} !important;
-            margin: 0 auto !important;
-            padding: ${isThermal ? '1mm 1mm 3mm 1mm' : '8mm'} !important;
+            max-width: ${isThermal ? '100%' : '190mm'} !important;
+            margin: 0 !important;
+            padding: ${isThermal ? '1.5mm 1.5mm 3mm 1.5mm' : '8mm'} !important;
             background: #FFFFFF !important;
             color: #000000 !important;
             font-family: ${isThermal ? "'Courier New', Courier, 'Lucida Console', monospace" : "Arial, Helvetica, sans-serif"} !important;
-            font-size: ${isThermal ? '10.5px' : '12px'} !important;
-            line-height: ${isThermal ? '1.2' : '1.35'} !important;
+            font-size: ${isThermal ? '11px' : '12px'} !important;
+            line-height: ${isThermal ? '1.22' : '1.35'} !important;
             font-weight: ${isThermal ? '700' : 'normal'} !important;
           }
           table {
@@ -65,7 +65,7 @@ export function printElement(elementId, title = "Choco D'or Thermal Bill", layou
             border-collapse: collapse;
           }
           th, td {
-            padding: 1px 0 !important;
+            padding: 1.5px 0 !important;
           }
           img {
             max-width: 100%;
@@ -76,15 +76,27 @@ export function printElement(elementId, title = "Choco D'or Thermal Bill", layou
           .no-print {
             display: none !important;
           }
-          /* Prevent receipt from dividing across multiple pages */
+          /* Full-width 80mm receipt & clean page breaks between KOT / Customer / Merchant copies */
           #printable-invoice {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+          }
+          .thermal-ticket {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 0 2mm 0 !important;
+            border: none !important;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
-            page-break-before: auto !important;
+            page-break-after: always !important;
+            break-after: page !important;
+          }
+          .thermal-ticket:last-child {
             page-break-after: auto !important;
-            width: 100% !important;
-            max-width: ${isThermal ? '68mm' : '100%'} !important;
-            margin: 0 auto !important;
+            break-after: auto !important;
           }
         </style>
       </head>

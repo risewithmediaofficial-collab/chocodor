@@ -486,6 +486,22 @@ export default function AdminSettingsPage() {
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
               <input
                 type="checkbox"
+                checked={Boolean(printerConfig.printKotFirst)}
+                onChange={(e) => setPrinterConfig((p) => ({ ...p, printKotFirst: e.target.checked }))}
+              />
+              Print KOT 1st (Table &amp; Items)
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={Boolean(printerConfig.printMerchantCopy)}
+                onChange={(e) => setPrinterConfig((p) => ({ ...p, printMerchantCopy: e.target.checked }))}
+              />
+              Print 2 Bills (Customer + Merchant Copy)
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
                 checked={Boolean(printerConfig.autoPrintOnComplete)}
                 onChange={(e) => setPrinterConfig((p) => ({ ...p, autoPrintOnComplete: e.target.checked }))}
               />
