@@ -103,6 +103,7 @@ export default function AdminPOSPage() {
   const [payModalOpen, setPayModalOpen] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState('CASH')
   const [isSplitPayment, setIsSplitPayment] = useState(false)
+  const [splitPopupOpen, setSplitPopupOpen] = useState(false)
   const [tenderedInput, setTenderedInput] = useState('')
   const [splitCash, setSplitCash] = useState('')
   const [splitUpi, setSplitUpi] = useState('')
@@ -130,7 +131,7 @@ export default function AdminPOSPage() {
   const [pinelabsError, setPinelabsError] = useState('')
   const [pinelabsPollRef, setPinelabsPollRef] = useState(null)
 
-  useBodyScrollLock(Boolean(completedData || activeInvoiceNumber || payModalOpen || pinelabsState || mobileCartOpen || recentBillsOpen || onlineOrdersOpen || splitModalItem || upiQrOpen))
+  useBodyScrollLock(Boolean(completedData || activeInvoiceNumber || payModalOpen || pinelabsState || mobileCartOpen || recentBillsOpen || onlineOrdersOpen || splitModalItem || splitPopupOpen || upiQrOpen))
 
   const openUpiQrModal = async (targetAmount, preferredUpiId = upiQrId) => {
     const amt = Math.max(0, Number(targetAmount ?? grandTotal))
@@ -876,7 +877,7 @@ export default function AdminPOSPage() {
                     if (k.order_id) loadOrderForEdit(k.order_id)
                   }}
                 >
-                  #{shortNo} ({k.kot_number}) • Open Bill
+                  #{shortNo} ({k.kot_number}){k.table_or_token_no ? ` • 🪑 ${k.table_or_token_no}` : ''} • Open Bill
                 </button>
               )
             })}
@@ -1594,6 +1595,7 @@ export default function AdminPOSPage() {
                       if (!splitCash && !splitUpi && !splitCard && grandTotal > 0) {
                         setSplitUpi(String(grandTotal))
                       }
+                      setSplitPopupOpen(true)
                     } else {
                       setIsSplitPayment(false)
                       setPaymentMethod(m)
@@ -1617,75 +1619,29 @@ export default function AdminPOSPage() {
             })}
           </div>
 
-          {/* Inline Split Payment Inputs (Auto-calculates remaining amount into UPI) */}
+          {/* Compact Split Payment Summary Bar (opens popup on click) */}
           {isSplitPayment && (
-            <div style={{ background: '#F9FAFB', border: '1px solid #EAECF0', borderRadius: '10px', padding: '8px', display: 'grid', gap: '6px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px' }}>
-                <div>
-                  <label style={{ fontSize: '10px', fontWeight: 700, color: '#475467', display: 'block', marginBottom: '2px' }}>Cash (₹)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="0"
-                    value={splitCash}
-                    onChange={(e) => {
-                      const val = e.target.value
-                      setSplitCash(val)
-                      const cashAmt = Math.max(0, Number(val || 0))
-                      const cardAmt = Math.max(0, Number(splitCard || 0))
-                      const remUpi = Math.max(0, Number((grandTotal - cashAmt - cardAmt).toFixed(2)))
-                      setSplitUpi(remUpi > 0 ? String(remUpi) : '')
-                    }}
-                    style={{ width: '100%', padding: '5px 7px', borderRadius: '7px', border: '1px solid #D0D5DD', fontSize: '12px', fontWeight: 700 }}
-                  />
-                </div>
-                <div>
-                  <label style={{ fontSize: '10px', fontWeight: 700, color: '#475467', display: 'block', marginBottom: '2px' }}>UPI (₹)</label>
-                  <div style={{ display: 'flex', gap: '3px' }}>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      placeholder="0"
-                      value={splitUpi}
-                      onChange={(e) => setSplitUpi(e.target.value)}
-                      style={{ width: '100%', minWidth: 0, padding: '5px 7px', borderRadius: '7px', border: '1px solid #D0D5DD', fontSize: '12px', fontWeight: 700 }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => openUpiQrModal(Number(splitUpi || 0) || grandTotal)}
-                      title="Generate UPI QR for remaining UPI amount"
-                      style={{ padding: '0 6px', borderRadius: '7px', border: '1px solid #FF6B00', background: '#FFF7ED', color: '#C2410C', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                    >
-                      <QrCode size={13} />
-                    </button>
-                  </div>
-                </div>
-                <div>
-                  <label style={{ fontSize: '10px', fontWeight: 700, color: '#475467', display: 'block', marginBottom: '2px' }}>Card (₹)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="0"
-                    value={splitCard}
-                    onChange={(e) => {
-                      const val = e.target.value
-                      setSplitCard(val)
-                      const cardAmt = Math.max(0, Number(val || 0))
-                      const cashAmt = Math.max(0, Number(splitCash || 0))
-                      const remUpi = Math.max(0, Number((grandTotal - cashAmt - cardAmt).toFixed(2)))
-                      setSplitUpi(remUpi > 0 ? String(remUpi) : '')
-                    }}
-                    style={{ width: '100%', padding: '5px 7px', borderRadius: '7px', border: '1px solid #D0D5DD', fontSize: '12px', fontWeight: 700 }}
-                  />
-                </div>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', fontWeight: 700, color: Math.abs(splitBalance) <= 0.01 ? '#15803D' : '#DC2626' }}>
-                <span>Entered: {formatPrice(splitTotal)}</span>
-                <span>{Math.abs(splitBalance) <= 0.01 ? '✓ Matched' : `Balance: ${formatPrice(splitBalance)}`}</span>
-              </div>
+            <div
+              onClick={() => setSplitPopupOpen(true)}
+              style={{
+                background: '#F9FAFB',
+                border: '1px solid #EAECF0',
+                borderRadius: '10px',
+                padding: '8px 10px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '8px',
+                cursor: 'pointer',
+                fontSize: '11px',
+                fontWeight: 700,
+                color: '#344054',
+              }}
+            >
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                Split: Cash ₹{Number(splitCash || 0)} • UPI ₹{Number(splitUpi || 0)} • Card ₹{Number(splitCard || 0)}
+              </span>
+              <span style={{ color: '#FF6B00', fontWeight: 800, flexShrink: 0 }}>Edit</span>
             </div>
           )}
 
@@ -1962,27 +1918,69 @@ export default function AdminPOSPage() {
                 </div>
               </>
             ) : (
-              /* Split Bill Mode */
+              /* Split Bill Mode (Vertical one-by-one fields) */
               <div style={{ background: '#F9FAFB', borderRadius: '12px', padding: '14px', border: '1px solid #EAECF0', display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '12px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                  {[
-                    ['Cash (₹)', splitCash, setSplitCash],
-                    ['UPI (₹)', splitUpi, setSplitUpi],
-                    ['Card (₹)', splitCard, setSplitCard],
-                  ].map(([label, value, setter]) => (
-                    <label key={label} style={{ fontSize: '11.5px', fontWeight: 700, color: '#344054' }}>
-                      {label}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <label style={{ fontSize: '12px', fontWeight: 700, color: '#344054' }}>
+                    Cash (₹)
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={splitCash}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setSplitCash(val)
+                        const cashAmt = Math.max(0, Number(val || 0))
+                        const cardAmt = Math.max(0, Number(splitCard || 0))
+                        const remUpi = Math.max(0, Number((grandTotal - cashAmt - cardAmt).toFixed(2)))
+                        setSplitUpi(remUpi > 0 ? String(remUpi) : '')
+                      }}
+                      placeholder="0"
+                      style={{ width: '100%', marginTop: '4px', padding: '9px', borderRadius: '8px', border: '1px solid #D0D5DD', fontSize: '13.5px', fontWeight: 700 }}
+                    />
+                  </label>
+                  <label style={{ fontSize: '12px', fontWeight: 700, color: '#344054' }}>
+                    UPI (₹)
+                    <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
                       <input
                         type="number"
                         min="0"
-                        step="1"
-                        value={value}
-                        onChange={(e) => setter(e.target.value)}
+                        step="0.01"
+                        value={splitUpi}
+                        onChange={(e) => setSplitUpi(e.target.value)}
                         placeholder="0"
-                        style={{ width: '100%', marginTop: '4px', padding: '9px', borderRadius: '8px', border: '1px solid #D0D5DD', fontSize: '13px', fontWeight: 700 }}
+                        style={{ flex: 1, minWidth: 0, padding: '9px', borderRadius: '8px', border: '1px solid #D0D5DD', fontSize: '13.5px', fontWeight: 700 }}
                       />
-                    </label>
-                  ))}
+                      <button
+                        type="button"
+                        onClick={() => openUpiQrModal(Number(splitUpi || 0) || grandTotal)}
+                        title="Generate UPI QR"
+                        style={{ padding: '0 12px', borderRadius: '8px', border: '1px solid #FF6B00', background: '#FFF7ED', color: '#C2410C', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 800, fontSize: '12px' }}
+                      >
+                        <QrCode size={15} /> QR
+                      </button>
+                    </div>
+                  </label>
+                  <label style={{ fontSize: '12px', fontWeight: 700, color: '#344054' }}>
+                    Card (₹)
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={splitCard}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setSplitCard(val)
+                        const cardAmt = Math.max(0, Number(val || 0))
+                        const cashAmt = Math.max(0, Number(splitCash || 0))
+                        const remUpi = Math.max(0, Number((grandTotal - cashAmt - cardAmt).toFixed(2)))
+                        setSplitUpi(remUpi > 0 ? String(remUpi) : '')
+                      }}
+                      placeholder="0"
+                      style={{ width: '100%', marginTop: '4px', padding: '9px', borderRadius: '8px', border: '1px solid #D0D5DD', fontSize: '13.5px', fontWeight: 700 }}
+                    />
+                  </label>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12.5px', fontWeight: 700, color: Math.abs(splitBalance) < 0.01 ? '#16A34A' : '#DC2626' }}>
                   <span>Split: {formatPrice(splitTotal)} | Balance: {formatPrice(splitBalance)}</span>
@@ -2132,6 +2130,7 @@ export default function AdminPOSPage() {
             </h2>
 
             <div style={{ background: '#F8F9FB', border: '1px solid #EAECF0', padding: '12px', borderRadius: '12px', marginBottom: '14px', fontSize: '13px', textAlign: 'left' }}>
+              <div><strong>Table / Type:</strong> {completedData.order?.table_or_token_no || tableNo || '—'} ({(completedData.order?.order_type || orderType || 'DINE_IN').replace(/_/g, ' ')})</div>
               <div><strong>Customer:</strong> {completedData.customer?.name || customerName || 'Walk-in Guest'}</div>
               <div><strong>Mobile:</strong> {completedData.customer?.mobile || customerMobile || '—'}</div>
               {Number(completedData.invoice?.royalty_points_earned || 0) > 0 && (
@@ -2233,6 +2232,11 @@ export default function AdminPOSPage() {
                     <div style={{ minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                         <strong style={{ fontSize: '13px', color: '#101828' }}>{bill.order_number}</strong>
+                        {bill.table_or_token_no && (
+                          <span style={{ fontSize: '10.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '999px', background: '#FFF7ED', color: '#C2410C', border: '1px solid #FDBA74' }}>
+                            🪑 {bill.table_or_token_no}
+                          </span>
+                        )}
                         <span style={{ fontSize: '10.5px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', background: bill.payment_status === 'PAID' ? '#ECFDF3' : '#FEF3C7', color: bill.payment_status === 'PAID' ? '#15803D' : '#B45309' }}>
                           {bill.payment_status === 'PAID' ? 'PAID' : 'HOLD / UNPAID'}
                         </span>
@@ -2452,6 +2456,126 @@ export default function AdminPOSPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Split Payment Popup (Vertical one-by-one fields) */}
+      {splitPopupOpen && (
+        <div className="pos-pay-overlay" onClick={() => setSplitPopupOpen(false)}>
+          <div className="pos-pay-modal" style={{ maxWidth: '390px', padding: '20px', display: 'grid', gap: '14px' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#101828' }}>
+                  Split Payment
+                </h3>
+                <div style={{ fontSize: '12px', color: '#475467', fontWeight: 700, marginTop: '2px' }}>
+                  {orderType === 'DINE_IN' ? `🪑 ${tableNo} • ` : `${orderType} • `}
+                  Bill Total: <strong style={{ color: '#FF6B00' }}>{formatPrice(grandTotal)}</strong>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSplitPopupOpen(false)}
+                style={{ border: 'none', background: '#F2F4F7', borderRadius: '50%', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 700 }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 700, color: '#344054' }}>
+                Cash (₹)
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  autoFocus
+                  placeholder="0"
+                  value={splitCash}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setSplitCash(val)
+                    const cashAmt = Math.max(0, Number(val || 0))
+                    const cardAmt = Math.max(0, Number(splitCard || 0))
+                    const remUpi = Math.max(0, Number((grandTotal - cashAmt - cardAmt).toFixed(2)))
+                    setSplitUpi(remUpi > 0 ? String(remUpi) : '')
+                  }}
+                  style={{ width: '100%', marginTop: '4px', padding: '10px 12px', borderRadius: '8px', border: '1px solid #D0D5DD', fontSize: '14px', fontWeight: 700 }}
+                />
+              </label>
+
+              <label style={{ fontSize: '12px', fontWeight: 700, color: '#344054' }}>
+                UPI (₹)
+                <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0"
+                    value={splitUpi}
+                    onChange={(e) => setSplitUpi(e.target.value)}
+                    style={{ flex: 1, minWidth: 0, padding: '10px 12px', borderRadius: '8px', border: '1px solid #D0D5DD', fontSize: '14px', fontWeight: 700 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => openUpiQrModal(Number(splitUpi || 0) || grandTotal)}
+                    title="Generate UPI QR for remaining UPI amount"
+                    style={{ padding: '0 12px', borderRadius: '8px', border: '1px solid #FF6B00', background: '#FFF7ED', color: '#C2410C', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 800, fontSize: '12px' }}
+                  >
+                    <QrCode size={16} /> QR
+                  </button>
+                </div>
+              </label>
+
+              <label style={{ fontSize: '12px', fontWeight: 700, color: '#344054' }}>
+                Card (₹)
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0"
+                  value={splitCard}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setSplitCard(val)
+                    const cardAmt = Math.max(0, Number(val || 0))
+                    const cashAmt = Math.max(0, Number(splitCash || 0))
+                    const remUpi = Math.max(0, Number((grandTotal - cashAmt - cardAmt).toFixed(2)))
+                    setSplitUpi(remUpi > 0 ? String(remUpi) : '')
+                  }}
+                  style={{ width: '100%', marginTop: '4px', padding: '10px 12px', borderRadius: '8px', border: '1px solid #D0D5DD', fontSize: '14px', fontWeight: 700 }}
+                />
+              </label>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', borderRadius: '8px', background: '#F9FAFB', border: '1px solid #EAECF0', fontSize: '12px', fontWeight: 700, color: Math.abs(splitBalance) <= 0.01 ? '#15803D' : '#DC2626' }}>
+              <span>Entered: {formatPrice(splitTotal)}</span>
+              <span>{Math.abs(splitBalance) <= 0.01 ? '✓ Matched' : `Balance: ${formatPrice(splitBalance)}`}</span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <button
+                type="button"
+                className="pos-action-pill"
+                style={{ justifyContent: 'center', padding: '10px' }}
+                onClick={() => setSplitPopupOpen(false)}
+              >
+                Save Split
+              </button>
+              <button
+                type="button"
+                disabled={submitting || cartItems.length === 0 || Math.abs(splitBalance) > 0.01}
+                className="pos-btn pos-btn--orange"
+                style={{ padding: '10px', fontSize: '12.5px' }}
+                onClick={() => {
+                  setSplitPopupOpen(false)
+                  handleCheckoutBill({ holdBill: false, quickPrint: true })
+                }}
+              >
+                <Printer size={14} /> Complete &amp; Print
+              </button>
+            </div>
           </div>
         </div>
       )}

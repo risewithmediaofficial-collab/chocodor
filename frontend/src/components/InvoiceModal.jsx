@@ -314,10 +314,10 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
           </div>
         )}
         <div style={{ marginTop: '1px', color: '#000' }}>
-          Thank You! Visit Again — Choco D&apos;or
+          🍫 Thank You! Visit Again — Choco D&apos;or ❤️
         </div>
         <div style={{ fontSize: '8.5px', color: '#000', marginTop: '2px' }}>
-          Helpline: {storePhone}
+          📞 Helpline: {storePhone}
         </div>
       </div>
     </div>

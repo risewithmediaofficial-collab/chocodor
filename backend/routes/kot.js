@@ -1,5 +1,5 @@
 import express from 'express'
-import { KOT } from '../models/index.js'
+import { KOT, Order } from '../models/index.js'
 import { updateOrderStatus } from '../services/orderService.js'
 
 const router = express.Router()
@@ -21,8 +21,21 @@ router.get('/', async (req, res) => {
     }
 
     const kots = await KOT.find(filter).sort({ created_at: 1 }).lean()
+    const missingTableOrderIds = kots.filter((k) => !k.table_or_token_no && k.order_id).map((k) => k.order_id)
+    let orderTableMap = {}
+    if (missingTableOrderIds.length > 0) {
+      const linkedOrders = await Order.find(
+        { id: { $in: missingTableOrderIds } },
+        { id: 1, table_or_token_no: 1 }
+      ).lean()
+      orderTableMap = Object.fromEntries(linkedOrders.map((o) => [o.id, o.table_or_token_no || '']))
+    }
+    const enrichedKots = kots.map((k) => ({
+      ...k,
+      table_or_token_no: k.table_or_token_no || orderTableMap[k.order_id] || '',
+    }))
 
-    res.json({ kots })
+    res.json({ kots: enrichedKots })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }

@@ -299,9 +299,16 @@ export default function AdminKOTPage() {
                         </div>
                       </td>
                       <td>
-                        <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '6px', background: '#FAF0E4', color: 'var(--cocoa-dark)' }}>
-                          {kot.order_type}
-                        </span>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', alignItems: 'flex-start' }}>
+                          {kot.table_or_token_no && (
+                            <span style={{ fontSize: '11.5px', fontWeight: 900, padding: '2px 8px', borderRadius: '6px', background: '#FF6B00', color: '#FFFFFF' }}>
+                              🪑 {kot.table_or_token_no}
+                            </span>
+                          )}
+                          <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '6px', background: '#FAF0E4', color: 'var(--cocoa-dark)' }}>
+                            {kot.order_type}
+                          </span>
+                        </div>
                       </td>
                       <td style={{ maxWidth: '300px', whiteSpace: 'normal' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -452,10 +459,17 @@ export default function AdminKOTPage() {
                       </div>
                     </div>
 
-                    {/* Customer */}
-                    <div style={{ background: '#FAF0E4', padding: '8px 12px', borderRadius: '10px', fontSize: '12px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between' }}>
+                    {/* Customer & Table */}
+                    <div style={{ background: '#FAF0E4', padding: '8px 12px', borderRadius: '10px', fontSize: '12px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <strong>{kot.customer_name} {kot.customer_mobile && `(${kot.customer_mobile})`}</strong>
-                      <span style={{ fontWeight: 800 }}>{kot.order_type}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        {kot.table_or_token_no && (
+                          <span style={{ fontSize: '11px', fontWeight: 900, padding: '2px 8px', borderRadius: '6px', background: '#FF6B00', color: '#FFFFFF' }}>
+                            🪑 {kot.table_or_token_no}
+                          </span>
+                        )}
+                        <span style={{ fontWeight: 800 }}>{kot.order_type}</span>
+                      </div>
                     </div>
 
                     {/* Items */}

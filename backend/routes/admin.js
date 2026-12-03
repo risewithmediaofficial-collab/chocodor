@@ -549,7 +549,7 @@ router.get('/nav-badges', adminAuth, async (req, res) => {
             { status: 'COMPLETED', updated_at: { $gte: fifteenMinsAgo } },
           ],
         },
-        { id: 1, kot_number: 1, order_id: 1, order_number: 1, status: 1, customer_name: 1, updated_at: 1 }
+        { id: 1, kot_number: 1, order_id: 1, order_number: 1, status: 1, customer_name: 1, table_or_token_no: 1, order_type: 1, updated_at: 1 }
       )
         .sort({ updated_at: -1 })
         .limit(10)
@@ -559,10 +559,16 @@ router.get('/nav-badges', adminAuth, async (req, res) => {
     // Filter completed KOTs to only unpaid/active ones or READY ones
     const readyOrderIds = readyOrRecentKots.map((k) => k.order_id)
     const pendingReadyOrders = readyOrderIds.length
-      ? await Order.find({ id: { $in: readyOrderIds }, payment_status: 'PENDING', status: { $ne: 'CANCELLED' } }, { id: 1 }).lean()
+      ? await Order.find({ id: { $in: readyOrderIds }, status: { $ne: 'CANCELLED' } }, { id: 1, payment_status: 1, table_or_token_no: 1 }).lean()
       : []
-    const pendingSet = new Set(pendingReadyOrders.map((o) => o.id))
-    const readyKotsList = readyOrRecentKots.filter((k) => k.status === 'READY' || pendingSet.has(k.order_id))
+    const orderInfoMap = Object.fromEntries(pendingReadyOrders.map((o) => [o.id, o]))
+    const pendingSet = new Set(pendingReadyOrders.filter((o) => o.payment_status === 'PENDING').map((o) => o.id))
+    const readyKotsList = readyOrRecentKots
+      .filter((k) => k.status === 'READY' || pendingSet.has(k.order_id))
+      .map((k) => ({
+        ...k,
+        table_or_token_no: k.table_or_token_no || orderInfoMap[k.order_id]?.table_or_token_no || '',
+      }))
 
     res.json({
       onlineOrders,

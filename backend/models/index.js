@@ -201,6 +201,7 @@ const kotSchema = new mongoose.Schema({
   customer_name: { type: String, required: true },
   customer_mobile: { type: String, default: '' },
   order_type: { type: String, default: 'DELIVERY' },
+  table_or_token_no: { type: String, default: '' },
   items: { type: mongoose.Schema.Types.Mixed, required: true },
   special_instructions: { type: String, default: '' },
   status: { type: String, default: 'NEW', index: true }, // 'NEW' | 'PREPARING' | 'READY' | 'COMPLETED'
