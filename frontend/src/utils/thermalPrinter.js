@@ -603,11 +603,43 @@ function concatUint8Arrays(arrays) {
   return out
 }
 
-export async function printInvoiceDirect(invoiceData) {
+const KOT_PRINTED_STORAGE_KEY = 'chocodor_kot_printed_ids'
+
+export function markKotPrinted(orderId) {
+  if (!orderId) return
+  try {
+    const raw = localStorage.getItem(KOT_PRINTED_STORAGE_KEY)
+    const list = raw ? JSON.parse(raw) : []
+    const next = [orderId, ...list.filter((id) => id !== orderId)].slice(0, 100)
+    localStorage.setItem(KOT_PRINTED_STORAGE_KEY, JSON.stringify(next))
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function isKotPrinted(orderId) {
+  if (!orderId) return false
+  try {
+    const raw = localStorage.getItem(KOT_PRINTED_STORAGE_KEY)
+    const list = raw ? JSON.parse(raw) : []
+    return Array.isArray(list) && list.includes(orderId)
+  } catch {
+    return false
+  }
+}
+
+export async function printInvoiceDirect(invoiceData, options = {}) {
   const cfg = getPrinterConfig()
+  const printMode = options.printMode || 'all' // 'all' | 'kot_only' | 'bills_only'
   const parts = []
 
-  if (cfg.printKotFirst) {
+  if (printMode === 'kot_only') {
+    parts.push(buildEscPosKot(invoiceData))
+    await printRawBytes(concatUint8Arrays(parts))
+    return
+  }
+
+  if (printMode === 'all' && cfg.printKotFirst) {
     parts.push(buildEscPosKot(invoiceData))
   }
 

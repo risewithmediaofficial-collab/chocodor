@@ -27,7 +27,7 @@ import { apiRequest } from '../../api/client'
 import { formatPrice } from '../../data/content'
 import InvoiceModal from '../../components/InvoiceModal'
 import ThermalPrinterModal from '../../components/ThermalPrinterModal'
-import { isPrinterConnected, printInvoiceDirect } from '../../utils/thermalPrinter'
+import { isKotPrinted, isPrinterConnected, markKotPrinted, printInvoiceDirect } from '../../utils/thermalPrinter'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { PRODUCTS, CATEGORIES } from '../../data/products'
 import { getComboItems } from '../../utils/comboItems'
@@ -119,6 +119,7 @@ export default function AdminPOSPage() {
   // Completed Order & Print State
   const [completedData, setCompletedData] = useState(null)
   const [activeInvoiceNumber, setActiveInvoiceNumber] = useState(null)
+  const [invoicePrintMode, setInvoicePrintMode] = useState('all')
   const [autoPrintInvoice, setAutoPrintInvoice] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
@@ -710,16 +711,20 @@ export default function AdminPOSPage() {
       window.dispatchEvent(new Event('chocodor:refresh-nav-badges'))
 
       if (quickPrint && !holdBill && res.invoice?.invoice_number) {
+        const orderId = res.order?.id || editingOrderId
+        const settlePrintMode = isKotPrinted(orderId) ? 'bills_only' : 'all'
         if (isPrinterConnected()) {
           try {
             const invData = await apiRequest(`/orders/invoice/${res.invoice.invoice_number}`)
-            await printInvoiceDirect(invData)
+            await printInvoiceDirect(invData, { printMode: settlePrintMode })
             setCompletedData({ ...res, holdBill })
           } catch {
+            setInvoicePrintMode(settlePrintMode)
             setAutoPrintInvoice(true)
             setActiveInvoiceNumber(res.invoice.invoice_number)
           }
         } else {
+          setInvoicePrintMode(settlePrintMode)
           setAutoPrintInvoice(true)
           setActiveInvoiceNumber(res.invoice.invoice_number)
         }
@@ -2229,7 +2234,7 @@ export default function AdminPOSPage() {
             <span style={{ fontSize: '2.3rem', display: 'block', marginBottom: '6px' }}>🎉</span>
             <span className="section-label">{completedData.holdBill ? 'BILL HELD & SENT TO KOT' : 'BILL SETTLED'}</span>
             <h2 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#101828', margin: '4px 0 12px' }}>
-              {completedData.holdBill ? `KOT ${completedData.kot?.kot_number || ''}` : `Invoice ${completedData.invoice?.invoice_number}`}
+              {completedData.holdBill ? (completedData.kot?.kot_number || 'KOT Sent') : `Invoice ${completedData.invoice?.invoice_number}`}
             </h2>
 
             <div style={{ background: '#F8F9FB', border: '1px solid #EAECF0', padding: '12px', borderRadius: '12px', marginBottom: '14px', fontSize: '13px', textAlign: 'left' }}>
@@ -2252,26 +2257,38 @@ export default function AdminPOSPage() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               <button
                 type="button"
-                disabled={completedData.holdBill}
                 className="pos-btn pos-btn--green"
                 onClick={async () => {
-                  const invNo = completedData.invoice.invoice_number
+                  const invNo = completedData.invoice?.invoice_number || completedData.order?.invoice_number
+                  if (!invNo) return
+                  const orderId = completedData.order?.id
+                  const mode = completedData.holdBill
+                    ? 'kot_only'
+                    : isKotPrinted(orderId)
+                    ? 'bills_only'
+                    : 'all'
+                  if (completedData.holdBill && orderId) {
+                    markKotPrinted(orderId)
+                  }
                   if (isPrinterConnected()) {
                     try {
                       const invData = await apiRequest(`/orders/invoice/${invNo}`)
-                      await printInvoiceDirect(invData)
-                      setCompletedData(null)
+                      await printInvoiceDirect(invData, { printMode: mode })
+                      if (!completedData.holdBill) {
+                        setCompletedData(null)
+                      }
                       return
                     } catch {
                       // fallback to modal print
                     }
                   }
+                  setInvoicePrintMode(mode)
                   setAutoPrintInvoice(true)
                   setActiveInvoiceNumber(invNo)
                   setCompletedData(null)
                 }}
               >
-                <Printer size={14} /> Print Receipt
+                <Printer size={14} /> {completedData.holdBill ? 'Print KOT' : 'Print Receipt'}
               </button>
               <button
                 type="button"
@@ -2487,9 +2504,9 @@ export default function AdminPOSPage() {
 
       {/* Split Quantity Popup Form */}
       {splitModalItem && (
-        <div className="modal-backdrop">
+        <div className="pos-pay-overlay" onClick={() => setSplitModalItem(null)}>
           <div
-            className="modal-content"
+            className="pos-pay-modal"
             style={{ maxWidth: '380px', padding: '20px', borderRadius: '16px' }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -2837,9 +2854,11 @@ export default function AdminPOSPage() {
         <InvoiceModal
           invoiceNumber={activeInvoiceNumber}
           autoPrint={autoPrintInvoice}
+          printMode={invoicePrintMode}
           onClose={() => {
             setActiveInvoiceNumber(null)
             setAutoPrintInvoice(false)
+            setInvoicePrintMode('all')
           }}
         />
       )}

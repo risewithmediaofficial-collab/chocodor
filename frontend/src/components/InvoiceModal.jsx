@@ -6,7 +6,7 @@ import { getPrinterConfig, isPrinterConnected, printInvoiceDirect } from '../uti
 import ThermalPrinterModal from './ThermalPrinterModal'
 import logoImg from '../assets/logo.jpg'
 
-export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrint = false }) {
+export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrint = false, printMode = 'all' }) {
   useBodyScrollLock(true)
   const [invoiceData, setInvoiceData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -53,7 +53,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
   const handlePrint = async () => {
     if (isPrinterConnected() && invoiceData?.invoice) {
       try {
-        await printInvoiceDirect(invoiceData)
+        await printInvoiceDirect(invoiceData, { printMode })
         return
       } catch (err) {
         console.warn('Direct USB print failed, falling back to browser print:', err)
@@ -67,7 +67,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
     const timer = setTimeout(async () => {
       if (isPrinterConnected()) {
         try {
-          await printInvoiceDirect(invoiceData)
+          await printInvoiceDirect(invoiceData, { printMode })
           onClose()
           return
         } catch (err) {
@@ -77,7 +77,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
       printElement('printable-invoice', `Invoice_${invoiceData.invoice.invoice_number || 'ChocoDor'}`, printLayout)
     }, 350)
     return () => clearTimeout(timer)
-  }, [autoPrint, loading, invoiceData, printLayout, onClose])
+  }, [autoPrint, loading, invoiceData, printLayout, printMode, onClose])
 
   if (loading) {
     return (
@@ -124,9 +124,14 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
 
   const orderTypeLabel = (invoice.order_type || 'DINE_IN').replace(/_/g, ' ')
   const tableOrTokenLabel = invoice.table_or_token_no || ''
-  const showKot = printLayout === 'thermal' && Boolean(printerCfg.printKotFirst)
+  const showKot =
+    printLayout === 'thermal' &&
+    printMode !== 'bills_only' &&
+    (printMode === 'kot_only' || Boolean(printerCfg.printKotFirst))
   const billCopies =
-    printLayout === 'thermal' && printerCfg.printMerchantCopy
+    printMode === 'kot_only'
+      ? []
+      : printLayout === 'thermal' && printerCfg.printMerchantCopy
       ? ['CUSTOMER COPY', 'MERCHANT COPY']
       : [null]
   const loyaltyEarned = Number(invoice.royalty_points_earned || 0)
