@@ -28,11 +28,14 @@ export default function AdminProductsPage() {
   // Product Modal State (Add or Edit)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [catModalOpen, setCatModalOpen] = useState(false)
+  const [editingCategory, setEditingCategory] = useState(null)
   const [catNameInput, setCatNameInput] = useState('')
   const [catColorInput, setCatColorInput] = useState('#FFE8D6')
   const [catSaving, setCatSaving] = useState(false)
   const [confirmCatDelete, setConfirmCatDelete] = useState(null)
   const [deletingCat, setDeletingCat] = useState(false)
+  const [confirmProdDelete, setConfirmProdDelete] = useState(null)
+  const [deletingProd, setDeletingProd] = useState(false)
   useBodyScrollLock(isModalOpen || catModalOpen)
   const [editingProduct, setEditingProduct] = useState(null) // null = create new
 
@@ -103,29 +106,60 @@ export default function AdminProductsPage() {
     loadData()
   }, [])
 
-  const handleCreateCategory = async (e) => {
+  const openAddCategoryModal = () => {
+    setEditingCategory(null)
+    setCatNameInput('')
+    setCatColorInput('#FFE8D6')
+    setCatModalOpen(true)
+  }
+
+  const openEditCategoryModal = (cat) => {
+    setEditingCategory(cat)
+    setCatNameInput(cat.name || '')
+    setCatColorInput(cat.color || '#FFE8D6')
+    setCatModalOpen(true)
+  }
+
+  const handleSaveCategory = async (e) => {
     e?.preventDefault()
     const cleanName = catNameInput.trim()
     if (!cleanName) return
     try {
       setCatSaving(true)
-      const res = await apiRequest('/admin/categories', {
-        method: 'POST',
-        isAdmin: true,
-        body: { name: cleanName, color: catColorInput },
-      })
-      if (res?.category) {
-        setCategoriesList((prev) => [...prev, res.category])
-        setFormCategoryId(res.category.id)
+      if (editingCategory) {
+        const res = await apiRequest(`/admin/categories/${editingCategory.id}`, {
+          method: 'PATCH',
+          isAdmin: true,
+          body: { name: cleanName, color: catColorInput },
+        })
+        if (res?.category) {
+          setCategoriesList((prev) => prev.map((c) => (c.id === editingCategory.id ? res.category : c)))
+          setProducts((prev) => prev.map((p) => (p.categoryId === editingCategory.id ? { ...p, category: res.category.name } : p)))
+          if (categoryFilter === editingCategory.name) setCategoryFilter(res.category.name)
+        } else {
+          await loadData()
+        }
+        setSaveMsg(`✓ Category "${cleanName}" updated!`)
       } else {
-        await loadData()
+        const res = await apiRequest('/admin/categories', {
+          method: 'POST',
+          isAdmin: true,
+          body: { name: cleanName, color: catColorInput },
+        })
+        if (res?.category) {
+          setCategoriesList((prev) => [...prev, res.category])
+          setFormCategoryId(res.category.id)
+        } else {
+          await loadData()
+        }
+        setSaveMsg(`✓ Category "${cleanName}" added!`)
       }
+      setEditingCategory(null)
       setCatNameInput('')
       setCatModalOpen(false)
-      setSaveMsg(`✓ Category "${cleanName}" added!`)
       setTimeout(() => setSaveMsg(''), 3000)
     } catch (err) {
-      alert(`Failed to add category: ${err.message}`)
+      alert(`Failed to save category: ${err.message}`)
     } finally {
       setCatSaving(false)
     }
@@ -139,9 +173,9 @@ export default function AdminProductsPage() {
         method: 'DELETE',
         isAdmin: true,
       })
-      setCategoriesList((prev) => prev.filter((c) => c.id !== confirmCatDelete.id))
       if (categoryFilter === confirmCatDelete.name) setCategoryFilter('ALL')
       setConfirmCatDelete(null)
+      await loadData()
       setSaveMsg(`✓ Category "${confirmCatDelete.name}" deleted.`)
       setTimeout(() => setSaveMsg(''), 2500)
     } catch (err) {
@@ -446,17 +480,25 @@ export default function AdminProductsPage() {
     }
   }
 
-  const handleDelete = async (p) => {
-    if (!confirm(`Are you sure you want to permanently delete "${p.name}"?`)) return
+  const handleDelete = (p) => {
+    setConfirmProdDelete(p)
+  }
+
+  const executeDeleteProduct = async () => {
+    if (!confirmProdDelete) return
     try {
-      await apiRequest(`/admin/products/${p.id}`, {
+      setDeletingProd(true)
+      await apiRequest(`/admin/products/${confirmProdDelete.id}`, {
         method: 'DELETE',
         isAdmin: true,
       })
-      setSaveMsg(`✓ Product "${p.name}" deleted.`)
+      setSaveMsg(`✓ Product "${confirmProdDelete.name}" deleted.`)
+      setConfirmProdDelete(null)
       loadData()
     } catch (err) {
       alert(`Delete failed: ${err.message}`)
+    } finally {
+      setDeletingProd(false)
     }
   }
 
@@ -593,10 +635,7 @@ export default function AdminProductsPage() {
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               <button
                 type="button"
-                onClick={() => {
-                  setCatNameInput('')
-                  setCatModalOpen(true)
-                }}
+                onClick={openAddCategoryModal}
                 className="pos-action-pill"
                 style={{ padding: '5px 12px', fontSize: '11px', background: '#FFF7ED', borderColor: '#FDBA74', color: '#C2410C', fontWeight: 800 }}
               >
@@ -686,16 +725,22 @@ export default function AdminProductsPage() {
                   >
                     ↓
                   </button>
-                  {catCount === 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmCatDelete(cat)}
-                      title="Delete unused category"
-                      style={{ border: '1px solid #FECACA', background: '#FEF2F2', color: '#DC2626', borderRadius: '6px', padding: '2px 6px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
-                    >
-                      ✕
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => openEditCategoryModal(cat)}
+                    title={`Edit ${cat.name}`}
+                    style={{ border: '1px solid #E4E7EC', background: '#FFFFFF', color: '#344054', borderRadius: '6px', padding: '2px 6px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    ✎
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmCatDelete({ ...cat, count: catCount })}
+                    title={`Delete ${cat.name}`}
+                    style={{ border: '1px solid #FECACA', background: '#FEF2F2', color: '#DC2626', borderRadius: '6px', padding: '2px 6px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    ✕
+                  </button>
                 </div>
               )
             })}
@@ -1300,31 +1345,6 @@ export default function AdminProductsPage() {
                     <span style={{ color: 'var(--text-muted)', marginRight: '8px' }}>Or upload file from device:</span>
                     <input type="file" accept="image/*" onChange={handleFileUpload} style={{ fontSize: '12px' }} />
                   </div>
-
-                  {/* Quick Preset Library Picker */}
-                  <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', display: 'block', marginBottom: '6px' }}>
-                    Or Pick from Choco D&apos;or High-Res Library:
-                  </span>
-                  <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
-                    {IMAGE_LIBRARY.map((item, idx) => (
-                      <div
-                        key={idx}
-                        onClick={() => setFormImage(item.url)}
-                        style={{
-                          cursor: 'pointer',
-                          borderRadius: '8px',
-                          overflow: 'hidden',
-                          border: formImage === item.url ? '2px solid var(--caramel)' : '1px solid rgba(61,37,30,0.2)',
-                          width: '52px',
-                          height: '52px',
-                          flexShrink: 0,
-                        }}
-                        title={item.name}
-                      >
-                        <img src={item.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                      </div>
-                    ))}
-                  </div>
                 </div>
 
                 {/* 4. Description */}
@@ -1435,18 +1455,18 @@ export default function AdminProductsPage() {
           <div className="pos-pay-modal" style={{ maxWidth: '400px', padding: '20px', display: 'grid', gap: '12px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#101828' }}>
-                📂 Add New Category
+                {editingCategory ? `✏️ Edit Category` : '📂 Add New Category'}
               </h3>
               <button
                 type="button"
-                onClick={() => setCatModalOpen(false)}
+                onClick={() => { setCatModalOpen(false); setEditingCategory(null) }}
                 disabled={catSaving}
                 style={{ border: '1px solid #EAECF0', background: '#F9FAFB', borderRadius: '8px', width: '30px', height: '30px', cursor: 'pointer', fontWeight: 700 }}
               >
                 ✕
               </button>
             </div>
-            <form onSubmit={handleCreateCategory} style={{ display: 'grid', gap: '12px' }}>
+            <form onSubmit={handleSaveCategory} style={{ display: 'grid', gap: '12px' }}>
               <div>
                 <label className="form-label">Category Name *</label>
                 <input
@@ -1476,7 +1496,7 @@ export default function AdminProductsPage() {
                   Cancel
                 </button>
                 <button type="submit" className="pos-action-pill pos-action-pill--primary" disabled={catSaving}>
-                  {catSaving ? 'Saving...' : 'Create Category'}
+                  {catSaving ? 'Saving...' : editingCategory ? 'Save Changes' : 'Create Category'}
                 </button>
               </div>
             </form>
@@ -1487,10 +1507,25 @@ export default function AdminProductsPage() {
       <ConfirmModal
         open={Boolean(confirmCatDelete)}
         title="Delete Category"
-        message={confirmCatDelete ? `Delete empty category "${confirmCatDelete.name}"?` : ''}
+        message={
+          confirmCatDelete
+            ? confirmCatDelete.count > 0
+              ? `Delete category "${confirmCatDelete.name}"? Its ${confirmCatDelete.count} product(s) will be moved to another category.`
+              : `Delete category "${confirmCatDelete.name}"?`
+            : ''
+        }
         loading={deletingCat}
         onCancel={() => setConfirmCatDelete(null)}
         onConfirm={executeDeleteCategory}
+      />
+
+      <ConfirmModal
+        open={Boolean(confirmProdDelete)}
+        title="Delete Product"
+        message={confirmProdDelete ? `Are you sure you want to permanently delete "${confirmProdDelete.name}"?` : ''}
+        loading={deletingProd}
+        onCancel={() => setConfirmProdDelete(null)}
+        onConfirm={executeDeleteProduct}
       />
     </div>
   )

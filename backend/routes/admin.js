@@ -1825,16 +1825,68 @@ router.post('/categories', adminAuth, async (req, res) => {
   }
 })
 
+router.patch('/categories/:id', adminAuth, async (req, res) => {
+  try {
+    const existing = await Category.findOne({ id: req.params.id }).lean()
+    if (!existing) return res.status(404).json({ error: 'Category not found' })
+
+    const rawName = String(req.body?.name ?? existing.name).trim()
+    if (!rawName) return res.status(400).json({ error: 'Category name is required' })
+
+    let nextSlug = existing.slug
+    if (rawName.toLowerCase() !== String(existing.name || '').toLowerCase()) {
+      const baseSlug = rawName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || `cat-${Date.now()}`
+      nextSlug = baseSlug
+      let suffix = 1
+      while (await Category.findOne({ slug: nextSlug, id: { $ne: existing.id } }).lean()) {
+        nextSlug = `${baseSlug}-${suffix++}`
+      }
+    }
+
+    const nextColor = req.body?.color ? String(req.body.color).trim() : existing.color
+    await Category.updateOne(
+      { id: existing.id },
+      { name: rawName, slug: nextSlug, color: nextColor }
+    )
+
+    res.json({
+      success: true,
+      category: {
+        id: existing.id,
+        slug: nextSlug,
+        name: rawName,
+        color: nextColor,
+        sortOrder: existing.sort_order ?? 0,
+        isActive: existing.is_active === 1,
+      },
+    })
+  } catch (err) {
+    res.status(400).json({ error: err.message })
+  }
+})
+
 router.delete('/categories/:id', adminAuth, async (req, res) => {
   try {
     const cat = await Category.findOne({ id: req.params.id }).lean()
     if (!cat) return res.status(404).json({ error: 'Category not found' })
     const usedCount = await Product.countDocuments({ category_id: cat.id })
+    let fallbackCat = null
     if (usedCount > 0) {
-      return res.status(400).json({ error: `Cannot delete "${cat.name}" because ${usedCount} product(s) are assigned to it.` })
+      fallbackCat = await Category.findOne({ id: { $ne: cat.id }, is_active: 1 }).sort({ sort_order: 1 }).lean()
+      await Product.updateMany(
+        { category_id: cat.id },
+        { category_id: fallbackCat ? fallbackCat.id : 'uncategorized' }
+      )
     }
     await Category.deleteOne({ id: cat.id })
-    res.json({ success: true })
+    res.json({
+      success: true,
+      reassignedCount: usedCount,
+      fallbackCategoryName: fallbackCat?.name || null,
+    })
   } catch (err) {
     res.status(400).json({ error: err.message })
   }
