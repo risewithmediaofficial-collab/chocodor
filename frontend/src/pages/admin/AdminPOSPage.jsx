@@ -2134,9 +2134,11 @@ export default function AdminPOSPage() {
             <div style={{ background: '#F8F9FB', border: '1px solid #EAECF0', padding: '12px', borderRadius: '12px', marginBottom: '14px', fontSize: '13px', textAlign: 'left' }}>
               <div><strong>Customer:</strong> {completedData.customer?.name || customerName || 'Walk-in Guest'}</div>
               <div><strong>Mobile:</strong> {completedData.customer?.mobile || customerMobile || '—'}</div>
-              <div style={{ color: '#15803D', fontWeight: 700, marginTop: '4px' }}>
-                👑 Earned +{completedData.invoice?.royalty_points_earned || 0} Loyalty Points
-              </div>
+              {Number(completedData.invoice?.royalty_points_earned || 0) > 0 && (
+                <div style={{ color: '#15803D', fontWeight: 700, marginTop: '4px' }}>
+                  👑 Earned +{completedData.invoice?.royalty_points_earned} Loyalty Points
+                </div>
+              )}
             </div>
 
             {completedData.customer?.mobile && completedData.customer.mobile !== '9999999999' && (

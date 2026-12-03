@@ -464,6 +464,11 @@ export async function createOrder({
     }
   }
 
+  const cleanCustMobile = String(customerMobile || '').replace(/\D/g, '')
+  const hasRegisteredCustomer =
+    Boolean(customerId) || (cleanCustMobile.length === 10 && cleanCustMobile !== '9999999999')
+  const earnedRoyaltyPoints = hasRegisteredCustomer ? quote.totalRoyaltyPoints : 0
+
   // 1. Insert Order
   await Order.create({
     id: orderId,
@@ -489,7 +494,7 @@ export async function createOrder({
     making_cost_total: quote.makingCostTotal,
     parcel_cost_total: quote.parcelCostTotal,
     gross_profit: quote.grossProfit,
-    total_royalty_points: quote.totalRoyaltyPoints,
+    total_royalty_points: earnedRoyaltyPoints,
     points_credited: 0,
     stock_deducted: 0,
     stock_reversed: 0,
@@ -564,7 +569,7 @@ export async function createOrder({
     payment_method: paymentMethod,
     payment_breakdown: normalizedPaymentBreakdown,
     payment_status: paymentStatus,
-    royalty_points_earned: quote.totalRoyaltyPoints,
+    royalty_points_earned: earnedRoyaltyPoints,
     created_at: now,
   })
 
@@ -663,11 +668,16 @@ export async function updatePosOrder(
 
   const finalCustName = (customerName || existing.customer_name || 'Walk-in Guest').trim()
   const finalCustMobile = (customerMobile || existing.customer_mobile || '9999999999').trim()
+  const effectiveCustomerId = customerId !== undefined ? customerId : existing.customer_id
+  const cleanFinalMobile = finalCustMobile.replace(/\D/g, '')
+  const hasRegisteredCustomer =
+    Boolean(effectiveCustomerId) || (cleanFinalMobile.length === 10 && cleanFinalMobile !== '9999999999')
+  const earnedRoyaltyPoints = hasRegisteredCustomer ? quote.totalRoyaltyPoints : 0
 
   await Order.updateOne(
     { id: existing.id },
     {
-      customer_id: customerId !== undefined ? customerId : existing.customer_id,
+      customer_id: effectiveCustomerId,
       customer_name: finalCustName,
       customer_mobile: finalCustMobile,
       order_type: orderType,
@@ -681,7 +691,7 @@ export async function updatePosOrder(
       making_cost_total: quote.makingCostTotal,
       parcel_cost_total: quote.parcelCostTotal,
       gross_profit: quote.grossProfit,
-      total_royalty_points: quote.totalRoyaltyPoints,
+      total_royalty_points: earnedRoyaltyPoints,
       payment_method: paymentMethod,
       payment_breakdown: normalizedPaymentBreakdown,
       payment_status: nextPaymentStatus,
@@ -761,7 +771,7 @@ export async function updatePosOrder(
       payment_method: paymentMethod,
       payment_breakdown: normalizedPaymentBreakdown,
       payment_status: nextPaymentStatus,
-      royalty_points_earned: quote.totalRoyaltyPoints,
+      royalty_points_earned: earnedRoyaltyPoints,
     }
   )
 
@@ -774,8 +784,8 @@ export async function updatePosOrder(
     created_at: now,
   })
 
-  if (nextStatus === 'COMPLETED' && existing.points_credited === 0 && (customerId || existing.customer_id)) {
-    if (quote.totalRoyaltyPoints > 0) {
+  if (nextStatus === 'COMPLETED' && existing.points_credited === 0 && effectiveCustomerId) {
+    if (earnedRoyaltyPoints > 0) {
       await creditOrderPoints(existing.id, 'POS_STAFF')
     }
   }
