@@ -232,6 +232,91 @@ export async function seedDefaultData() {
   }
 
   // 5. Seed Rewards Catalog
+  // Sync Fried Chicken, Burgers, Loaded Fries, Sides, Thickshakes, Mojitos & Combo Offers
+  const existingCats = await Category.find({}).lean()
+  const usedCatIds = new Set(existingCats.map((c) => c.id))
+  const findOrCreateCat = async (def) => {
+    const match = existingCats.find(
+      (c) =>
+        String(c.slug || '').toLowerCase() === def.slug ||
+        String(c.name || '').trim().toLowerCase() === def.name.toLowerCase() ||
+        (def.aliases || []).includes(String(c.name || '').trim().toLowerCase())
+    )
+    if (match) return match.id
+    let newId = def.id
+    let seq = 18
+    while (usedCatIds.has(newId)) {
+      newId = `cat-${seq++}`
+    }
+    usedCatIds.add(newId)
+    await Category.create({
+      id: newId,
+      slug: def.slug,
+      name: def.name,
+      color: def.color,
+      sort_order: def.sort_order,
+      is_active: 1,
+    })
+    return newId
+  }
+
+  const catFriedChicken = await findOrCreateCat({ id: 'cat-12', slug: 'fried-chicken', name: 'Fried Chicken', aliases: ['frid chicken'], color: '#F4C7A1', sort_order: 12 })
+  const catChickenBurger = await findOrCreateCat({ id: 'cat-13', slug: 'chicken-burger', name: 'Chicken Burger', color: '#E8A060', sort_order: 13 })
+  const catLoadedFries = await findOrCreateCat({ id: 'cat-14', slug: 'chicken-loaded-fries', name: 'Chicken Loaded Fries', color: '#F0C14B', sort_order: 14 })
+  const catSides = await findOrCreateCat({ id: 'cat-15', slug: 'sides', name: 'Sides', color: '#FBE4B8', sort_order: 15 })
+  const catThickshakes = await findOrCreateCat({ id: 'cat-16', slug: 'thickshakes', name: 'Thickshakes', color: '#D6C0B3', sort_order: 16 })
+  const catMojitos = await findOrCreateCat({ id: 'cat-17', slug: 'mojitos', name: 'Mojitos', color: '#D4E2D4', sort_order: 17 })
+  const catCombos = await findOrCreateCat({ id: 'cat-18', slug: 'combo-offers', name: 'Combo Offers', color: '#E6C5CE', sort_order: 18 })
+
+  const newSavoryMenuItems = [
+    { id: 'p-53', category_id: catFriedChicken, name: 'Boneless Fried Chicken (100g)', price: 89, royalty_points: 5, badge: 'Crispy', image: '/images/products/hero_chocolate.jpg', description: 'Golden crispy boneless fried chicken strips (100g) seasoned with signature spices.', ingredients: 'Tender Chicken Breast, Crispy Spiced Batter, Signature Seasoning', dietary_info: 'Freshly Prepared, Halal', portion_size: '100g', is_featured: 0, is_bestseller: 1 },
+    { id: 'p-54', category_id: catFriedChicken, name: 'Boneless Fried Chicken (250g)', price: 219, royalty_points: 15, badge: 'Share Pack', image: '/images/products/hero_chocolate.jpg', description: 'Generous 250g portion of crispy boneless fried chicken.', ingredients: 'Tender Chicken Breast, Crispy Spiced Batter, Signature Seasoning', dietary_info: 'Freshly Prepared, Halal', portion_size: '250g', is_featured: 1, is_bestseller: 0 },
+    { id: 'p-55', category_id: catChickenBurger, name: 'Classic Crispy Chicken Burger', price: 129, royalty_points: 10, badge: 'Popular', image: '/images/products/hero_chocolate.jpg', description: 'Crispy fried chicken fillet with fresh lettuce and signature burger sauce in a toasted bun.', ingredients: 'Brioche Bun, Crispy Chicken Fillet, Lettuce, Signature Sauce', dietary_info: 'Freshly Prepared, Halal', portion_size: '1 Burger', is_featured: 1, is_bestseller: 1 },
+    { id: 'p-56', category_id: catChickenBurger, name: 'Double Chicken Burger (No Bun)', price: 199, royalty_points: 15, badge: 'Protein Special', image: '/images/products/hero_chocolate.jpg', description: 'Double crispy fried chicken fillets layered with cheese and signature sauce (No Bun).', ingredients: 'Double Crispy Chicken Fillets, Cheese Slice, Signature Sauce', dietary_info: 'Freshly Prepared, Halal', portion_size: 'Double Fillet', is_featured: 0, is_bestseller: 0 },
+    { id: 'p-57', category_id: catLoadedFries, name: 'Chicken Loaded Fries', price: 159, royalty_points: 10, badge: 'Bestseller', image: '/images/products/hero_chocolate.jpg', description: 'Crispy chicken loaded fries with cheese sauce. Optional Add-ons: Single Cheese (+₹10) or Double Cheese (+₹20).', ingredients: 'Crispy Fries, Popcorn Chicken, Creamy Cheese Sauce, Spices', dietary_info: 'Freshly Prepared, Halal', portion_size: '1 Bowl', is_featured: 1, is_bestseller: 1 },
+    { id: 'p-58', category_id: catSides, name: 'French Fries', price: 69, royalty_points: 5, badge: 'Classic', image: '/images/products/hero_chocolate.jpg', description: 'Crispy golden salted French fries.', ingredients: 'Potatoes, Sea Salt', dietary_info: '100% Vegetarian', portion_size: 'Regular', is_featured: 0, is_bestseller: 0 },
+    { id: 'p-59', category_id: catSides, name: 'Peri Peri Fries', price: 79, royalty_points: 5, badge: 'Spicy', image: '/images/products/hero_chocolate.jpg', description: 'Crispy French fries tossed in tangy spicy peri peri seasoning.', ingredients: 'Potatoes, Peri Peri Spice Mix', dietary_info: '100% Vegetarian', portion_size: 'Regular', is_featured: 0, is_bestseller: 1 },
+    { id: 'p-60', category_id: catThickshakes, name: 'Lotus Biscoff Thickshake (480ml)', price: 180, royalty_points: 15, badge: 'Signature', image: '/images/products/hero_chocolate.jpg', description: 'Rich creamy thickshake blended with Lotus Biscoff spread and biscuit crumbs (480ml).', ingredients: 'Lotus Biscoff Spread, Ice Cream, Milk, Biscoff Crumbs', dietary_info: '100% Vegetarian, Eggless', portion_size: '480ml', is_featured: 1, is_bestseller: 1 },
+    { id: 'p-61', category_id: catThickshakes, name: 'Cold Milo Thickshake (480ml)', price: 180, royalty_points: 15, badge: 'Popular', image: '/images/products/hero_chocolate.jpg', description: 'Chilled chocolate malt Milo thickshake topped with Milo crunch (480ml).', ingredients: 'Nestle Milo, Ice Cream, Chilled Milk, Cocoa', dietary_info: '100% Vegetarian, Eggless', portion_size: '480ml', is_featured: 0, is_bestseller: 0 },
+    { id: 'p-62', category_id: catThickshakes, name: 'Chocolate Thickshake (480ml)', price: 180, royalty_points: 15, badge: 'Classic', image: '/images/products/hero_chocolate.jpg', description: 'Indulgent Belgian chocolate thickshake (480ml).', ingredients: 'Belgian Chocolate, Ice Cream, Chilled Milk, Chocolate Drizzle', dietary_info: '100% Vegetarian, Eggless', portion_size: '480ml', is_featured: 0, is_bestseller: 0 },
+    { id: 'p-63', category_id: catMojitos, name: 'Classic Mint Mojito', price: 70, royalty_points: 5, badge: 'Refreshing', image: '/images/products/hero_chocolate.jpg', description: 'Refreshing lime and fresh mint cooler.', ingredients: 'Fresh Mint, Lime, Sparkling Soda, Ice', dietary_info: '100% Vegetarian', portion_size: '1 Glass', is_featured: 0, is_bestseller: 1 },
+    { id: 'p-64', category_id: catMojitos, name: 'Blue Lagoon Mojito', price: 70, royalty_points: 5, badge: 'Cooler', image: '/images/products/hero_chocolate.jpg', description: 'Vibrant citrus blue curacao virgin mojito.', ingredients: 'Blue Curacao Syrup, Lime, Mint, Sparkling Soda', dietary_info: '100% Vegetarian', portion_size: '1 Glass', is_featured: 0, is_bestseller: 0 },
+    { id: 'p-65', category_id: catMojitos, name: 'Strawberry Mojito', price: 70, royalty_points: 5, badge: 'Fruity', image: '/images/products/hero_chocolate.jpg', description: 'Sweet strawberry crush blended with fresh mint and lime soda.', ingredients: 'Strawberry Crush, Fresh Mint, Lime, Sparkling Soda', dietary_info: '100% Vegetarian', portion_size: '1 Glass', is_featured: 0, is_bestseller: 0 },
+    { id: 'p-66', category_id: catCombos, name: '1. Snack Combo', price: 179, royalty_points: 15, badge: 'Save ₹20', image: '/images/products/hero_chocolate.jpg', description: 'Classic Crispy Chicken Burger + Any Mojito (Save ₹20).', ingredients: 'Classic Crispy Chicken Burger, Choice of Mojito', dietary_info: 'Freshly Prepared, Halal', portion_size: '1 Combo', is_featured: 1, is_bestseller: 0 },
+    { id: 'p-67', category_id: catCombos, name: '2. Fries Combo', price: 199, royalty_points: 15, badge: 'Save ₹29', image: '/images/products/hero_chocolate.jpg', description: 'Boneless Fried Chicken (100g) + French Fries + Any Mojito (Save ₹29).', ingredients: 'Boneless Fried Chicken 100g, French Fries, Choice of Mojito', dietary_info: 'Freshly Prepared, Halal', portion_size: '1 Combo', is_featured: 0, is_bestseller: 0 },
+    { id: 'p-68', category_id: catCombos, name: '3. Best Seller Combo', price: 299, royalty_points: 25, badge: 'Save ₹39', image: '/images/products/hero_chocolate.jpg', description: 'Boneless Fried Chicken (100g) + Peri Peri Fries + Any Thickshake (Save ₹39).', ingredients: 'Boneless Fried Chicken 100g, Peri Peri Fries, Choice of Thickshake', dietary_info: 'Freshly Prepared, Halal', portion_size: '1 Combo', is_featured: 1, is_bestseller: 1 },
+    { id: 'p-69', category_id: catCombos, name: '4. Burger Feast', price: 299, royalty_points: 25, badge: 'Save ₹39', image: '/images/products/hero_chocolate.jpg', description: 'Double Chicken Burger + French Fries + Any Mojito (Save ₹39).', ingredients: 'Double Chicken Burger, French Fries, Choice of Mojito', dietary_info: 'Freshly Prepared, Halal', portion_size: '1 Combo', is_featured: 0, is_bestseller: 0 },
+    { id: 'p-70', category_id: catCombos, name: '5. Share Combo', price: 379, royalty_points: 30, badge: 'Save ₹59', image: '/images/products/hero_chocolate.jpg', description: '2x Boneless Fried Chicken (100g each) + 2x French Fries + 2x Mojitos (Save ₹59).', ingredients: '2x Boneless Fried Chicken 100g, 2x French Fries, 2x Mojitos', dietary_info: 'Freshly Prepared, Halal', portion_size: 'Serves 2', is_featured: 1, is_bestseller: 0 },
+    { id: 'p-71', category_id: catCombos, name: '6. Choco Special Combo', price: 319, royalty_points: 25, badge: 'Save ₹20', image: '/images/products/hero_chocolate.jpg', description: 'Chicken Loaded Fries + Any Thickshake (Save ₹20).', ingredients: 'Chicken Loaded Fries, Choice of Thickshake', dietary_info: 'Freshly Prepared, Halal', portion_size: '1 Combo', is_featured: 1, is_bestseller: 1 },
+    { id: 'p-72', category_id: catCombos, name: 'Launch Offer: French Fries (with Burger)', price: 39, royalty_points: 0, badge: 'Launch Offer', image: '/images/products/hero_chocolate.jpg', description: 'Buy any Burger and get French Fries at just ₹39.', ingredients: 'French Fries (Launch Offer Add-on with Burger)', dietary_info: '100% Vegetarian', portion_size: 'Regular', is_featured: 0, is_bestseller: 0 },
+  ]
+
+  for (const item of newSavoryMenuItems) {
+    const existing = await Product.findOne({
+      name: { $regex: `^${item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
+    }).lean()
+    if (!existing) {
+      let newProdId = item.id
+      let pSeq = 73
+      while (await Product.exists({ id: newProdId })) {
+        newProdId = `p-${pSeq++}`
+      }
+      await Product.create({
+        ...item,
+        id: newProdId,
+        slug: item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        is_available: 1,
+        created_at: now,
+        updated_at: now,
+      })
+    } else {
+      await Product.updateOne(
+        { _id: existing._id },
+        { $set: { category_id: item.category_id, price: item.price, is_available: 1, updated_at: now } }
+      )
+    }
+  }
+
   const rewardCount = await Reward.countDocuments()
   if (rewardCount === 0) {
     const initialRewards = [

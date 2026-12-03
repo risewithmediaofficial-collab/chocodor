@@ -11,13 +11,13 @@ export const CATEGORIES = [
   { id: 'cat-8', slug: 'tiramisu', name: 'Tiramisu', color: '#D6C0B3', sort_order: 8 },
   { id: 'cat-9', slug: 'buns', name: 'Buns', color: '#E8D5BD', sort_order: 9 },
   { id: 'cat-10', slug: 'tresleches', name: 'Tresleches', color: '#D4E2D4', sort_order: 10 },
-  { id: 'cat-11', slug: 'fried-chicken', name: 'Fried Chicken', color: '#F4C7A1', sort_order: 11 },
-  { id: 'cat-12', slug: 'chicken-burger', name: 'Chicken Burger', color: '#E8A060', sort_order: 12 },
-  { id: 'cat-13', slug: 'chicken-loaded-fries', name: 'Chicken Loaded Fries', color: '#F0C14B', sort_order: 13 },
-  { id: 'cat-14', slug: 'sides', name: 'Sides', color: '#FBE4B8', sort_order: 14 },
-  { id: 'cat-15', slug: 'thickshakes', name: 'Thickshakes', color: '#D6C0B3', sort_order: 15 },
-  { id: 'cat-16', slug: 'mojitos', name: 'Mojitos', color: '#D4E2D4', sort_order: 16 },
-  { id: 'cat-17', slug: 'combo-offers', name: 'Combo Offers', color: '#E6C5CE', sort_order: 17 },
+  { id: 'cat-12', slug: 'fried-chicken', name: 'Fried Chicken', color: '#F4C7A1', sort_order: 12 },
+  { id: 'cat-13', slug: 'chicken-burger', name: 'Chicken Burger', color: '#E8A060', sort_order: 13 },
+  { id: 'cat-14', slug: 'chicken-loaded-fries', name: 'Chicken Loaded Fries', color: '#F0C14B', sort_order: 14 },
+  { id: 'cat-15', slug: 'sides', name: 'Sides', color: '#FBE4B8', sort_order: 15 },
+  { id: 'cat-16', slug: 'thickshakes', name: 'Thickshakes', color: '#D6C0B3', sort_order: 16 },
+  { id: 'cat-17', slug: 'mojitos', name: 'Mojitos', color: '#D4E2D4', sort_order: 17 },
+  { id: 'cat-18', slug: 'combo-offers', name: 'Combo Offers', color: '#E6C5CE', sort_order: 18 },
 ]
 
 export const PRODUCTS = [
@@ -820,7 +820,7 @@ export const PRODUCTS = [
   // 11. Fried Chicken
   {
     id: 'p-44',
-    categoryId: 'cat-11',
+    categoryId: 'cat-12',
     category: 'Fried Chicken',
     categorySlug: 'fried-chicken',
     name: 'Boneless Fried Chicken (100g)',
@@ -838,7 +838,7 @@ export const PRODUCTS = [
   },
   {
     id: 'p-45',
-    categoryId: 'cat-11',
+    categoryId: 'cat-12',
     category: 'Fried Chicken',
     categorySlug: 'fried-chicken',
     name: 'Boneless Fried Chicken (250g)',
@@ -857,7 +857,7 @@ export const PRODUCTS = [
   // 12. Chicken Burger
   {
     id: 'p-46',
-    categoryId: 'cat-12',
+    categoryId: 'cat-13',
     category: 'Chicken Burger',
     categorySlug: 'chicken-burger',
     name: 'Classic Crispy Chicken Burger',
@@ -875,7 +875,7 @@ export const PRODUCTS = [
   },
   {
     id: 'p-47',
-    categoryId: 'cat-12',
+    categoryId: 'cat-13',
     category: 'Chicken Burger',
     categorySlug: 'chicken-burger',
     name: 'Double Chicken Burger (No Bun)',
@@ -894,7 +894,7 @@ export const PRODUCTS = [
   // 13. Chicken Loaded Fries
   {
     id: 'p-48',
-    categoryId: 'cat-13',
+    categoryId: 'cat-14',
     category: 'Chicken Loaded Fries',
     categorySlug: 'chicken-loaded-fries',
     name: 'Chicken Loaded Fries',
@@ -913,7 +913,7 @@ export const PRODUCTS = [
   // 14. Sides
   {
     id: 'p-49',
-    categoryId: 'cat-14',
+    categoryId: 'cat-15',
     category: 'Sides',
     categorySlug: 'sides',
     name: 'French Fries',
@@ -931,7 +931,7 @@ export const PRODUCTS = [
   },
   {
     id: 'p-50',
-    categoryId: 'cat-14',
+    categoryId: 'cat-15',
     category: 'Sides',
     categorySlug: 'sides',
     name: 'Peri Peri Fries',
@@ -950,7 +950,7 @@ export const PRODUCTS = [
   // 15. Thickshakes
   {
     id: 'p-51',
-    categoryId: 'cat-15',
+    categoryId: 'cat-16',
     category: 'Thickshakes',
     categorySlug: 'thickshakes',
     name: 'Lotus Biscoff Thickshake (480ml)',
@@ -968,7 +968,7 @@ export const PRODUCTS = [
   },
   {
     id: 'p-52',
-    categoryId: 'cat-15',
+    categoryId: 'cat-16',
     category: 'Thickshakes',
     categorySlug: 'thickshakes',
     name: 'Cold Milo Thickshake (480ml)',
@@ -986,7 +986,7 @@ export const PRODUCTS = [
   },
   {
     id: 'p-53',
-    categoryId: 'cat-15',
+    categoryId: 'cat-16',
     category: 'Thickshakes',
     categorySlug: 'thickshakes',
     name: 'Chocolate Thickshake (480ml)',
@@ -1005,7 +1005,7 @@ export const PRODUCTS = [
   // 16. Mojitos
   {
     id: 'p-54',
-    categoryId: 'cat-16',
+    categoryId: 'cat-17',
     category: 'Mojitos',
     categorySlug: 'mojitos',
     name: 'Classic Mint Mojito',
@@ -1023,7 +1023,7 @@ export const PRODUCTS = [
   },
   {
     id: 'p-55',
-    categoryId: 'cat-16',
+    categoryId: 'cat-17',
     category: 'Mojitos',
     categorySlug: 'mojitos',
     name: 'Blue Lagoon Mojito',
@@ -1041,7 +1041,7 @@ export const PRODUCTS = [
   },
   {
     id: 'p-56',
-    categoryId: 'cat-16',
+    categoryId: 'cat-17',
     category: 'Mojitos',
     categorySlug: 'mojitos',
     name: 'Strawberry Mojito',
@@ -1060,7 +1060,7 @@ export const PRODUCTS = [
   // 17. Combo Offers
   {
     id: 'p-57',
-    categoryId: 'cat-17',
+    categoryId: 'cat-18',
     category: 'Combo Offers',
     categorySlug: 'combo-offers',
     name: '1. Snack Combo',
@@ -1078,7 +1078,7 @@ export const PRODUCTS = [
   },
   {
     id: 'p-58',
-    categoryId: 'cat-17',
+    categoryId: 'cat-18',
     category: 'Combo Offers',
     categorySlug: 'combo-offers',
     name: '2. Fries Combo',
@@ -1096,7 +1096,7 @@ export const PRODUCTS = [
   },
   {
     id: 'p-59',
-    categoryId: 'cat-17',
+    categoryId: 'cat-18',
     category: 'Combo Offers',
     categorySlug: 'combo-offers',
     name: '3. Best Seller Combo',
@@ -1114,7 +1114,7 @@ export const PRODUCTS = [
   },
   {
     id: 'p-60',
-    categoryId: 'cat-17',
+    categoryId: 'cat-18',
     category: 'Combo Offers',
     categorySlug: 'combo-offers',
     name: '4. Burger Feast',
@@ -1132,7 +1132,7 @@ export const PRODUCTS = [
   },
   {
     id: 'p-61',
-    categoryId: 'cat-17',
+    categoryId: 'cat-18',
     category: 'Combo Offers',
     categorySlug: 'combo-offers',
     name: '5. Share Combo',
@@ -1150,7 +1150,7 @@ export const PRODUCTS = [
   },
   {
     id: 'p-62',
-    categoryId: 'cat-17',
+    categoryId: 'cat-18',
     category: 'Combo Offers',
     categorySlug: 'combo-offers',
     name: '6. Choco Special Combo',
@@ -1168,7 +1168,7 @@ export const PRODUCTS = [
   },
   {
     id: 'p-63',
-    categoryId: 'cat-17',
+    categoryId: 'cat-18',
     category: 'Combo Offers',
     categorySlug: 'combo-offers',
     name: 'Launch Offer: French Fries (with Burger)',
