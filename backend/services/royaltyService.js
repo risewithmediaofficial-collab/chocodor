@@ -8,6 +8,15 @@ import {
   RewardRedemption,
 } from '../models/index.js'
 
+export const LOYALTY_RULES = {
+  POINTS_PER_RUPEE: 0.05, // ₹100 = 5 pts | ₹1 = 0.05 pts
+  RUPEES_PER_POINT: 0.5, // 100 pts = ₹50 OFF
+  MIN_BILL_FOR_REDEMPTION: 500, // Min ₹500 bill
+  MIN_POINTS_TO_REDEEM: 100, // Min 100 pts to redeem
+  MAX_DISCOUNT_PERCENT: 0.1, // Max 10% of bill value
+  EXPIRY_DAYS: 90, // 3 months validity
+}
+
 export async function getMemberByCustomerId(customerId) {
   return await RoyaltyMember.findOne({ customer_id: customerId }).lean()
 }
@@ -69,13 +78,15 @@ export async function creditOrderPoints(orderIdOrObj, adminId = 'SYSTEM') {
     member = await createRoyaltyMember(order.customer_id)
   }
 
-  const pointsToAdd = order.total_royalty_points
-  const newBalance = member.current_points + pointsToAdd
-  const newLifetime = member.lifetime_points + pointsToAdd
-  const now = new Date().toISOString()
+  const pointsToAdd = Number(Number(order.total_royalty_points || 0).toFixed(2))
+  const newBalance = Number((Number(member.current_points || 0) + pointsToAdd).toFixed(2))
+  const newLifetime = Number((Number(member.lifetime_points || 0) + pointsToAdd).toFixed(2))
+  const nowDate = new Date()
+  const now = nowDate.toISOString()
+  const expiresAt = new Date(nowDate.getTime() + LOYALTY_RULES.EXPIRY_DAYS * 24 * 60 * 60 * 1000).toISOString()
   const txId = `tx-${crypto.randomUUID()}`
 
-  // 1. Insert ledger transaction
+  // 1. Insert ledger transaction (3 months validity)
   await RoyaltyTransaction.create({
     id: txId,
     member_id: member.id,
@@ -86,6 +97,7 @@ export async function creditOrderPoints(orderIdOrObj, adminId = 'SYSTEM') {
     order_id: order.id,
     reason: `Order Completion #${order.order_number}`,
     balance_after: newBalance,
+    expires_at: expiresAt,
     created_by: assignedAdmin,
     created_at: now,
   })
@@ -103,40 +115,101 @@ export async function creditOrderPoints(orderIdOrObj, adminId = 'SYSTEM') {
 }
 
 /**
+ * Directly redeem loyalty points on an order (100 pts = ₹50 OFF).
+ */
+export async function redeemOrderPoints(customerId, pointsToRedeem, orderId, orderNumber, adminId = 'SYSTEM') {
+  const pts = Math.floor(Number(pointsToRedeem || 0))
+  if (!customerId || pts < LOYALTY_RULES.MIN_POINTS_TO_REDEEM) return { success: false, pointsRedeemed: 0 }
+
+  let member = await getMemberByCustomerId(customerId)
+  if (!member) member = await createRoyaltyMember(customerId)
+  if (member.current_points < pts) {
+    throw new Error(`Insufficient Loyalty Points (${member.current_points} available, ${pts} requested).`)
+  }
+
+  const newBalance = Number(Math.max(0, member.current_points - pts).toFixed(2))
+  const newRedeemed = Number((Number(member.points_redeemed || 0) + pts).toFixed(2))
+  const now = new Date().toISOString()
+
+  await RoyaltyTransaction.create({
+    id: `tx-${crypto.randomUUID()}`,
+    member_id: member.id,
+    customer_id: customerId,
+    type: 'POINTS_REDEMPTION',
+    amount: pts,
+    direction: 'DEBIT',
+    order_id: orderId,
+    reason: `Redeemed ${pts} pts (₹${(pts * LOYALTY_RULES.RUPEES_PER_POINT).toFixed(0)} OFF) on #${orderNumber}`,
+    balance_after: newBalance,
+    created_by: adminId,
+    created_at: now,
+  })
+
+  await RoyaltyMember.updateOne(
+    { id: member.id },
+    { current_points: newBalance, points_redeemed: newRedeemed }
+  )
+
+  return { success: true, pointsRedeemed: pts, newBalance }
+}
+
+/**
  * Reverse points if a completed order is cancelled / refunded.
  */
 export async function reverseOrderPoints(orderId, reason = 'Order Cancellation / Refund', adminId = 'SYSTEM') {
   const order = await Order.findOne({ id: orderId })
-  if (!order || order.points_credited !== 1 || !order.customer_id) {
+  if (!order || !order.customer_id) {
     return { success: false, message: 'No points to reverse' }
   }
 
   const member = await getMemberByCustomerId(order.customer_id)
   if (!member) return { success: false, message: 'Member not found' }
 
-  const pointsToDeduct = order.total_royalty_points
-  const newBalance = Math.max(0, member.current_points - pointsToDeduct)
+  let runningBalance = Number(member.current_points || 0)
   const now = new Date().toISOString()
-  const txId = `tx-${crypto.randomUUID()}`
 
-  await RoyaltyTransaction.create({
-    id: txId,
-    member_id: member.id,
-    customer_id: order.customer_id,
-    type: 'REFUND',
-    amount: pointsToDeduct,
-    direction: 'DEBIT',
-    order_id: order.id,
-    reason: `${reason} #${order.order_number}`,
-    balance_after: newBalance,
-    created_by: adminId,
-    created_at: now,
-  })
+  if (order.points_credited === 1 && Number(order.total_royalty_points || 0) > 0) {
+    const pointsToDeduct = Number(order.total_royalty_points)
+    runningBalance = Number(Math.max(0, runningBalance - pointsToDeduct).toFixed(2))
 
-  await RoyaltyMember.updateOne({ id: member.id }, { current_points: newBalance })
-  await Order.updateOne({ id: order.id }, { points_credited: 0, updated_at: now })
+    await RoyaltyTransaction.create({
+      id: `tx-${crypto.randomUUID()}`,
+      member_id: member.id,
+      customer_id: order.customer_id,
+      type: 'REFUND',
+      amount: pointsToDeduct,
+      direction: 'DEBIT',
+      order_id: order.id,
+      reason: `${reason} #${order.order_number}`,
+      balance_after: runningBalance,
+      created_by: adminId,
+      created_at: now,
+    })
 
-  return { success: true, pointsDeducted: pointsToDeduct, newBalance }
+    await Order.updateOne({ id: order.id }, { points_credited: 0, updated_at: now })
+  }
+
+  if (Number(order.points_redeemed_used || 0) > 0) {
+    const refundPts = Number(order.points_redeemed_used)
+    runningBalance = Number((runningBalance + refundPts).toFixed(2))
+    await RoyaltyTransaction.create({
+      id: `tx-${crypto.randomUUID()}`,
+      member_id: member.id,
+      customer_id: order.customer_id,
+      type: 'REFUND',
+      amount: refundPts,
+      direction: 'CREDIT',
+      order_id: order.id,
+      reason: `Refunded redeemed points on cancelled #${order.order_number}`,
+      balance_after: runningBalance,
+      created_by: adminId,
+      created_at: now,
+    })
+    await Order.updateOne({ id: order.id }, { points_redeemed_used: 0, updated_at: now })
+  }
+
+  await RoyaltyMember.updateOne({ id: member.id }, { current_points: runningBalance })
+  return { success: true, newBalance: runningBalance }
 }
 
 /**

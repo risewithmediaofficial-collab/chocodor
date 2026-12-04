@@ -13,8 +13,16 @@ import {
   RewardRedemption,
   OrderStatusHistory,
   PromotionLog,
+  Admin,
+  Customer,
 } from '../models/index.js'
-import { creditOrderPoints, reverseOrderPoints } from './royaltyService.js'
+import {
+  LOYALTY_RULES,
+  getMemberByCustomerId,
+  creditOrderPoints,
+  redeemOrderPoints,
+  reverseOrderPoints,
+} from './royaltyService.js'
 
 /**
  * Helper to fetch store settings from MongoDB
@@ -256,7 +264,9 @@ export async function calculateOrderQuote({
   customerMobile = null,
   appliedRewardCode = null,
   applyFirstOrderOffer = false,
+  redeemPoints = 0,
   extraDiscount = 0,
+  isStaffPurchase = false,
   strictRewardValidation = false,
 }) {
   if (!items || items.length === 0) {
@@ -296,7 +306,7 @@ export async function calculateOrderQuote({
     const itemTakeawayExtraTotal = takeawayExtra * quantity
     const itemMakingCostTotal = makingCost * quantity
     const itemParcelCostTotal = parcelCost * quantity
-    const itemPoints = (product.royalty_points || 0) * quantity
+    const itemPoints = Number((itemSubtotal * LOYALTY_RULES.POINTS_PER_RUPEE).toFixed(2))
 
     subtotal += itemSubtotal
     takeawayExtraTotal += itemTakeawayExtraTotal
@@ -316,7 +326,7 @@ export async function calculateOrderQuote({
       takeawayExtra,
       addons,
       addonsUnitTotal,
-      royaltyPointsPerUnit: product.royalty_points || 0,
+      royaltyPointsPerUnit: Number((effectiveUnitPrice * LOYALTY_RULES.POINTS_PER_RUPEE).toFixed(2)),
       quantity,
       subtotal: itemSubtotal,
       takeawayExtraTotal: itemTakeawayExtraTotal,
@@ -335,10 +345,13 @@ export async function calculateOrderQuote({
     }
   }
 
-  // First-order discount evaluation
+  const requestedRedeemPts = Math.floor(Number(redeemPoints || 0))
+  const usingPointsRedemption = requestedRedeemPts > 0
+
+  // First-order discount evaluation (cannot combine with loyalty points redemption)
   let firstOrderDiscount = 0
   const firstOrderCheck = await checkFirstOrderEligibility(customerId, customerMobile)
-  if (applyFirstOrderOffer && firstOrderCheck.eligible) {
+  if (applyFirstOrderOffer && firstOrderCheck.eligible && !usingPointsRedemption) {
     firstOrderDiscount = firstOrderCheck.discount || 20
   }
 
@@ -348,21 +361,25 @@ export async function calculateOrderQuote({
   let rewardError = null
 
   if (appliedRewardCode) {
-    const cleanCode = appliedRewardCode.trim().toUpperCase()
-    const redemption = await RewardRedemption.findOne({
-      redemption_code: cleanCode,
-      is_used: 0,
-    }).lean()
-
-    if (!redemption) {
-      rewardError = 'Invalid or already used reward coupon code'
-    } else if (new Date(redemption.expires_at) < new Date()) {
-      rewardError = 'This reward coupon has expired'
-    } else if (subtotal < (redemption.min_order_value || 0)) {
-      rewardError = `Minimum order value of ₹${redemption.min_order_value} required for this coupon`
+    if (usingPointsRedemption) {
+      rewardError = 'Loyalty points cannot be combined with other promotional offers'
     } else {
-      rewardDiscount = redemption.discount_value || 0
-      rewardData = redemption
+      const cleanCode = appliedRewardCode.trim().toUpperCase()
+      const redemption = await RewardRedemption.findOne({
+        redemption_code: cleanCode,
+        is_used: 0,
+      }).lean()
+
+      if (!redemption) {
+        rewardError = 'Invalid or already used reward coupon code'
+      } else if (new Date(redemption.expires_at) < new Date()) {
+        rewardError = 'This reward coupon has expired'
+      } else if (subtotal < (redemption.min_order_value || 0)) {
+        rewardError = `Minimum order value of ₹${redemption.min_order_value} required for this coupon`
+      } else {
+        rewardDiscount = redemption.discount_value || 0
+        rewardData = redemption
+      }
     }
 
     if (strictRewardValidation && rewardError) {
@@ -370,11 +387,64 @@ export async function calculateOrderQuote({
     }
   }
 
-  const discountedSubtotal = Math.max(0, subtotal - firstOrderDiscount - rewardDiscount)
+  // Direct Loyalty Points Redemption (100 pts = ₹50 OFF, min ₹500 bill, min 100 pts, max 10% of bill)
+  let pointsDiscount = 0
+  let pointsRedeemedUsed = 0
+  let pointsError = null
+  let memberBalance = 0
+
+  if (customerId) {
+    const member = await getMemberByCustomerId(customerId)
+    memberBalance = Number(member?.current_points || 0)
+  }
+
+  if (usingPointsRedemption) {
+    if (!customerId) {
+      pointsError = 'Please sign in to redeem Loyalty Points'
+    } else if (subtotal < LOYALTY_RULES.MIN_BILL_FOR_REDEMPTION) {
+      pointsError = `Minimum bill value of ₹${LOYALTY_RULES.MIN_BILL_FOR_REDEMPTION} required to redeem points`
+    } else if (memberBalance < LOYALTY_RULES.MIN_POINTS_TO_REDEEM) {
+      pointsError = `Minimum ${LOYALTY_RULES.MIN_POINTS_TO_REDEEM} points required to redeem`
+    } else if (appliedRewardCode || Number(extraDiscount || 0) > 0) {
+      pointsError = 'Loyalty points cannot be combined with other promotional offers'
+    } else {
+      const maxDiscountByBill = Number((subtotal * LOYALTY_RULES.MAX_DISCOUNT_PERCENT).toFixed(2))
+      const maxPointsByBill = Math.floor(maxDiscountByBill / LOYALTY_RULES.RUPEES_PER_POINT)
+      const safePts = Math.min(requestedRedeemPts, Math.floor(memberBalance), maxPointsByBill)
+      if (safePts < LOYALTY_RULES.MIN_POINTS_TO_REDEEM) {
+        pointsError = `Minimum ${LOYALTY_RULES.MIN_POINTS_TO_REDEEM} points required (max 10% of bill)`
+      } else {
+        pointsRedeemedUsed = safePts
+        pointsDiscount = Number((safePts * LOYALTY_RULES.RUPEES_PER_POINT).toFixed(2))
+      }
+    }
+
+    if (strictRewardValidation && pointsError) {
+      throw new Error(pointsError)
+    }
+  }
+
+  const discountedSubtotal = Math.max(0, subtotal - firstOrderDiscount - rewardDiscount - pointsDiscount)
   const preExtraTotal = discountedSubtotal + deliveryFee
   const safeExtraDiscount = Math.min(Math.max(0, Number(extraDiscount || 0)), preExtraTotal)
   const grandTotal = Math.max(0, Number((preExtraTotal - safeExtraDiscount).toFixed(2)))
   const grossProfit = Number((grandTotal - makingCostTotal - parcelCostTotal).toFixed(2))
+
+  // Check if staff purchase (staff purchases are not eligible for points)
+  let staffFlag = Boolean(isStaffPurchase)
+  if (!staffFlag && (customerId || customerMobile)) {
+    const cleanMob = String(customerMobile || '').replace(/\D/g, '')
+    if (cleanMob.length === 10) {
+      const cust = customerId ? await Customer.findOne({ id: customerId }).lean() : null
+      const emailCheck = cust?.email ? cust.email.toLowerCase() : null
+      if (emailCheck) {
+        staffFlag = Boolean(await Admin.exists({ email: emailCheck, is_active: 1 }))
+      }
+    }
+  }
+
+  // Points earned on FINAL bill amount after discounts: ₹1 = 0.05 pts (₹100 = 5 pts)
+  totalRoyaltyPoints = staffFlag ? 0 : Number((grandTotal * LOYALTY_RULES.POINTS_PER_RUPEE).toFixed(2))
 
   return {
     items: evaluatedItems,
@@ -386,11 +456,16 @@ export async function calculateOrderQuote({
     deliveryFee,
     firstOrderDiscount,
     rewardDiscount,
+    pointsDiscount,
+    pointsRedeemedUsed,
+    pointsError,
+    memberBalance,
     extraDiscount: safeExtraDiscount,
     rewardData,
     rewardError,
     grandTotal,
     totalRoyaltyPoints,
+    isStaffPurchase: staffFlag,
     firstOrderEligible: firstOrderCheck.eligible,
     eligibleForFreeDelivery: deliveryFee === 0 && orderType === 'DELIVERY',
   }
@@ -411,7 +486,9 @@ export async function createOrder({
   items,
   appliedRewardCode = null,
   applyFirstOrderOffer = false,
+  redeemPoints = 0,
   extraDiscount = 0,
+  isStaffPurchase = false,
   paymentMethod = 'COD', // 'COD' | 'RAZORPAY' | 'CASH' | 'UPI' | 'CARD'
   paymentBreakdown = [],
   deferPayment = false,
@@ -430,7 +507,9 @@ export async function createOrder({
     customerMobile,
     appliedRewardCode,
     applyFirstOrderOffer,
+    redeemPoints,
     extraDiscount,
+    isStaffPurchase,
     strictRewardValidation: true,
   })
 
@@ -487,7 +566,9 @@ export async function createOrder({
     takeaway_extra_total: quote.takeawayExtraTotal,
     delivery_fee: quote.deliveryFee,
     first_order_discount: quote.firstOrderDiscount,
-    reward_discount: quote.rewardDiscount,
+    reward_discount: quote.rewardDiscount + (quote.pointsDiscount || 0),
+    points_redeemed_used: quote.pointsRedeemedUsed || 0,
+    points_discount: quote.pointsDiscount || 0,
     extra_discount: quote.extraDiscount,
     applied_reward_code: appliedRewardCode || null,
     total_amount: quote.grandTotal,
@@ -564,7 +645,7 @@ export async function createOrder({
     subtotal: quote.subtotal,
     takeaway_extra_total: quote.takeawayExtraTotal,
     first_order_discount: quote.firstOrderDiscount,
-    reward_discount: quote.rewardDiscount,
+    reward_discount: quote.rewardDiscount + (quote.pointsDiscount || 0),
     delivery_charge: quote.deliveryFee,
     total_amount: quote.grandTotal,
     payment_method: paymentMethod,
@@ -596,12 +677,15 @@ export async function createOrder({
     })
   }
 
-  // 7. Mark reward coupon as used
+  // 7. Mark reward coupon as used or deduct directly redeemed loyalty points
   if (quote.rewardData) {
     await RewardRedemption.updateOne(
       { id: quote.rewardData.id },
       { is_used: 1, used_order_id: orderId }
     )
+  }
+  if (quote.pointsRedeemedUsed > 0 && customerId) {
+    await redeemOrderPoints(customerId, quote.pointsRedeemedUsed, orderId, orderNumber, posStaffId || 'CUSTOMER')
   }
 
   return await getOrderById(orderId)

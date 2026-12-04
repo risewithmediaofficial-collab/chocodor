@@ -355,19 +355,19 @@ export async function seedDefaultData() {
     { $set: { is_available: 0, updated_at: now } }
   )
 
-  // Restore original category sort_order & set ₹5 parcel extra on all products
+  // Enforce exact category sort_order (matching POSITEASY screenshot order, without Water Bottle) & ₹5 parcel extra
   const originalCategoryOrder = [
-    ['Lalban', 1],
-    ['Waffles', 2],
-    ['Mini Pancakes', 3],
-    ['Brownies', 4],
-    ['Bomboloni', 5],
-    ['Cakes', 6],
-    ['Cheese Cake', 7],
-    ['Tiramisu', 8],
-    ['Buns', 9],
-    ['Tresleches', 10],
-    ['Croissant', 11],
+    ['Brownies', 1],
+    ['Tresleches', 2],
+    ['Buns', 3],
+    ['Bomboloni', 4],
+    ['Lalban', 5],
+    ['Waffles', 6],
+    ['London Strawberry', 7],
+    ['Croissant', 8],
+    ['Cakes', 9],
+    ['Tiramisu', 10],
+    ['Mini Pancakes', 11],
     ['Fried Chicken', 12],
     ['Chicken Burger', 13],
     ['Chicken Loaded Fries', 14],
@@ -375,7 +375,7 @@ export async function seedDefaultData() {
     ['Thickshakes', 16],
     ['Mojitos', 17],
     ['Combo Offers', 18],
-    ['London Strawberry', 19],
+    ['Cheese Cake', 19],
   ]
   for (const [catName, order] of originalCategoryOrder) {
     await Category.updateMany(
@@ -568,47 +568,63 @@ export async function seedDefaultData() {
     }
   }
 
-  const rewardCount = await Reward.countDocuments()
-  if (rewardCount === 0) {
-    const initialRewards = [
-      {
-        id: 'rew-1',
-        name: '₹50 OFF Your Order',
-        description: 'Enjoy a flat ₹50 discount on any delicious dessert order.',
-        points_required: 500,
-        discount_type: 'FIXED',
-        discount_value: 50,
-        min_order_value: 199,
-        is_active: 1,
-        validity_days: 30,
-        created_at: now,
-      },
-      {
-        id: 'rew-2',
-        name: '₹100 OFF Luxury Treat',
-        description: 'Get ₹100 OFF your confectionery order above ₹349.',
-        points_required: 900,
-        discount_type: 'FIXED',
-        discount_value: 100,
-        min_order_value: 349,
-        is_active: 1,
-        validity_days: 45,
-        created_at: now,
-      },
-      {
-        id: 'rew-3',
-        name: '₹200 OFF Grand Indulgence',
-        description: 'Unlock ₹200 OFF on full bakery boxes and party platters above ₹599.',
-        points_required: 1600,
-        discount_type: 'FIXED',
-        discount_value: 200,
-        min_order_value: 599,
-        is_active: 1,
-        validity_days: 60,
-        created_at: now,
-      },
-    ]
-
-    await Reward.insertMany(initialRewards)
+  const officialRewards = [
+    {
+      id: 'rew-1',
+      name: '₹50 OFF (100 Points)',
+      description: 'Redeem 100 Points for ₹50 OFF on a minimum ₹500 bill (Pay ₹450). Max 10% discount.',
+      points_required: 100,
+      discount_type: 'FIXED',
+      discount_value: 50,
+      min_order_value: 500,
+      is_active: 1,
+      validity_days: 90,
+      created_at: now,
+    },
+    {
+      id: 'rew-2',
+      name: '₹100 OFF (200 Points)',
+      description: 'Redeem 200 Points for ₹100 OFF on a minimum ₹1,000 bill (Pay ₹900). Max 10% discount.',
+      points_required: 200,
+      discount_type: 'FIXED',
+      discount_value: 100,
+      min_order_value: 1000,
+      is_active: 1,
+      validity_days: 90,
+      created_at: now,
+    },
+    {
+      id: 'rew-3',
+      name: '₹150 OFF (300 Points)',
+      description: 'Redeem 300 Points for ₹150 OFF on a minimum ₹1,500 bill (Pay ₹1,350). Max 10% discount.',
+      points_required: 300,
+      discount_type: 'FIXED',
+      discount_value: 150,
+      min_order_value: 1500,
+      is_active: 1,
+      validity_days: 90,
+      created_at: now,
+    },
+  ]
+  for (const rw of officialRewards) {
+    const existingRw = await Reward.findOne({ id: rw.id }).lean()
+    if (!existingRw) {
+      await Reward.create(rw)
+    } else {
+      await Reward.updateOne(
+        { id: rw.id },
+        {
+          $set: {
+            name: rw.name,
+            description: rw.description,
+            points_required: rw.points_required,
+            discount_value: rw.discount_value,
+            min_order_value: rw.min_order_value,
+            validity_days: rw.validity_days,
+            is_active: 1,
+          },
+        }
+      )
+    }
   }
 }

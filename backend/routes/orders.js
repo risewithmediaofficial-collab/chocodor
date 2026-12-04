@@ -30,7 +30,7 @@ function optionalAuth(req, res, next) {
 // Live Server Quote for Cart
 router.post('/quote', optionalAuth, async (req, res) => {
   try {
-    const { items = [], appliedRewardCode, orderType = 'DELIVERY', applyFirstOrderOffer = false } = req.body
+    const { items = [], appliedRewardCode, orderType = 'DELIVERY', applyFirstOrderOffer = false, redeemPoints = 0 } = req.body
     const customerId = req.user ? req.user.id : (req.body.customerId || null)
     const customerMobile = req.body.customerMobile || (req.user ? req.user.mobile : null)
 
@@ -41,6 +41,7 @@ router.post('/quote', optionalAuth, async (req, res) => {
       customerMobile,
       appliedRewardCode,
       applyFirstOrderOffer,
+      redeemPoints,
     })
 
     res.json(quote)

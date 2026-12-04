@@ -383,7 +383,8 @@ export function buildEscPosKot(invoiceData, options = {}) {
   if (cfg.beep) {
     bytes.push(ESC, 0x42, 0x02, 0x01)
   }
-  bytes.push(GS, 0x56, 0x42, 0x00)
+  bytes.push(ESC, 0x64, 0x05)
+  bytes.push(GS, 0x56, 0x42, 0x18)
   return new Uint8Array(bytes)
 }
 
@@ -515,7 +516,7 @@ export function buildEscPosReceipt(invoiceData, options = {}, logoRaster = null)
   pushText(cfg.footerNote || "Thank You! Visit Again - Choco D'or")
   bytes.push(ESC, 0x45, 0x00)
   pushText(`Helpline: ${storePhone}`)
-  pushText('\n\n\n')
+  bytes.push(ESC, 0x64, 0x05)
 
   if (cfg.beep) {
     bytes.push(ESC, 0x42, 0x02, 0x01)
@@ -524,37 +525,44 @@ export function buildEscPosReceipt(invoiceData, options = {}, logoRaster = null)
     bytes.push(ESC, 0x70, 0x00, 0x19, 0xfa)
   }
 
-  // Partial cut
-  bytes.push(GS, 0x56, 0x42, 0x00)
+  // Feed & Partial cut so the entire bill clears the print head and cuts cleanly
+  bytes.push(GS, 0x56, 0x42, 0x18)
   return new Uint8Array(bytes)
 }
 
 export async function printRawBytes(payload) {
   const cfg = getPrinterConfig()
 
-  // 1. WebUSB (Caysn CN811-UEWB VID:0x4B43 PID:0x3830) — chunked to prevent buffer overflow on multi-bill print
+  // 1. WebUSB (Caysn CN811-UEWB VID:0x4B43 PID:0x3830) — smaller chunks + drain pause to prevent buffer stall on Merchant Copy
   if (cfg.mode === 'usb' || (activeUsbDevice && activeUsbDevice.opened && activeUsbEndpointOut)) {
     if (!activeUsbDevice || !activeUsbDevice.opened) {
       await connectUsbPrinter()
     }
-    const usbChunkSize = 4096
+    const usbChunkSize = 1024
     for (let i = 0; i < payload.length; i += usbChunkSize) {
       await activeUsbDevice.transferOut(activeUsbEndpointOut, payload.slice(i, i + usbChunkSize))
       if (i + usbChunkSize < payload.length) {
-        await new Promise((r) => setTimeout(r, 25))
+        await new Promise((r) => setTimeout(r, 35))
       }
     }
+    await new Promise((r) => setTimeout(r, 120))
     return
   }
 
-  // 2. WebSerial
+  // 2. WebSerial (chunked to avoid overflowing serial printer buffer)
   if (cfg.mode === 'serial' || (activeSerialPort && activeSerialPort.writable)) {
     if (!activeSerialPort || !activeSerialPort.writable) {
       await connectThermalPrinter()
     }
     const writer = activeSerialPort.writable.getWriter()
     try {
-      await writer.write(payload)
+      const serialChunkSize = 1024
+      for (let i = 0; i < payload.length; i += serialChunkSize) {
+        await writer.write(payload.slice(i, i + serialChunkSize))
+        if (i + serialChunkSize < payload.length) {
+          await new Promise((r) => setTimeout(r, 30))
+        }
+      }
     } finally {
       writer.releaseLock()
     }
@@ -575,7 +583,7 @@ export async function printRawBytes(payload) {
         await activeBleChar.writeValue(chunk)
       }
       if (i + chunkSize < payload.length) {
-        await new Promise((r) => setTimeout(r, 15))
+        await new Promise((r) => setTimeout(r, 20))
       }
     }
     return
@@ -729,8 +737,13 @@ export async function printInvoiceDirect(invoiceData, options = {}) {
     }
   }
 
-  // Send all tickets in a single combined ESC/POS stream so the printer never drops or cuts off the last bill
-  await printRawBytes(concatUint8Arrays(parts))
+  // Print each ticket sequentially with a short pause so the printer finishes cutting each copy without buffer stalls
+  for (let idx = 0; idx < parts.length; idx++) {
+    await printRawBytes(parts[idx])
+    if (idx < parts.length - 1) {
+      await new Promise((r) => setTimeout(r, 450))
+    }
+  }
 }
 
 export async function testTcpPrinter(host, port = 9100) {

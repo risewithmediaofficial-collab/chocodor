@@ -149,16 +149,47 @@ export default function RoyaltyPage() {
         {customer && <RoyaltySteps />}
 
         {/* Rewards Section */}
-        <div style={{ marginTop: '80px' }}>
+        <div style={{ marginTop: '60px' }}>
           <header className="page-header page-header--center">
-            <span className="section-label">REWARDS PROGRAMME</span>
-            <h2 className="section-title">Redeem Your Points</h2>
+            <span className="section-label">CHOCŌ D’OR REWARDS CLUB 🍫</span>
+            <h2 className="section-title">Earn Points. Enjoy Rewards.</h2>
             <p className="page-desc">
-              Convert your earned Loyalty points into instant discount vouchers for your orders.
+              Every ₹100 purchase earns 5 Points (₹1 = 0.05 Points) on your final bill after discounts. Redeem 100 Points for ₹50 OFF on bills of ₹500 or more (up to 10% off).
             </p>
           </header>
 
-          <div className="signatures__grid" style={{ marginBottom: '60px' }}>
+          {/* Official Rules & Examples Grid */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: '16px', marginBottom: '40px' }}>
+            <div style={{ background: '#FFFFFF', borderRadius: '18px', padding: '22px', border: '1px solid rgba(61,37,30,0.1)' }}>
+              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', color: 'var(--cocoa-dark)', margin: '0 0 10px' }}>1. Points Earning</h3>
+              <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13.5px', color: 'var(--cocoa)', lineHeight: 1.7 }}>
+                <li>Every <strong>₹100 purchase = 5 Points</strong></li>
+                <li>Every <strong>₹1 purchase = 0.05 Points</strong></li>
+                <li>Calculated on final bill amount after discounts</li>
+              </ul>
+            </div>
+
+            <div style={{ background: '#FFFFFF', borderRadius: '18px', padding: '22px', border: '1px solid rgba(61,37,30,0.1)' }}>
+              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', color: 'var(--cocoa-dark)', margin: '0 0 10px' }}>2. Points Redemption</h3>
+              <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13.5px', color: 'var(--cocoa)', lineHeight: 1.7 }}>
+                <li><strong>100 Points = ₹50 OFF</strong></li>
+                <li>Minimum bill value: <strong>₹500</strong></li>
+                <li>Minimum balance required: <strong>100 Points</strong></li>
+                <li>Maximum discount: <strong>10% of bill value</strong></li>
+              </ul>
+            </div>
+
+            <div style={{ background: '#FAF0E4', borderRadius: '18px', padding: '22px', border: '1px solid rgba(179,123,36,0.28)' }}>
+              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', color: 'var(--cocoa-dark)', margin: '0 0 10px' }}>3. Redemption Examples</h3>
+              <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13.5px', color: 'var(--cocoa-dark)', lineHeight: 1.7 }}>
+                <li>₹500 bill → <strong>₹50 OFF</strong> (Pay ₹450)</li>
+                <li>₹1,000 bill → <strong>₹100 OFF</strong> (Pay ₹900)</li>
+                <li>₹1,500 bill → <strong>₹150 OFF</strong> (Pay ₹1,350)</li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="signatures__grid" style={{ marginBottom: '44px' }}>
             {rewardsData.rewards?.map((r) => (
               <div key={r.id} className="signature-card" style={{ background: '#FFFFFF' }}>
                 <div className="signature-card__tag-wrap">
@@ -191,6 +222,18 @@ export default function RoyaltyPage() {
                 </div>
               </div>
             ))}
+          </div>
+
+          <div style={{ background: '#FFFFFF', borderRadius: '18px', padding: '22px 24px', border: '1px solid rgba(61,37,30,0.1)', marginBottom: '44px' }}>
+            <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', color: 'var(--cocoa-dark)', margin: '0 0 10px' }}>4. Terms &amp; Conditions</h3>
+            <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.75 }}>
+              <li>Points are applicable only on purchases at Chocō D’or.</li>
+              <li>Points cannot be exchanged for cash.</li>
+              <li>Points are valid for 3 months.</li>
+              <li>Points cannot be combined with other promotional offers.</li>
+              <li>Points are calculated on the final bill amount after discounts.</li>
+              <li>Staff purchases and cancelled bills are not eligible for points.</li>
+            </ul>
           </div>
         </div>
 

@@ -16,11 +16,15 @@ export function CartProvider({ children }) {
   })
 
   const [appliedRewardCode, setAppliedRewardCode] = useState('')
+  const [redeemPoints, setRedeemPoints] = useState(0)
   const [orderType, setOrderType] = useState('DELIVERY')
   const [quote, setQuote] = useState({
     subtotal: 0,
     deliveryFee: 0,
     rewardDiscount: 0,
+    pointsDiscount: 0,
+    pointsRedeemedUsed: 0,
+    pointsError: null,
     grandTotal: 0,
     totalRoyaltyPoints: 0,
     rewardError: null,
@@ -41,6 +45,9 @@ export function CartProvider({ children }) {
         subtotal: 0,
         deliveryFee: 0,
         rewardDiscount: 0,
+        pointsDiscount: 0,
+        pointsRedeemedUsed: 0,
+        pointsError: null,
         grandTotal: 0,
         totalRoyaltyPoints: 0,
         rewardError: null,
@@ -56,6 +63,7 @@ export function CartProvider({ children }) {
         body: {
           items: items.map((i) => ({ productId: i.productId || i.id, quantity: i.quantity })),
           appliedRewardCode: appliedRewardCode || null,
+          redeemPoints: Number(redeemPoints || 0),
           orderType,
         },
       })
@@ -63,22 +71,25 @@ export function CartProvider({ children }) {
     } catch (err) {
       console.error('Quote fetch failed:', err)
       const fallbackSubtotal = items.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0)
-      const fallbackPoints = items.reduce((sum, item) => sum + (item.royaltyPoints || item.royalty_points || 0) * (item.quantity || 1), 0)
       const fallbackDelivery = orderType === 'DELIVERY' ? (fallbackSubtotal >= 500 ? 0 : 40) : 0
+      const fallbackTotal = fallbackSubtotal + fallbackDelivery
+      const fallbackPoints = Number((fallbackTotal * 0.05).toFixed(2))
       setQuote((prev) => ({
         ...prev,
         subtotal: fallbackSubtotal,
         deliveryFee: fallbackDelivery,
         rewardDiscount: 0,
+        pointsDiscount: 0,
+        pointsRedeemedUsed: 0,
         rewardError: err.message || 'Could not verify coupon',
-        grandTotal: fallbackSubtotal + fallbackDelivery,
+        grandTotal: fallbackTotal,
         totalRoyaltyPoints: fallbackPoints,
         eligibleForFreeDelivery: fallbackDelivery === 0,
       }))
     } finally {
       setQuoteLoading(false)
     }
-  }, [items, appliedRewardCode, orderType])
+  }, [items, appliedRewardCode, redeemPoints, orderType])
 
   useEffect(() => {
     fetchQuote()
@@ -157,7 +168,15 @@ export function CartProvider({ children }) {
         removeFromCart,
         clearCart,
         appliedRewardCode,
-        setAppliedRewardCode,
+        setAppliedRewardCode: (code) => {
+          setAppliedRewardCode(code)
+          if (code) setRedeemPoints(0)
+        },
+        redeemPoints,
+        setRedeemPoints: (pts) => {
+          setRedeemPoints(pts)
+          if (Number(pts || 0) > 0) setAppliedRewardCode('')
+        },
         orderType,
         setOrderType,
         quote,

@@ -106,6 +106,7 @@ export default function AdminPOSPage() {
   const [orderType, setOrderType] = useState('DINE_IN')
   const [tableNo, setTableNo] = useState('Table 1')
   const [extraDiscount, setExtraDiscount] = useState(0)
+  const [redeemPoints, setRedeemPoints] = useState(0)
   const [editingDiscount, setEditingDiscount] = useState(false)
   const [notes, setNotes] = useState('')
   const [mobileCartOpen, setMobileCartOpen] = useState(false)
@@ -396,6 +397,7 @@ export default function AdminPOSPage() {
   const clearCustomer = () => {
     setIsWalkInGuest(true)
     setSelectedCustomer(null)
+    setRedeemPoints(0)
     setCustomerName('')
     setCustomerMobile('')
     setSearchResults([])
@@ -551,6 +553,7 @@ export default function AdminPOSPage() {
     setCartItems([])
     setNotes('')
     setExtraDiscount(0)
+    setRedeemPoints(0)
     setEditingDiscount(false)
     setExpandedAddonItemId(null)
     setCustomAddonName('')
@@ -616,7 +619,15 @@ export default function AdminPOSPage() {
   const displaySubtotal = subtotal + takeawayExtraTotal
   const deliveryFee = orderType === 'DELIVERY' ? (displaySubtotal >= 500 ? 0 : 40) : 0
   const safeDiscount = Math.min(Math.max(Number(extraDiscount) || 0, 0), displaySubtotal + deliveryFee)
-  const grandTotal = Math.max(0, displaySubtotal + deliveryFee - safeDiscount)
+  const availableCustPts = Math.floor(Number(selectedCustomer?.current_points || 0))
+  const maxPosPtsByBill = Math.floor((displaySubtotal * 0.1) / 0.5)
+  const maxPosRedeemPts = Math.min(availableCustPts, maxPosPtsByBill)
+  const activeRedeemPts =
+    selectedCustomer && displaySubtotal >= 500 && availableCustPts >= 100 && safeDiscount === 0 && Number(redeemPoints || 0) >= 100
+      ? Math.min(Math.floor(Number(redeemPoints)), maxPosRedeemPts)
+      : 0
+  const pointsDiscount = Number((activeRedeemPts * 0.5).toFixed(2))
+  const grandTotal = Math.max(0, displaySubtotal + deliveryFee - safeDiscount - pointsDiscount)
 
   const splitTotal = Number(splitCash || 0) + Number(splitUpi || 0) + Number(splitCard || 0)
   const splitBalance = Number((grandTotal - splitTotal).toFixed(2))
@@ -703,6 +714,7 @@ export default function AdminPOSPage() {
           addons: i.addons || [],
         })),
         extraDiscount: safeDiscount,
+        redeemPoints: activeRedeemPts,
         paymentMethod: activeMethod,
         paymentBreakdown: !holdBill && isSplitPayment ? paymentBreakdown : [],
         notes: combinedNotes,
@@ -1451,29 +1463,38 @@ export default function AdminPOSPage() {
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap', fontSize: '11px', color: '#166534' }}>
                     <span>
-                      👑 Available: <strong>{Number(selectedCustomer.current_points || 0)} pts</strong> (Redeemable: <strong>₹{Number(selectedCustomer.current_points || 0)}</strong>)
+                      👑 Available: <strong>{Number(selectedCustomer.current_points || 0)} pts</strong> (Worth <strong>₹{Math.floor(Number(selectedCustomer.current_points || 0) * 0.5)}</strong>)
                     </span>
-                    {Number(selectedCustomer.current_points || 0) > 0 && displaySubtotal > 0 && (
+                    {displaySubtotal >= 500 && maxPosRedeemPts >= 100 ? (
                       <button
                         type="button"
                         onClick={() => {
-                          const maxRedeem = Math.min(Number(selectedCustomer.current_points || 0), displaySubtotal)
-                          setExtraDiscount(maxRedeem)
-                          setShowDiscountBox(true)
+                          if (activeRedeemPts > 0) {
+                            setRedeemPoints(0)
+                          } else {
+                            setExtraDiscount(0)
+                            setRedeemPoints(maxPosRedeemPts)
+                          }
                         }}
                         style={{
                           padding: '2px 8px',
                           borderRadius: '999px',
                           border: '1px solid #16A34A',
-                          background: '#FFFFFF',
-                          color: '#15803D',
+                          background: activeRedeemPts > 0 ? '#15803D' : '#FFFFFF',
+                          color: activeRedeemPts > 0 ? '#FFFFFF' : '#15803D',
                           fontSize: '10.5px',
                           fontWeight: 800,
                           cursor: 'pointer',
                         }}
                       >
-                        Redeem ₹{Math.min(Number(selectedCustomer.current_points || 0), displaySubtotal)}
+                        {activeRedeemPts > 0
+                          ? `✓ Redeemed ${activeRedeemPts} pts (−₹${Math.round(pointsDiscount)})`
+                          : `Redeem ${maxPosRedeemPts} pts (−₹${Math.round(maxPosRedeemPts * 0.5)})`}
                       </button>
+                    ) : (
+                      <span style={{ fontSize: '10px', color: '#166534' }}>
+                        Min ₹500 bill &amp; 100 pts (Max 10% off)
+                      </span>
                     )}
                   </div>
                 </div>
@@ -1819,16 +1840,36 @@ export default function AdminPOSPage() {
           {selectedCustomer && !showCustomerBox && (
             <div style={{ background: '#ECFDF3', border: '1px solid #BBF7D0', borderRadius: '8px', padding: '5px 9px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap', fontSize: '11px', fontWeight: 700, color: '#15803D' }}>
               <span>
-                👑 {selectedCustomer.name}: <strong>{Number(selectedCustomer.current_points || 0)} pts</strong> (Worth <strong>₹{Number(selectedCustomer.current_points || 0)}</strong>)
+                👑 {selectedCustomer.name}: <strong>{Number(selectedCustomer.current_points || 0)} pts</strong> (Worth <strong>₹{Math.floor(Number(selectedCustomer.current_points || 0) * 0.5)}</strong>)
               </span>
-              {Number(selectedCustomer.current_points || 0) > 0 && displaySubtotal > 0 && (
+              {displaySubtotal >= 500 && maxPosRedeemPts >= 100 ? (
                 <button
                   type="button"
-                  onClick={() => setExtraDiscount(Math.min(Number(selectedCustomer.current_points || 0), displaySubtotal))}
-                  style={{ padding: '2px 7px', borderRadius: '999px', border: '1px solid #16A34A', background: '#FFFFFF', color: '#15803D', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
+                  onClick={() => {
+                    if (activeRedeemPts > 0) {
+                      setRedeemPoints(0)
+                    } else {
+                      setExtraDiscount(0)
+                      setRedeemPoints(maxPosRedeemPts)
+                    }
+                  }}
+                  style={{
+                    padding: '2px 7px',
+                    borderRadius: '999px',
+                    border: '1px solid #16A34A',
+                    background: activeRedeemPts > 0 ? '#15803D' : '#FFFFFF',
+                    color: activeRedeemPts > 0 ? '#FFFFFF' : '#15803D',
+                    fontSize: '10.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
                 >
-                  Redeem ₹{Math.min(Number(selectedCustomer.current_points || 0), displaySubtotal)}
+                  {activeRedeemPts > 0
+                    ? `✓ Redeemed −₹${Math.round(pointsDiscount)}`
+                    : `Redeem ${maxPosRedeemPts} pts (−₹${Math.round(maxPosRedeemPts * 0.5)})`}
                 </button>
+              ) : (
+                <span style={{ fontSize: '10px', color: '#166534' }}>Min ₹500 &amp; 100 pts</span>
               )}
             </div>
           )}

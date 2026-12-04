@@ -1,16 +1,17 @@
 // Complete Official Catalogue of 43 Krishnagiri Confectionery Products & 10 Categories
 
 export const CATEGORIES = [
-  { id: 'cat-1', slug: 'lalban', name: 'Lalban', color: '#C9B8D9', sort_order: 1 },
-  { id: 'cat-2', slug: 'waffles', name: 'Waffles', color: '#F0C14B', sort_order: 2 },
-  { id: 'cat-3', slug: 'mini-pancakes', name: 'Mini Pancakes', color: '#A8C4D9', sort_order: 3 },
-  { id: 'cat-4', slug: 'brownies', name: 'Brownies', color: '#E8A060', sort_order: 4 },
-  { id: 'cat-5', slug: 'bomboloni', name: 'Bomboloni', color: '#C4BFB8', sort_order: 5 },
-  { id: 'cat-6', slug: 'cakes', name: 'Cakes', color: '#F9D5A7', sort_order: 6 },
-  { id: 'cat-7', slug: 'cheesecake', name: 'Cheese Cake', color: '#FBE4B8', sort_order: 7 },
-  { id: 'cat-8', slug: 'tiramisu', name: 'Tiramisu', color: '#D6C0B3', sort_order: 8 },
-  { id: 'cat-9', slug: 'buns', name: 'Buns', color: '#E8D5BD', sort_order: 9 },
-  { id: 'cat-10', slug: 'tresleches', name: 'Tresleches', color: '#D4E2D4', sort_order: 10 },
+  { id: 'cat-4', slug: 'brownies', name: 'Brownies', color: '#E8A060', sort_order: 1 },
+  { id: 'cat-10', slug: 'tresleches', name: 'Tresleches', color: '#D4E2D4', sort_order: 2 },
+  { id: 'cat-9', slug: 'buns', name: 'Buns', color: '#E8D5BD', sort_order: 3 },
+  { id: 'cat-5', slug: 'bomboloni', name: 'Bomboloni', color: '#C4BFB8', sort_order: 4 },
+  { id: 'cat-1', slug: 'lalban', name: 'Lalban', color: '#C9B8D9', sort_order: 5 },
+  { id: 'cat-2', slug: 'waffles', name: 'Waffles', color: '#F0C14B', sort_order: 6 },
+  { id: 'cat-19', slug: 'london-strawberry', name: 'London Strawberry', color: '#F7C6D0', sort_order: 7 },
+  { id: 'cat-11', slug: 'croissant', name: 'Croissant', color: '#F4D7B5', sort_order: 8 },
+  { id: 'cat-6', slug: 'cakes', name: 'Cakes', color: '#F9D5A7', sort_order: 9 },
+  { id: 'cat-8', slug: 'tiramisu', name: 'Tiramisu', color: '#D6C0B3', sort_order: 10 },
+  { id: 'cat-3', slug: 'mini-pancakes', name: 'Mini Pancakes', color: '#A8C4D9', sort_order: 11 },
   { id: 'cat-12', slug: 'fried-chicken', name: 'Fried Chicken', color: '#F4C7A1', sort_order: 12 },
   { id: 'cat-13', slug: 'chicken-burger', name: 'Chicken Burger', color: '#E8A060', sort_order: 13 },
   { id: 'cat-14', slug: 'chicken-loaded-fries', name: 'Chicken Loaded Fries', color: '#F0C14B', sort_order: 14 },
@@ -18,6 +19,7 @@ export const CATEGORIES = [
   { id: 'cat-16', slug: 'thickshakes', name: 'Thickshakes', color: '#D6C0B3', sort_order: 16 },
   { id: 'cat-17', slug: 'mojitos', name: 'Mojitos', color: '#D4E2D4', sort_order: 17 },
   { id: 'cat-18', slug: 'combo-offers', name: 'Combo Offers', color: '#E6C5CE', sort_order: 18 },
+  { id: 'cat-7', slug: 'cheesecake', name: 'Cheese Cake', color: '#FBE4B8', sort_order: 19 },
 ]
 
 export const PRODUCTS = [

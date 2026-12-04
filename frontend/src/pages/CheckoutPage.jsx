@@ -7,7 +7,7 @@ import { formatPrice } from '../data/content'
 import OrderUpsellStrip from '../components/OrderUpsellStrip'
 
 export default function CheckoutPage() {
-  const { items, quote, orderType, setOrderType, appliedRewardCode, clearCart } = useCart()
+  const { items, quote, orderType, setOrderType, appliedRewardCode, redeemPoints, clearCart } = useCart()
   const { customer, openLogin } = useAuth()
   const navigate = useNavigate()
 
@@ -118,7 +118,8 @@ export default function CheckoutPage() {
           pickupTime: preferredTime,
           items: items.map((i) => ({ productId: i.productId || i.id, quantity: i.quantity })),
           appliedRewardCode: appliedRewardCode || null,
-          applyFirstOrderOffer: applyFirstOrder,
+          applyFirstOrderOffer: Number(redeemPoints || 0) > 0 ? false : applyFirstOrder,
+          redeemPoints: Number(redeemPoints || 0),
           paymentMethod,
           notes: notes.trim(),
         },
@@ -214,10 +215,11 @@ export default function CheckoutPage() {
   // Calculated displayed totals
   const fallbackSubtotal = items.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0)
   const subtotal = quote.subtotal > 0 ? quote.subtotal : fallbackSubtotal
-  const firstOrderDiscount = applyFirstOrder ? 20 : 0
+  const firstOrderDiscount = applyFirstOrder && Number(redeemPoints || 0) === 0 ? 20 : 0
   const deliveryFee = orderType === 'DELIVERY' ? (quote.deliveryFee !== undefined ? quote.deliveryFee : (subtotal >= 500 ? 0 : 40)) : 0
   const rewardDiscount = quote.rewardDiscount || 0
-  const totalPayable = Math.max(0, subtotal - firstOrderDiscount - rewardDiscount) + deliveryFee
+  const pointsDiscount = quote.pointsDiscount || 0
+  const totalPayable = Math.max(0, subtotal - firstOrderDiscount - rewardDiscount - pointsDiscount) + deliveryFee
 
   return (
     <main className="page page--checkout">
@@ -536,6 +538,13 @@ export default function CheckoutPage() {
                 <div className="cart-summary__line" style={{ color: '#2E6F40', fontWeight: 700 }}>
                   <span>Reward ({appliedRewardCode})</span>
                   <span>−{formatPrice(rewardDiscount)}</span>
+                </div>
+              )}
+
+              {pointsDiscount > 0 && (
+                <div className="cart-summary__line" style={{ color: '#2E6F40', fontWeight: 700 }}>
+                  <span>Loyalty Points ({quote.pointsRedeemedUsed || redeemPoints} pts)</span>
+                  <span>−{formatPrice(pointsDiscount)}</span>
                 </div>
               )}
 

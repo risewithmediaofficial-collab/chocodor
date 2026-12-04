@@ -50,6 +50,8 @@ const royaltyTransactionSchema = new mongoose.Schema({
   reward_id: { type: String, default: null },
   reason: { type: String, required: true },
   balance_after: { type: Number, required: true },
+  expires_at: { type: String, default: null },
+  expired_processed: { type: Number, default: 0 },
   created_by: { type: String, default: 'SYSTEM' },
   created_at: { type: String, default: () => new Date().toISOString(), index: true },
 })
@@ -147,6 +149,8 @@ const orderSchema = new mongoose.Schema({
   delivery_fee: { type: Number, default: 0 },
   first_order_discount: { type: Number, default: 0 },
   reward_discount: { type: Number, default: 0 },
+  points_redeemed_used: { type: Number, default: 0 },
+  points_discount: { type: Number, default: 0 },
   extra_discount: { type: Number, default: 0 },
   applied_reward_code: { type: String, default: null },
   total_amount: { type: Number, required: true },
