@@ -400,7 +400,7 @@ export default function AccountPage() {
                         </span>
                       </div>
 
-                      <div style={{ textAlign: 'right' }}>
+                      <div className="order-card-customer__price-col">
                         <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.3rem', fontWeight: 900, color: 'var(--cocoa-dark)' }}>
                           {formatPrice(ord.total_amount)}
                         </div>
@@ -498,7 +498,7 @@ export default function AccountPage() {
                       </div>
 
                       {/* Order Action Buttons */}
-                      <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap', alignItems: 'center' }}>
+                      <div className="order-card-customer__actions">
                         <button
                           type="button"
                           className="btn btn--outline btn--sm"

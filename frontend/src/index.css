@@ -2496,6 +2496,28 @@ body.modal-open {
   margin-bottom: 16px;
 }
 
+.order-card-customer__price-col {
+  text-align: right;
+}
+
+.order-card-customer__actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.order-tracking-card {
+  max-width: 720px;
+  margin: 0 auto;
+  background: #FFFFFF;
+  padding: 32px;
+  border-radius: 24px;
+  border: 1px solid rgba(61, 37, 30, 0.1);
+  box-shadow: 0 12px 36px rgba(43, 23, 18, 0.06);
+}
+
 /* Order timeline */
 .order-tracker-timeline {
   display: flex;
@@ -4284,17 +4306,79 @@ body.modal-open {
   }
 
   .cart-page-item__img {
-    width: 68px;
-    height: 68px;
+    width: 64px;
+    height: 64px;
     border-radius: 10px;
+  }
+
+  .cart-page-item__info {
+    min-width: 0;
+  }
+
+  .cart-page-item__name {
+    font-size: 1rem;
+    word-break: break-word;
+  }
+
+  .cart-page-item__meta {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .cart-page-item__actions {
+    flex-wrap: wrap;
+    gap: 10px;
   }
 
   .cart-page-item__subtotal {
     margin-left: auto;
+    font-size: 1.08rem;
   }
 
   .cart-summary-panel {
-    padding: 20px;
+    padding: 18px;
+    border-radius: 18px;
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* Account Dashboard & View Order Mobile */
+  .order-card-customer {
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .order-card-customer__price-col {
+    text-align: left;
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .order-card-customer__actions {
+    justify-content: stretch;
+    gap: 8px;
+  }
+
+  .order-card-customer__actions > * {
+    flex: 1 1 calc(50% - 4px);
+    justify-content: center;
+    text-align: center;
+  }
+
+  .order-tracker-timeline {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    overflow-x: visible;
+    margin: 14px 0;
+  }
+
+  .order-tracking-card {
+    padding: 18px;
     border-radius: 18px;
   }
 

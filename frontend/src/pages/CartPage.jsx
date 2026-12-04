@@ -54,7 +54,7 @@ export default function CartPage() {
           <div className="cart-layout">
             {/* Left: Line Items List */}
             <div className="cart-items-panel">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
                 <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.3rem', color: 'var(--cocoa-dark)' }}>
                   Selected Items ({items.reduce((a, b) => a + b.quantity, 0)})
                 </h3>
@@ -139,23 +139,24 @@ export default function CartPage() {
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '6px', textTransform: 'uppercase' }}>
                   Have a Loyalty Reward or Coupon?
                 </label>
-                <form onSubmit={handleApplyCoupon} style={{ display: 'flex', gap: '8px' }}>
+                <form onSubmit={handleApplyCoupon} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   <input
                     type="text"
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value)}
                     placeholder="e.g. CDR-120-X8K2"
                     style={{
-                      flex: 1,
+                      flex: '1 1 180px',
+                      minWidth: 0,
                       padding: '10px 14px',
                       borderRadius: 'var(--radius-pill)',
                       border: '1px solid rgba(61,37,30,0.2)',
                       background: '#FFFFFF',
-                      fontSize: '13px',
+                      fontSize: '14px',
                       fontFamily: 'inherit',
                     }}
                   />
-                  <button type="submit" className="btn btn--gold" style={{ padding: '10px 18px', fontSize: '12px' }}>
+                  <button type="submit" className="btn btn--gold" style={{ padding: '10px 18px', fontSize: '12px', flexShrink: 0 }}>
                     Apply
                   </button>
                 </form>

@@ -49,7 +49,7 @@ export default function OrderTrackingPage() {
 
         {/* Search Bar */}
         <div className="order-cta__inner" style={{ maxWidth: '560px', margin: '0 auto 40px' }}>
-          <form onSubmit={handleSearch} style={{ display: 'flex', gap: '10px' }}>
+          <form onSubmit={handleSearch} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <input
               type="text"
               required
@@ -57,8 +57,9 @@ export default function OrderTrackingPage() {
               onChange={(e) => setInputNum(e.target.value)}
               placeholder="e.g. CD-2026-000001"
               style={{
-                flex: 1,
-                padding: '14px 20px',
+                flex: '1 1 200px',
+                minWidth: 0,
+                padding: '13px 18px',
                 borderRadius: 'var(--radius-pill)',
                 border: '1px solid rgba(61,37,30,0.2)',
                 background: '#FFFFFF',
@@ -80,11 +81,11 @@ export default function OrderTrackingPage() {
 
         {/* Order Details Card */}
         {order && (
-          <div style={{ maxWidth: '720px', margin: '0 auto', background: '#FFFFFF', padding: '32px', borderRadius: '24px', border: '1px solid rgba(61,37,30,0.1)', boxShadow: '0 12px 36px rgba(43,23,18,0.06)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', borderBottom: '1px solid rgba(61,37,30,0.08)', paddingBottom: '20px', marginBottom: '24px' }}>
-              <div>
+          <div className="order-tracking-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px', borderBottom: '1px solid rgba(61,37,30,0.08)', paddingBottom: '18px', marginBottom: '20px' }}>
+              <div style={{ minWidth: 0 }}>
                 <span className="section-label">ORDER DETAILS</span>
-                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.6rem', color: 'var(--cocoa-dark)', margin: '4px 0' }}>
+                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(1.25rem, 4vw, 1.6rem)', color: 'var(--cocoa-dark)', margin: '4px 0', wordBreak: 'break-word' }}>
                   {order.order_number}
                 </h2>
                 <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
@@ -92,7 +93,7 @@ export default function OrderTrackingPage() {
                 </div>
               </div>
 
-              <div style={{ textAlign: 'right' }}>
+              <div className="order-card-customer__price-col">
                 <span className={`order-badge order-badge--${order.status.toLowerCase()}`}>
                   {order.status.replace(/_/g, ' ')}
                 </span>
