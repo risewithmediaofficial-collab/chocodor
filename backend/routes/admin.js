@@ -528,7 +528,7 @@ router.get('/dashboard', adminAuth, async (req, res) => {
 router.get('/nav-badges', adminAuth, async (req, res) => {
   try {
     const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString()
-    const [onlineOrders, heldBillsDocs, activeKots, readyOrRecentKots] = await Promise.all([
+    const [onlineOrders, heldBillsDocs, kotUnbilledDocs, activeKots, readyOrRecentKots] = await Promise.all([
       Order.countDocuments({ order_source: 'ONLINE', status: { $in: ['NEW', 'CONFIRMED'] } }),
       Order.find(
         {
@@ -539,6 +539,17 @@ router.get('/nav-badges', adminAuth, async (req, res) => {
         { id: 1, order_number: 1, total_amount: 1, customer_name: 1, table_or_token_no: 1 }
       )
         .sort({ created_at: -1 })
+        .limit(30)
+        .lean(),
+      Order.find(
+        {
+          order_source: 'ONLINE',
+          payment_status: 'PENDING',
+          status: { $in: ['PREPARING', 'READY', 'COMPLETED'] },
+        },
+        { id: 1, order_number: 1, status: 1, order_type: 1, total_amount: 1, customer_name: 1, customer_mobile: 1, table_or_token_no: 1, created_at: 1, updated_at: 1 }
+      )
+        .sort({ updated_at: -1 })
         .limit(30)
         .lean(),
       KOT.countDocuments({ status: { $nin: ['COMPLETED', 'CANCELLED'] } }),
@@ -570,11 +581,32 @@ router.get('/nav-badges', adminAuth, async (req, res) => {
         table_or_token_no: k.table_or_token_no || orderInfoMap[k.order_id]?.table_or_token_no || '',
       }))
 
+    const kotUnbilledIds = kotUnbilledDocs.map((o) => o.id)
+    const [unbilledItems, unbilledKots] = kotUnbilledIds.length
+      ? await Promise.all([
+          OrderItem.find({ order_id: { $in: kotUnbilledIds } }, { order_id: 1, product_name_snapshot: 1, quantity: 1, total_price: 1 }).lean(),
+          KOT.find({ order_id: { $in: kotUnbilledIds } }, { order_id: 1, kot_number: 1, status: 1 }).lean(),
+        ])
+      : [[], []]
+    const unbilledItemsMap = {}
+    for (const it of unbilledItems) {
+      if (!unbilledItemsMap[it.order_id]) unbilledItemsMap[it.order_id] = []
+      unbilledItemsMap[it.order_id].push(it)
+    }
+    const unbilledKotMap = Object.fromEntries(unbilledKots.map((k) => [k.order_id, k]))
+    const kotUnbilledList = kotUnbilledDocs.map((ord) => ({
+      ...ord,
+      kot_number: unbilledKotMap[ord.id]?.kot_number || '',
+      kot_status: unbilledKotMap[ord.id]?.status || ord.status,
+      items: unbilledItemsMap[ord.id] || [],
+    }))
+
     res.json({
       onlineOrders,
       holdBills: heldBillsDocs.length,
       activeKots,
       heldBillsList: heldBillsDocs,
+      kotUnbilledList,
       readyKotsList,
     })
   } catch (err) {

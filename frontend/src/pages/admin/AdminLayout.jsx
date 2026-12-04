@@ -38,6 +38,8 @@ export default function AdminLayout() {
   const [holdBillsBadge, setHoldBillsBadge] = useState(0)
   const [kotBadge, setKotBadge] = useState(0)
   const [heldBillsList, setHeldBillsList] = useState([])
+  const [kotUnbilledList, setKotUnbilledList] = useState([])
+  const [kotUnbilledModalOpen, setKotUnbilledModalOpen] = useState(false)
   const [readyKotsList, setReadyKotsList] = useState([])
   const [posCategories, setPosCategories] = useState([])
   const [posActiveCategory, setPosActiveCategory] = useState('ALL')
@@ -94,8 +96,10 @@ export default function AdminLayout() {
           if (typeof res?.holdBills === 'number') setHoldBillsBadge(res.holdBills)
           if (typeof res?.activeKots === 'number') setKotBadge(res.activeKots)
           const heldList = Array.isArray(res?.heldBillsList) ? res.heldBillsList : []
+          const unbilledList = Array.isArray(res?.kotUnbilledList) ? res.kotUnbilledList : []
           const readyList = Array.isArray(res?.readyKotsList) ? res.readyKotsList : []
           setHeldBillsList(heldList)
+          setKotUnbilledList(unbilledList)
           setReadyKotsList(readyList)
 
           const nextIds = new Set(readyList.map((k) => k.id))
@@ -492,6 +496,25 @@ export default function AdminLayout() {
                 })}
               </div>
             )}
+            {kotUnbilledList.length > 0 && canAccess({ key: 'pos' }) && (
+              <button
+                type="button"
+                className="pos-action-pill"
+                onClick={() => setKotUnbilledModalOpen(true)}
+                style={{
+                  padding: '5px 10px',
+                  fontSize: '11.5px',
+                  fontWeight: 800,
+                  flexShrink: 0,
+                  background: '#FEF3C7',
+                  borderColor: '#F59E0B',
+                  color: '#92400E',
+                }}
+                title="Online orders sent to KOT & completed, waiting to be billed in POS"
+              >
+                🧾 KOT Unbilled ({kotUnbilledList.length})
+              </button>
+            )}
             {readyKotsList.length > 0 && canAccess({ key: 'kot' }) ? (
               <button
                 type="button"
@@ -675,7 +698,7 @@ export default function AdminLayout() {
         )}
 
         <main className={`admin-main ${isPosPage ? 'admin-main--pos' : ''}`}>
-          {(heldBillsList.length > 0 || readyKotsList.length > 0 || kotBadge > 0) && (
+          {(heldBillsList.length > 0 || kotUnbilledList.length > 0 || readyKotsList.length > 0 || kotBadge > 0) && (
             <div className="admin-mobile-quickbar no-print">
               {heldBillsList.map((bill) => {
                 const tail = String(bill.order_number || '').split('-').pop()
@@ -709,6 +732,24 @@ export default function AdminLayout() {
                   </button>
                 )
               })}
+              {kotUnbilledList.length > 0 && canAccess({ key: 'pos' }) && (
+                <button
+                  type="button"
+                  onClick={() => setKotUnbilledModalOpen(true)}
+                  className="pos-action-pill"
+                  style={{
+                    padding: '5px 10px',
+                    fontSize: '11.5px',
+                    fontWeight: 800,
+                    flexShrink: 0,
+                    background: '#FEF3C7',
+                    borderColor: '#F59E0B',
+                    color: '#92400E',
+                  }}
+                >
+                  🧾 KOT Unbilled ({kotUnbilledList.length})
+                </button>
+              )}
               {readyKotsList.length > 0 && canAccess({ key: 'kot' }) ? (
                 <button
                   type="button"
@@ -937,6 +978,108 @@ export default function AdminLayout() {
                 })()
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* KOT Unbilled Online Orders Modal */}
+      {kotUnbilledModalOpen && (
+        <div
+          className="pos-pay-overlay"
+          style={{ zIndex: 1300 }}
+          onClick={() => setKotUnbilledModalOpen(false)}
+        >
+          <div
+            className="pos-pay-modal"
+            style={{ maxWidth: '640px', width: '95vw' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#101828' }}>
+                  🧾 KOT Unbilled Orders ({kotUnbilledList.length})
+                </h3>
+                <div style={{ fontSize: '12px', color: '#667085' }}>
+                  Online orders sent to KOT / marked completed that are pending billing in POS
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setKotUnbilledModalOpen(false)}
+                style={{ background: '#F2F4F7', border: 'none', width: '30px', height: '30px', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {kotUnbilledList.length === 0 ? (
+              <div style={{ padding: '28px', textAlign: 'center', color: '#667085', fontSize: '13px' }}>
+                All KOT orders are billed!
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '64vh', overflowY: 'auto' }}>
+                {kotUnbilledList.map((ord) => (
+                  <div
+                    key={ord.id}
+                    style={{
+                      border: '1.5px solid #FDE68A',
+                      background: '#FFFBEB',
+                      borderRadius: '14px',
+                      padding: '12px 14px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '12px',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div style={{ minWidth: 0, flex: '1 1 260px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: '13.5px', color: '#101828' }}>{ord.order_number}</strong>
+                        {ord.kot_number && (
+                          <span style={{ fontSize: '10.5px', fontWeight: 800, padding: '2px 7px', borderRadius: '999px', background: '#FBF3F5', color: '#5B2333', border: '1px solid #E6C5CE' }}>
+                            KOT #{ord.kot_number}
+                          </span>
+                        )}
+                        <span style={{ fontSize: '10.5px', fontWeight: 800, padding: '2px 8px', borderRadius: '999px', background: ord.status === 'COMPLETED' ? '#ECFDF3' : '#FEF3C7', color: ord.status === 'COMPLETED' ? '#15803D' : '#B45309' }}>
+                          {ord.status}
+                        </span>
+                        <span style={{ fontSize: '11px', fontWeight: 700, color: '#4F46E5' }}>
+                          {ord.order_type === 'PICKUP' ? 'Parcel' : ord.order_type}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#475467', marginTop: '3px' }}>
+                        {ord.customer_name || 'Customer'}{ord.customer_mobile ? ` (${ord.customer_mobile})` : ''} &bull;{' '}
+                        <strong style={{ color: '#101828' }}>₹{Math.round(Number(ord.total_amount || 0))}</strong>{' '}
+                        <span style={{ color: '#B45309', fontWeight: 700 }}>(UNBILLED)</span>
+                      </div>
+                      {Array.isArray(ord.items) && ord.items.length > 0 && (
+                        <div style={{ fontSize: '11.5px', color: '#667085', marginTop: '3px' }}>
+                          {ord.items.map((it) => `${it.quantity}× ${it.product_name_snapshot}`).join(', ')}
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="pos-action-pill pos-action-pill--primary"
+                      style={{ padding: '7px 13px', fontSize: '12px', fontWeight: 800, flexShrink: 0 }}
+                      onClick={() => {
+                        setKotUnbilledModalOpen(false)
+                        setPosActiveBillId(ord.id)
+                        if (isPosPage) {
+                          window.dispatchEvent(new CustomEvent('chocodor:pos-load-bill', { detail: { orderId: ord.id } }))
+                        } else {
+                          navigate(`/admin/pos?editOrderId=${encodeURIComponent(ord.id)}`)
+                        }
+                      }}
+                    >
+                      Load in POS &amp; Bill
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

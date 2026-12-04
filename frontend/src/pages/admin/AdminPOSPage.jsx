@@ -288,6 +288,7 @@ export default function AdminPOSPage() {
         body: { status: 'PREPARING' },
       })
       await loadOnlineOrders(false)
+      window.dispatchEvent(new Event('chocodor:refresh-nav-badges'))
     } catch (err) {
       alert(`Failed to send to KOT: ${err.message}`)
     }
@@ -2881,6 +2882,7 @@ export default function AdminPOSPage() {
                   setRejectOnlineReason('')
                   window.dispatchEvent(new Event('chocodor:refresh-nav-badges'))
                   await loadOnlineOrders(false)
+      window.dispatchEvent(new Event('chocodor:refresh-nav-badges'))
                 } catch (err) {
                   alert(`Reject failed: ${err.message}`)
                 } finally {
