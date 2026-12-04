@@ -119,9 +119,15 @@ export default function AdminLayout() {
     }
     loadBadges()
     window.addEventListener('chocodor:refresh-nav-badges', loadBadges)
+    const openKotUnbilledHandler = () => {
+      loadBadges()
+      setKotUnbilledModalOpen(true)
+    }
+    window.addEventListener('chocodor:open-kot-unbilled', openKotUnbilledHandler)
     const timer = setInterval(loadBadges, 10000)
     return () => {
       window.removeEventListener('chocodor:refresh-nav-badges', loadBadges)
+      window.removeEventListener('chocodor:open-kot-unbilled', openKotUnbilledHandler)
       clearInterval(timer)
     }
   }, [admin, location.pathname])
@@ -496,7 +502,7 @@ export default function AdminLayout() {
                 })}
               </div>
             )}
-            {kotUnbilledList.length > 0 && canAccess({ key: 'pos' }) && (
+            {canAccess({ key: 'pos' }) && (
               <button
                 type="button"
                 className="pos-action-pill"
@@ -506,11 +512,11 @@ export default function AdminLayout() {
                   fontSize: '11.5px',
                   fontWeight: 800,
                   flexShrink: 0,
-                  background: '#FEF3C7',
-                  borderColor: '#F59E0B',
-                  color: '#92400E',
+                  background: kotUnbilledList.length > 0 ? '#FEF3C7' : '#FFFFFF',
+                  borderColor: kotUnbilledList.length > 0 ? '#F59E0B' : '#E4E7EC',
+                  color: kotUnbilledList.length > 0 ? '#92400E' : '#475467',
                 }}
-                title="Online orders sent to KOT & completed, waiting to be billed in POS"
+                title="Orders sent to KOT (including completed) waiting to be billed in POS"
               >
                 🧾 KOT Unbilled ({kotUnbilledList.length})
               </button>
@@ -732,7 +738,7 @@ export default function AdminLayout() {
                   </button>
                 )
               })}
-              {kotUnbilledList.length > 0 && canAccess({ key: 'pos' }) && (
+              {canAccess({ key: 'pos' }) && (
                 <button
                   type="button"
                   onClick={() => setKotUnbilledModalOpen(true)}
@@ -742,9 +748,9 @@ export default function AdminLayout() {
                     fontSize: '11.5px',
                     fontWeight: 800,
                     flexShrink: 0,
-                    background: '#FEF3C7',
-                    borderColor: '#F59E0B',
-                    color: '#92400E',
+                    background: kotUnbilledList.length > 0 ? '#FEF3C7' : '#FFFFFF',
+                    borderColor: kotUnbilledList.length > 0 ? '#F59E0B' : '#E4E7EC',
+                    color: kotUnbilledList.length > 0 ? '#92400E' : '#475467',
                   }}
                 >
                   🧾 KOT Unbilled ({kotUnbilledList.length})
@@ -1000,7 +1006,7 @@ export default function AdminLayout() {
                   🧾 KOT Unbilled Orders ({kotUnbilledList.length})
                 </h3>
                 <div style={{ fontSize: '12px', color: '#667085' }}>
-                  Online orders sent to KOT / marked completed that are pending billing in POS
+                  Orders sent to KOT / marked completed that are still pending bill payment
                 </div>
               </div>
               <button
@@ -1045,7 +1051,7 @@ export default function AdminLayout() {
                           {ord.status}
                         </span>
                         <span style={{ fontSize: '11px', fontWeight: 700, color: '#4F46E5' }}>
-                          {ord.order_type === 'PICKUP' ? 'Parcel' : ord.order_type}
+                          {ord.order_source === 'ONLINE' ? '🌐 Online • ' : ''}{ord.order_type === 'PICKUP' ? 'Parcel' : ord.order_type}{ord.table_or_token_no ? ` (${ord.table_or_token_no})` : ''}
                         </span>
                       </div>
                       <div style={{ fontSize: '12px', color: '#475467', marginTop: '3px' }}>

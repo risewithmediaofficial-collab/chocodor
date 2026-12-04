@@ -996,6 +996,16 @@ export default function AdminPOSPage() {
             <button
               type="button"
               className="pos-action-pill"
+              style={{ background: '#FEF3C7', borderColor: '#F59E0B', color: '#92400E', fontWeight: 800 }}
+              onClick={() => window.dispatchEvent(new Event('chocodor:open-kot-unbilled'))}
+              title="View KOT orders (including Completed) waiting for billing"
+            >
+              🧾 KOT Unbilled
+            </button>
+
+            <button
+              type="button"
+              className="pos-action-pill"
               style={
                 onlineOrders.some((o) => o.status === 'NEW' || o.status === 'CONFIRMED')
                   ? { background: '#FBF3F5', borderColor: '#5B2333', color: '#5B2333' }

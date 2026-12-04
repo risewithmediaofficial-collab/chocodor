@@ -543,14 +543,13 @@ router.get('/nav-badges', adminAuth, async (req, res) => {
         .lean(),
       Order.find(
         {
-          order_source: 'ONLINE',
           payment_status: 'PENDING',
           status: { $in: ['PREPARING', 'READY', 'COMPLETED'] },
         },
-        { id: 1, order_number: 1, status: 1, order_type: 1, total_amount: 1, customer_name: 1, customer_mobile: 1, table_or_token_no: 1, created_at: 1, updated_at: 1 }
+        { id: 1, order_number: 1, order_source: 1, status: 1, order_type: 1, total_amount: 1, customer_name: 1, customer_mobile: 1, table_or_token_no: 1, created_at: 1, updated_at: 1 }
       )
         .sort({ updated_at: -1 })
-        .limit(30)
+        .limit(40)
         .lean(),
       KOT.countDocuments({ status: { $nin: ['COMPLETED', 'CANCELLED'] } }),
       KOT.find(
