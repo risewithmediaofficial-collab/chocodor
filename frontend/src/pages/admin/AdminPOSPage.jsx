@@ -478,41 +478,64 @@ export default function AdminPOSPage() {
     })
   }
 
-  // Always open Split / Move to Parcel popup when split icon is clicked (never silently convert)
+  const toggleLineOrderType = (cartKey) => {
+    setCartItems((prev) =>
+      prev.map((item) => {
+        if (getItemKey(item) !== cartKey) return item
+        const currentType = item.itemOrderType || orderType || 'DINE_IN'
+        const nextType = currentType === 'PICKUP' ? 'DINE_IN' : 'PICKUP'
+        const nextKey = item.cartKey?.includes('__split_')
+          ? `${item.id}__${nextType}__split_${item.cartKey.split('__split_')[1]}`
+          : `${item.id}__${nextType}`
+        return { ...item, cartKey: nextKey, itemOrderType: nextType }
+      })
+    )
+  }
+
+  // Open Split Quantity popup when qty > 1 (splits into same mode; user can select Parcel separately)
+  // When qty === 1, toggle Dine-In <-> Parcel directly
   const splitOrToggleItemMode = (cartKey) => {
     const target = cartItems.find((i) => getItemKey(i) === cartKey)
     if (!target) return
+    if (target.quantity <= 1) {
+      toggleLineOrderType(cartKey)
+      return
+    }
     setSplitModalItem({ cartKey, item: target })
-    setSplitQtyInput(target.quantity > 1 ? '1' : String(target.quantity))
+    setSplitQtyInput('1')
   }
 
   const confirmSplitQuantity = (e) => {
     e?.preventDefault()
     if (!splitModalItem) return
     const { cartKey, item } = splitModalItem
-    const qtyToSplit = Math.min(Math.max(1, parseInt(splitQtyInput, 10) || 1), item.quantity)
-    const currentType = item.itemOrderType || 'DINE_IN'
-    const nextType = currentType === 'PICKUP' ? 'DINE_IN' : 'PICKUP'
-    const nextKey = `${item.id}__${nextType}`
+    if (item.quantity <= 1) {
+      setSplitModalItem(null)
+      return
+    }
+    const maxSplit = Math.max(1, item.quantity - 1)
+    const qtyToSplit = Math.min(Math.max(1, parseInt(splitQtyInput, 10) || 1), maxSplit)
+    const currentType = item.itemOrderType || orderType || 'DINE_IN'
+    const nextKey = `${item.id}__${currentType}__split_${Date.now()}`
 
     setCartItems((prev) => {
       const idx = prev.findIndex((i) => getItemKey(i) === cartKey)
       if (idx === -1) return prev
       const currentItem = prev[idx]
       const remainingQty = currentItem.quantity - qtyToSplit
-      const updated =
-        remainingQty > 0
-          ? prev.map((i) => (getItemKey(i) === cartKey ? { ...i, quantity: remainingQty } : i))
-          : prev.filter((i) => getItemKey(i) !== cartKey)
-
-      const existingTarget = updated.find((i) => getItemKey(i) === nextKey)
-      if (existingTarget) {
-        return updated.map((i) => (getItemKey(i) === nextKey ? { ...i, quantity: i.quantity + qtyToSplit } : i))
-      }
-      const insertAt = Math.min(idx + (remainingQty > 0 ? 1 : 0), updated.length)
+      const updated = prev.map((i) =>
+        getItemKey(i) === cartKey ? { ...i, quantity: remainingQty } : i
+      )
+      const insertAt = Math.min(idx + 1, updated.length)
       return [
         ...updated.slice(0, insertAt),
-        { ...currentItem, cartKey: nextKey, itemOrderType: nextType, quantity: qtyToSplit },
+        {
+          ...currentItem,
+          cartKey: nextKey,
+          itemOrderType: currentType,
+          quantity: qtyToSplit,
+          addons: [...(currentItem.addons || [])],
+        },
         ...updated.slice(insertAt),
       ]
     })
@@ -1549,14 +1572,24 @@ export default function AdminPOSPage() {
                           {item.name}
                         </div>
                         {isParcelLine && orderType === 'DINE_IN' && (
-                          <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#5B2333', background: '#FBF3F5', padding: '1px 5px', borderRadius: '4px' }}>
-                            PARCEL
-                          </span>
+                          <button
+                            type="button"
+                            onClick={() => toggleLineOrderType(cKey)}
+                            title="Click to switch back to Dine-In"
+                            style={{ fontSize: '9.5px', fontWeight: 800, color: '#5B2333', background: '#FBF3F5', padding: '1px 6px', borderRadius: '4px', border: '1px solid rgba(91,35,51,0.2)', cursor: 'pointer' }}
+                          >
+                            PARCEL ✕
+                          </button>
                         )}
-                        {!isParcelLine && orderType === 'PICKUP' && (
-                          <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#4338CA', background: '#EEF2FF', padding: '1px 5px', borderRadius: '4px' }}>
-                            DINE-IN
-                          </span>
+                        {!isParcelLine && (orderType === 'PICKUP' || cKey.includes('__split_')) && (
+                          <button
+                            type="button"
+                            onClick={() => toggleLineOrderType(cKey)}
+                            title="Click to mark this line as Parcel"
+                            style={{ fontSize: '9.5px', fontWeight: 800, color: '#4338CA', background: '#EEF2FF', padding: '1px 6px', borderRadius: '4px', border: '1px solid rgba(67,56,202,0.2)', cursor: 'pointer' }}
+                          >
+                            {orderType === 'PICKUP' ? 'DINE-IN → PARCEL' : '+ PARCEL'}
+                          </button>
                         )}
                       </div>
 
@@ -2629,16 +2662,12 @@ export default function AdminPOSPage() {
               </button>
             </div>
             <p style={{ margin: '0 0 12px', fontSize: '13px', color: '#475467' }}>
-              Move units of <strong>{splitModalItem.item.name}</strong> from{' '}
-              <strong>{(splitModalItem.item.itemOrderType || 'DINE_IN') === 'PICKUP' ? 'Parcel' : 'Dine-In'}</strong> to{' '}
-              <strong style={{ color: '#5B2333' }}>
-                {(splitModalItem.item.itemOrderType || 'DINE_IN') === 'PICKUP' ? 'Dine-In' : 'Parcel'}
-              </strong>{' '}
-              (max {splitModalItem.item.quantity}):
+              Split units of <strong>{splitModalItem.item.name}</strong> into a separate line (max{' '}
+              {Math.max(1, splitModalItem.item.quantity - 1)}):
             </p>
             <form onSubmit={confirmSplitQuantity} style={{ display: 'grid', gap: '12px' }}>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                {Array.from({ length: Math.min(splitModalItem.item.quantity, 6) }, (_, idx) => idx + 1).map((n) => (
+                {Array.from({ length: Math.min(Math.max(1, splitModalItem.item.quantity - 1), 6) }, (_, idx) => idx + 1).map((n) => (
                   <button
                     key={n}
                     type="button"
@@ -2653,7 +2682,7 @@ export default function AdminPOSPage() {
               <input
                 type="number"
                 min={1}
-                max={splitModalItem.item.quantity}
+                max={Math.max(1, splitModalItem.item.quantity - 1)}
                 value={splitQtyInput}
                 onChange={(e) => setSplitQtyInput(e.target.value)}
                 autoFocus
