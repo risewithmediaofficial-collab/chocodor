@@ -2686,7 +2686,6 @@ export default function AdminPOSPage() {
                 max={Math.max(1, splitModalItem.item.quantity - 1)}
                 value={splitQtyInput}
                 onChange={(e) => setSplitQtyInput(e.target.value)}
-                autoFocus
                 style={{
                   width: '100%',
                   padding: '10px 12px',
