@@ -46,36 +46,51 @@ export default function AuthModal() {
           transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Close button */}
-          <button
-            type="button"
-            className="auth-modal__close"
-            onClick={closeAuthModal}
-            aria-label="Close"
-          >
-            ✕
-          </button>
-
-          <div className="auth-modal__body">
-            {/* Brand Header */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px' }}>
-              <img
-                src={logoImg}
-                alt="Choco D'or"
-                style={{ width: '42px', height: '42px', borderRadius: '10px', objectFit: 'cover', flexShrink: 0 }}
-              />
-              <div style={{ minWidth: 0 }}>
-                <span className="section-label section-label--eyebrow" style={{ display: 'block', margin: 0, fontSize: '10px' }}>
-                  CHOCO D&apos;OR LOYALTY EXPERIENCE
-                </span>
-                <span style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '15px', color: 'var(--cocoa-dark)' }}>
-                  A Little Luxury in Every Bite
-                </span>
+          <div className="auth-modal__body" style={{ padding: '18px 16px' }}>
+            {/* Clean Compact Header with Always-Visible Close Button */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                <img
+                  src={logoImg}
+                  alt="Choco D'or"
+                  style={{ width: '36px', height: '36px', borderRadius: '9px', objectFit: 'cover', flexShrink: 0 }}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: '15px', color: 'var(--cocoa-dark)', lineHeight: 1.2 }}>
+                    Choco D&apos;or
+                  </div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>
+                    {authMode === 'login' ? 'Sign In to Earn & Redeem' : 'Join & Earn Crown Points'}
+                  </div>
+                </div>
               </div>
+
+              <button
+                type="button"
+                onClick={closeAuthModal}
+                aria-label="Close"
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '50%',
+                  background: '#F2F4F7',
+                  color: '#101828',
+                  border: '1px solid #EAECF0',
+                  fontSize: '14px',
+                  fontWeight: 800,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                ✕
+              </button>
             </div>
 
             {/* Mode Switcher Tabs */}
-            <div className="auth-modal__tabs">
+            <div className="auth-modal__tabs" style={{ marginBottom: '12px' }}>
               <button
                 type="button"
                 className={`auth-modal__tab ${authMode === 'register' ? 'auth-modal__tab--active' : ''}`}
@@ -97,39 +112,6 @@ export default function AuthModal() {
                 🔑 Sign In
               </button>
             </div>
-
-            {/* Context Notice / Reason */}
-            {typeof authReason === 'string' && authReason.trim().length > 0 && (
-              <div
-                style={{
-                  background: '#FAF0E4',
-                  border: '1px solid rgba(240, 193, 75, 0.45)',
-                  color: 'var(--cocoa-dark)',
-                  padding: '10px 14px',
-                  borderRadius: '14px',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  marginBottom: '16px',
-                  lineHeight: 1.4,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                }}
-              >
-                <span>🛍️</span>
-                <span>{authReason}</span>
-              </div>
-            )}
-
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.45rem', fontWeight: 900, color: 'var(--cocoa-dark)', margin: '0 0 6px' }}>
-              {authMode === 'login' ? 'Sign In to Your Account' : 'Join Choco D\'or Loyalty Club'}
-            </h2>
-
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 18px', lineHeight: 1.45 }}>
-              {authMode === 'login'
-                ? 'Sign in to access your digital Loyalty Card, active orders, and point balances.'
-                : 'Create an account to collect points on every dessert order and unlock sweet rewards.'}
-            </p>
 
             {error && (
               <div

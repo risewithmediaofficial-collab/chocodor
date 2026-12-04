@@ -267,29 +267,6 @@ export default function ProductDetailPage() {
               </div>
             )}
 
-            {/* Loyalty Perks Callout */}
-            <div
-              style={{
-                marginTop: '24px',
-                background: '#FAF0E4',
-                border: '1px solid rgba(179,123,36,0.3)',
-                borderRadius: '18px',
-                padding: '18px 20px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '14px',
-              }}
-            >
-              <span style={{ fontSize: '2rem' }}>👑</span>
-              <div>
-                <strong style={{ color: 'var(--cocoa-dark)', fontSize: '14px', display: 'block' }}>
-                  Collect +{product.royaltyPoints * quantity} Choco D&apos;or Loyalty Points
-                </strong>
-                <span style={{ fontSize: '12px', color: 'var(--cocoa)' }}>
-                  Earn {product.royaltyPoints} pts per item. Redeem for exclusive free desserts and cash discounts.
-                </span>
-              </div>
-            </div>
           </div>
 
           {/* Right Column: Details & Ordering */}
@@ -338,65 +315,6 @@ export default function ProductDetailPage() {
             <p style={{ fontSize: '15px', lineHeight: 1.65, color: 'var(--cocoa)', margin: '0 0 28px' }}>
               {product.description || 'Artisanal dessert prepared fresh with pure Belgian cacao and premium confectionery ingredients.'}
             </p>
-
-            {/* Extra Details Grid */}
-            <div
-              style={{
-                background: '#FFFFFF',
-                borderRadius: '20px',
-                border: '1px solid rgba(61,37,30,0.1)',
-                padding: '24px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '16px',
-                marginBottom: '32px',
-                boxShadow: '0 8px 24px rgba(43,23,18,0.04)',
-              }}
-            >
-              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.1rem', color: 'var(--cocoa-dark)', margin: 0, borderBottom: '1px solid rgba(61,37,30,0.08)', paddingBottom: '10px' }}>
-                Artisanal Specifications &amp; Details
-              </h3>
-
-              {/* Dietary Profile */}
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', fontSize: '13px' }}>
-                <span style={{ fontSize: '1.2rem' }}>🌿</span>
-                <div>
-                  <strong style={{ color: 'var(--cocoa-dark)', display: 'block' }}>Dietary &amp; Preparation:</strong>
-                  <span style={{ color: 'var(--text-muted)' }}>{product.dietaryInfo}</span>
-                </div>
-              </div>
-
-              {/* Ingredients */}
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', fontSize: '13px' }}>
-                <span style={{ fontSize: '1.2rem' }}>🍫</span>
-                <div>
-                  <strong style={{ color: 'var(--cocoa-dark)', display: 'block' }}>Key Ingredients:</strong>
-                  <span style={{ color: 'var(--text-muted)' }}>{product.ingredients}</span>
-                </div>
-              </div>
-
-              {/* Serving Suggestion */}
-              {product.servingSuggestion && (
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', fontSize: '13px' }}>
-                  <span style={{ fontSize: '1.2rem' }}>🍽️</span>
-                  <div>
-                    <strong style={{ color: 'var(--cocoa-dark)', display: 'block' }}>Chef&apos;s Serving Pairing:</strong>
-                    <span style={{ color: 'var(--text-muted)' }}>{product.servingSuggestion}</span>
-                  </div>
-                </div>
-              )}
-
-              {/* Prep Time & Portion */}
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', fontSize: '13px' }}>
-                <span style={{ fontSize: '1.2rem' }}>⏱️</span>
-                <div>
-                  <strong style={{ color: 'var(--cocoa-dark)', display: 'block' }}>Portion &amp; Time:</strong>
-                  <span style={{ color: 'var(--text-muted)' }}>
-                    {product.portionSize} • Fresh Bake Time: {product.preparationTime}
-                  </span>
-                </div>
-              </div>
-            </div>
 
             {/* Quantity Stepper & Add to Cart Controls */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -466,7 +384,7 @@ export default function ProductDetailPage() {
                   style={{ flex: '1 1 200px', padding: '14px 20px', fontSize: '14px', fontWeight: 800, opacity: product.isAvailable ? 1 : 0.6 }}
                   onClick={handleAddToCart}
                 >
-                  {product.isAvailable ? `ADD TO CART • ${formatPrice(product.price * quantity)}` : 'Not on Today\'s Menu'}
+                  {product.isAvailable ? `ADD TO BAG • ${formatPrice(product.price * quantity)}` : 'Not on Today\'s Menu'}
                 </button>
               </div>
 
@@ -491,89 +409,6 @@ export default function ProductDetailPage() {
           </div>
         </div>
 
-        {/* Customer Reviews & Ratings Section */}
-        <section style={{ marginTop: '70px', borderTop: '1px solid rgba(61,37,30,0.1)', paddingTop: '48px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '32px' }}>
-            <div>
-              <span className="section-label section-label--eyebrow">VERIFIED INDULGENCE REVIEWS</span>
-              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.8rem', color: 'var(--cocoa-dark)', margin: '4px 0 0' }}>
-                Customer Ratings &amp; Tasting Notes
-              </h2>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#B37B24' }}>
-                  ★ {product.rating || 5.0} / 5.0
-                </div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                  Based on {product.reviewCount || 0} customer reviews
-                </div>
-              </div>
-              <button
-                type="button"
-                className="btn btn--gold btn--sm"
-                style={{ padding: '8px 16px', fontWeight: 800 }}
-                onClick={handleOpenReviewModal}
-              >
-                ✍️ Write a Review
-              </button>
-            </div>
-          </div>
-
-          {/* Reviews List */}
-          {(!product.reviews || product.reviews.length === 0) ? (
-            <div style={{ background: '#FAF6F0', borderRadius: '18px', padding: '36px', textAlign: 'center' }}>
-              <span style={{ fontSize: '2rem', display: 'block', marginBottom: '8px' }}>🍫</span>
-              <strong style={{ color: 'var(--cocoa-dark)', display: 'block', fontSize: '15px' }}>
-                Be the first to review {product.name}!
-              </strong>
-              <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: '4px 0 16px' }}>
-                Share your tasting impressions on chocolate intensity, aroma, and silky textures.
-              </p>
-              <button
-                type="button"
-                className="btn btn--outline btn--sm"
-                onClick={handleOpenReviewModal}
-              >
-                Rate this Dessert →
-              </button>
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: '16px' }}>
-              {product.reviews.map((rev) => (
-                <div
-                  key={rev.id}
-                  style={{
-                    background: '#FFFFFF',
-                    borderRadius: '16px',
-                    border: '1px solid rgba(61,37,30,0.1)',
-                    padding: '20px',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.02)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <strong style={{ color: 'var(--cocoa-dark)', fontSize: '14px' }}>
-                      {rev.customer_name}
-                    </strong>
-                    <span style={{ color: '#F0C14B', fontSize: '13px', letterSpacing: '2px' }}>
-                      {'★'.repeat(rev.rating)}{'☆'.repeat(5 - rev.rating)}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px' }}>
-                    {new Date(rev.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })} • Verified Confectionery Order
-                  </div>
-                  {rev.review_text && (
-                    <p style={{ fontSize: '13px', color: 'var(--cocoa)', margin: 0, lineHeight: 1.5 }}>
-                      &ldquo;{rev.review_text}&rdquo;
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
         {/* Related Desserts Recommendations */}
         {relatedProducts.length > 0 && (
           <section style={{ marginTop: '70px', borderTop: '1px solid rgba(61,37,30,0.1)', paddingTop: '48px' }}>
@@ -588,8 +423,7 @@ export default function ProductDetailPage() {
               {relatedProducts.map((rel) => (
                 <article
                   key={rel.id}
-                  className="fav-card fav-card--clickable"
-                  onClick={() => navigate(`/product/${rel.id}`)}
+                  className="fav-card"
                 >
                   {rel.badge && <span className="fav-card__badge">{rel.badge}</span>}
                   <div className="fav-card__image-wrap">

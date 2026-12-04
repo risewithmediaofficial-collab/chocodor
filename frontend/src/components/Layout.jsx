@@ -15,16 +15,19 @@ function ScrollToTop() {
 }
 
 export default function Layout() {
+  const { pathname } = useLocation()
+  const hideFooter = pathname.startsWith('/menu') || pathname.startsWith('/shop')
+
   return (
-    <>
+    <div className={hideFooter ? 'app-shell--locked' : undefined}>
       <ScrollToTop />
       <CustomCursor />
       <TopBanner />
       <Navbar />
       <Outlet />
-      <Footer />
+      {!hideFooter && <Footer />}
       <MobileOrderBar />
-    </>
+    </div>
   )
 }
 

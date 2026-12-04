@@ -308,6 +308,10 @@ export function buildEscPosKot(invoiceData, options = {}) {
   const GS = 0x1d
   const bytes = []
   const lineWidth = cfg.paperWidth === '58mm' ? 32 : 44
+  const kotItems = Array.isArray(options.kotItemsOverride) && options.kotItemsOverride.length > 0
+    ? options.kotItemsOverride
+    : invoice.items || []
+  const isIncremental = Array.isArray(options.kotItemsOverride) && options.kotItemsOverride.length > 0
 
   const pushText = (text) => {
     const encoder = new TextEncoder()
@@ -316,14 +320,14 @@ export function buildEscPosKot(invoiceData, options = {}) {
 
   const orderTypeLabel = (invoice.order_type || 'DINE_IN').replace(/_/g, ' ')
   const tableLabel = invoice.table_or_token_no ? `${invoice.table_or_token_no}` : orderTypeLabel
-  const totalQty = (invoice.items || []).reduce((s, i) => s + Number(i.quantity || 1), 0)
+  const totalQty = kotItems.reduce((s, i) => s + Number(i.quantity || 1), 0)
 
   // Initialize printer & center all lines horizontally on paper
   bytes.push(ESC, 0x40, ESC, 0x61, 0x01)
 
   // Centered KOT Title
   bytes.push(ESC, 0x61, 0x01, ESC, 0x45, 0x01, GS, 0x21, 0x11)
-  pushText('KITCHEN ORDER (KOT)')
+  pushText(isIncremental ? 'ADD-ON KOT (NEW)' : 'KITCHEN ORDER (KOT)')
   bytes.push(GS, 0x21, 0x00)
   pushText(`${tableLabel} | ${orderTypeLabel}`)
   bytes.push(ESC, 0x45, 0x00)
@@ -344,7 +348,7 @@ export function buildEscPosKot(invoiceData, options = {}) {
   bytes.push(ESC, 0x45, 0x00)
   pushText('-'.repeat(lineWidth))
 
-  for (const item of invoice.items || []) {
+  for (const item of kotItems) {
     const qtyStr = `${Number(item.quantity || 1)}x`
     const itemName = String(item.product_name_snapshot || item.name || 'Item').trim().slice(0, lineWidth - 5)
     bytes.push(ESC, 0x45, 0x01)
@@ -459,6 +463,15 @@ export function buildEscPosReceipt(invoiceData, options = {}, logoRaster = null)
     const rate = Number(item.unit_price_snapshot || 0).toFixed(0)
     const amt = Number(item.subtotal || 0).toFixed(2)
     pushText(`${padRight(singleLineName, itemCol)}${padLeft(qty, qtyCol)}${padLeft(rate, rateCol)}${padLeft(amt, amtCol)}`)
+    const addons = Array.isArray(item.addons_snapshot) ? item.addons_snapshot : []
+    for (const addon of addons) {
+      const aName = String(addon.name || addon || '').trim()
+      if (!aName) continue
+      const aPrice = Number(addon.price || 0)
+      const leftLabel = `  + ${aName}`.slice(0, lineWidth - 10)
+      const rightLabel = aPrice > 0 ? `+Rs.${aPrice.toFixed(0)}` : ''
+      pushText(formatLine(leftLabel, rightLabel, lineWidth))
+    }
   }
 
   pushText('-'.repeat(lineWidth))
@@ -628,19 +641,80 @@ export function isKotPrinted(orderId) {
   }
 }
 
+const KOT_PRINTED_ITEMS_KEY = 'chocodor_kot_printed_items'
+
+function getItemSignature(item) {
+  const id = item.productId || item.product_id || item.id || item.name
+  const addons = (item.addons || item.addons_snapshot || [])
+    .map((a) => `${a.name || a}:${Number(a.price || 0)}`)
+    .sort()
+    .join(',')
+  const mode = item.itemOrderType || 'DEFAULT'
+  return `${id}__${mode}__${addons}`
+}
+
+export function saveKotPrintedItems(orderId, items = []) {
+  if (!orderId) return
+  try {
+    const raw = localStorage.getItem(KOT_PRINTED_ITEMS_KEY)
+    const map = raw ? JSON.parse(raw) : {}
+    const counts = {}
+    for (const it of items) {
+      const sig = getItemSignature(it)
+      counts[sig] = (counts[sig] || 0) + Number(it.quantity || 1)
+    }
+    map[orderId] = counts
+    localStorage.setItem(KOT_PRINTED_ITEMS_KEY, JSON.stringify(map))
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getKotDeltaItems(orderId, currentItems = []) {
+  if (!orderId) return currentItems
+  try {
+    const raw = localStorage.getItem(KOT_PRINTED_ITEMS_KEY)
+    const map = raw ? JSON.parse(raw) : {}
+    const prevCounts = map[orderId]
+    if (!prevCounts) return currentItems
+    const seen = {}
+    const delta = []
+    for (const it of currentItems) {
+      const sig = getItemSignature(it)
+      const curQty = Number(it.quantity || 1)
+      const prevQty = Number(prevCounts[sig] || 0)
+      const alreadyAccounted = seen[sig] || 0
+      seen[sig] = alreadyAccounted + curQty
+      const netPrevLeft = Math.max(0, prevQty - alreadyAccounted)
+      const addedQty = Math.max(0, curQty - netPrevLeft)
+      if (addedQty > 0) {
+        delta.push({
+          ...it,
+          product_name_snapshot: it.product_name_snapshot || it.name,
+          addons_snapshot: it.addons_snapshot || it.addons || [],
+          quantity: addedQty,
+        })
+      }
+    }
+    return delta
+  } catch {
+    return currentItems
+  }
+}
+
 export async function printInvoiceDirect(invoiceData, options = {}) {
   const cfg = getPrinterConfig()
   const printMode = options.printMode || 'all' // 'all' | 'kot_only' | 'bills_only'
   const parts = []
 
   if (printMode === 'kot_only') {
-    parts.push(buildEscPosKot(invoiceData))
+    parts.push(buildEscPosKot(invoiceData, { kotItemsOverride: options.kotItemsOverride }))
     await printRawBytes(concatUint8Arrays(parts))
     return
   }
 
   if (printMode === 'all' && cfg.printKotFirst) {
-    parts.push(buildEscPosKot(invoiceData))
+    parts.push(buildEscPosKot(invoiceData, { kotItemsOverride: options.kotItemsOverride }))
   }
 
   const logoRaster = await getLogoEscPosRaster(cfg.paperWidth === '58mm' ? 128 : 168)

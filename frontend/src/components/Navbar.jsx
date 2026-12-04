@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { formatPrice } from '../data/content'
+import OrderUpsellStrip from './OrderUpsellStrip'
 import logoImg from '../assets/logo.jpg'
 
 export default function Navbar() {
@@ -18,10 +19,7 @@ export default function Navbar() {
   const links = [
     { label: 'Home', to: '/' },
     { label: 'Menu', to: '/menu' },
-    { label: 'Loyalty', to: '/royalty' },
-    { label: 'My Orders', to: customer ? '/account?tab=orders' : '/order-tracking' },
-    { label: 'Our Story', to: '/story' },
-    { label: 'Contact', to: '/contact' },
+    { label: 'Rewards', to: '/royalty' },
   ]
 
   return (
@@ -56,16 +54,22 @@ export default function Navbar() {
             ))}
           </nav>
 
-          {/* Right: Account & Cart Actions */}
+          {/* Right: Rewards Points Pill, Account & Cart Actions */}
           <div className="navbar__actions">
+            <Link
+              to={customer ? '/account?tab=rewards' : '/royalty'}
+              className="navbar__rewards-pill"
+              title="Redeem Loyalty Points"
+            >
+              <span>👑</span>
+              <span>{customer && royalty ? `${royalty.currentPoints} PTS • Redeem` : 'Redeem & Earn'}</span>
+            </Link>
+
             {customer ? (
               <Link to="/account" className="navbar__user-pill" title="My Account & Loyalty Card">
                 <span className="navbar__user-avatar">{customer.name.charAt(0).toUpperCase()}</span>
                 <div className="navbar__user-info">
                   <span className="navbar__user-name">{customer.name.split(' ')[0]}</span>
-                  {royalty && (
-                    <span className="navbar__user-pts">👑 {royalty.currentPoints} pts</span>
-                  )}
                 </div>
               </Link>
             ) : (
@@ -185,6 +189,7 @@ export default function Navbar() {
                     </div>
                   ))
                 )}
+                {items.length > 0 && <OrderUpsellStrip compact={true} />}
               </div>
 
               {items.length > 0 && (

@@ -27,7 +27,14 @@ import { apiRequest } from '../../api/client'
 import { formatPrice } from '../../data/content'
 import InvoiceModal from '../../components/InvoiceModal'
 import ThermalPrinterModal from '../../components/ThermalPrinterModal'
-import { isKotPrinted, isPrinterConnected, markKotPrinted, printInvoiceDirect } from '../../utils/thermalPrinter'
+import {
+  getKotDeltaItems,
+  isKotPrinted,
+  isPrinterConnected,
+  markKotPrinted,
+  printInvoiceDirect,
+  saveKotPrintedItems,
+} from '../../utils/thermalPrinter'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { PRODUCTS, CATEGORIES } from '../../data/products'
 import { getComboItems } from '../../utils/comboItems'
@@ -120,6 +127,7 @@ export default function AdminPOSPage() {
   const [completedData, setCompletedData] = useState(null)
   const [activeInvoiceNumber, setActiveInvoiceNumber] = useState(null)
   const [invoicePrintMode, setInvoicePrintMode] = useState('all')
+  const [kotItemsOverride, setKotItemsOverride] = useState(null)
   const [autoPrintInvoice, setAutoPrintInvoice] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
@@ -395,15 +403,30 @@ export default function AdminPOSPage() {
   // Cart Manipulations (supports per-item Dine-In / Parcel split)
   const getItemKey = (item) => item.cartKey || `${item.id}__${item.itemOrderType || orderType}`
 
-  const addToCart = (product) => {
+  const addToCart = (product, initialAddon = null) => {
     const lineType = orderType === 'PICKUP' ? 'PICKUP' : orderType === 'DELIVERY' ? 'DELIVERY' : 'DINE_IN'
     const key = `${product.id}__${lineType}`
     setCartItems((prev) => {
       const existing = prev.find((i) => getItemKey(i) === key)
       if (existing) {
-        return prev.map((i) => (getItemKey(i) === key ? { ...i, quantity: i.quantity + 1 } : i))
+        return prev.map((i) => {
+          if (getItemKey(i) !== key) return i
+          const nextAddons = initialAddon
+            ? [...(i.addons || []).filter((a) => !String(a.name).startsWith(initialAddon.name.split(':')[0])), initialAddon]
+            : i.addons || []
+          return { ...i, quantity: i.quantity + 1, addons: nextAddons }
+        })
       }
-      return [...prev, { ...product, cartKey: key, itemOrderType: lineType, quantity: 1 }]
+      return [
+        ...prev,
+        {
+          ...product,
+          cartKey: key,
+          itemOrderType: lineType,
+          quantity: 1,
+          addons: initialAddon ? [initialAddon] : [],
+        },
+      ]
     })
   }
 
@@ -455,30 +478,12 @@ export default function AdminPOSPage() {
     })
   }
 
-  // Open Split Quantity popup if qty > 1, or toggle line item between Dine-In & Parcel if qty === 1
+  // Always open Split / Move to Parcel popup when split icon is clicked (never silently convert)
   const splitOrToggleItemMode = (cartKey) => {
     const target = cartItems.find((i) => getItemKey(i) === cartKey)
     if (!target) return
-    if (target.quantity > 1) {
-      setSplitModalItem({ cartKey, item: target })
-      setSplitQtyInput('1')
-      return
-    }
-    setCartItems((prev) => {
-      const idx = prev.findIndex((i) => getItemKey(i) === cartKey)
-      if (idx === -1) return prev
-      const item = prev[idx]
-      const currentType = item.itemOrderType || 'DINE_IN'
-      const nextType = currentType === 'PICKUP' ? 'DINE_IN' : 'PICKUP'
-      const nextKey = `${item.id}__${nextType}`
-      const existingTarget = prev.find((i) => getItemKey(i) === nextKey)
-      if (existingTarget) {
-        return prev
-          .filter((i) => getItemKey(i) !== cartKey)
-          .map((i) => (getItemKey(i) === nextKey ? { ...i, quantity: i.quantity + 1 } : i))
-      }
-      return prev.map((i) => (getItemKey(i) === cartKey ? { ...i, cartKey: nextKey, itemOrderType: nextType } : i))
-    })
+    setSplitModalItem({ cartKey, item: target })
+    setSplitQtyInput(target.quantity > 1 ? '1' : String(target.quantity))
   }
 
   const confirmSplitQuantity = (e) => {
@@ -710,6 +715,13 @@ export default function AdminPOSPage() {
       }
       window.dispatchEvent(new Event('chocodor:refresh-nav-badges'))
 
+      const currentCartSnapshot = [...cartItems]
+      const orderIdForDelta = res.order?.id || editingOrderId
+      const deltaKotItems =
+        holdBill && orderIdForDelta && isKotPrinted(orderIdForDelta)
+          ? getKotDeltaItems(orderIdForDelta, currentCartSnapshot)
+          : null
+
       if (quickPrint && !holdBill && res.invoice?.invoice_number) {
         const orderId = res.order?.id || editingOrderId
         const settlePrintMode = isKotPrinted(orderId) ? 'bills_only' : 'all'
@@ -717,19 +729,21 @@ export default function AdminPOSPage() {
           try {
             const invData = await apiRequest(`/orders/invoice/${res.invoice.invoice_number}`)
             await printInvoiceDirect(invData, { printMode: settlePrintMode })
-            setCompletedData({ ...res, holdBill })
+            setCompletedData({ ...res, holdBill, currentCartSnapshot })
           } catch {
+            setKotItemsOverride(null)
             setInvoicePrintMode(settlePrintMode)
             setAutoPrintInvoice(true)
             setActiveInvoiceNumber(res.invoice.invoice_number)
           }
         } else {
+          setKotItemsOverride(null)
           setInvoicePrintMode(settlePrintMode)
           setAutoPrintInvoice(true)
           setActiveInvoiceNumber(res.invoice.invoice_number)
         }
       } else if (!(holdBill && skipKot)) {
-        setCompletedData({ ...res, holdBill })
+        setCompletedData({ ...res, holdBill, kotItemsOverride: deltaKotItems, currentCartSnapshot })
       }
       clearCart()
     } catch (err) {
@@ -1011,6 +1025,7 @@ export default function AdminPOSPage() {
                     role="button"
                     tabIndex={0}
                     className={`pos-product-card pos-product-card--simple ${inCartQty > 0 ? 'pos-product-card--active' : ''}`}
+                    style={{ position: 'relative', overflow: 'visible', zIndex: isComboOpen ? 60 : 1 }}
                     onClick={() => addToCart(p)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -1029,7 +1044,7 @@ export default function AdminPOSPage() {
                     </div>
 
                     {comboItems.length > 0 && (
-                      <div onClick={(e) => e.stopPropagation()} style={{ marginTop: '4px' }}>
+                      <div onClick={(e) => e.stopPropagation()} style={{ marginTop: '4px', position: 'relative' }}>
                         <button
                           type="button"
                           onClick={() => setExpandedComboId(isComboOpen ? null : p.id)}
@@ -1054,15 +1069,19 @@ export default function AdminPOSPage() {
                         {isComboOpen && (
                           <div
                             style={{
-                              marginTop: '4px',
-                              padding: '6px 8px',
-                              borderRadius: '8px',
+                              position: 'absolute',
+                              top: 'calc(100% + 4px)',
+                              left: 0,
+                              right: 0,
+                              zIndex: 70,
+                              padding: '8px 9px',
+                              borderRadius: '10px',
                               background: '#FFFFFF',
-                              border: '1px solid #EAECF0',
-                              boxShadow: '0 4px 12px rgba(16,24,40,0.06)',
+                              border: '1.5px solid #5B2333',
+                              boxShadow: '0 12px 28px rgba(16,24,40,0.18)',
                               display: 'flex',
                               flexDirection: 'column',
-                              gap: '3px',
+                              gap: '5px',
                               fontSize: '10.5px',
                               color: '#344054',
                               fontWeight: 600,
@@ -1075,6 +1094,70 @@ export default function AdminPOSPage() {
                                 <span>{cItem}</span>
                               </div>
                             ))}
+
+                            {comboItems.some((x) => /mojito/i.test(x)) && (
+                              <div style={{ borderTop: '1px dashed #EAECF0', paddingTop: '5px', marginTop: '2px' }}>
+                                <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#5B2333', marginBottom: '4px' }}>
+                                  🍹 Select Mojito to Add:
+                                </div>
+                                <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                                  {['Classic Mint', 'Blue Lagoon', 'Strawberry'].map((mj) => (
+                                    <button
+                                      key={mj}
+                                      type="button"
+                                      onClick={() => {
+                                        addToCart(p, { name: `Mojito: ${mj}`, price: 0 })
+                                        setExpandedComboId(null)
+                                      }}
+                                      style={{
+                                        padding: '3px 7px',
+                                        borderRadius: '999px',
+                                        border: '1px solid #5B2333',
+                                        background: '#FBF3F5',
+                                        color: '#5B2333',
+                                        fontSize: '10px',
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                      }}
+                                    >
+                                      + {mj}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {comboItems.some((x) => /thickshake/i.test(x)) && (
+                              <div style={{ borderTop: '1px dashed #EAECF0', paddingTop: '5px', marginTop: '2px' }}>
+                                <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#5B2333', marginBottom: '4px' }}>
+                                  🥤 Select Thickshake to Add:
+                                </div>
+                                <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                                  {['Lotus Biscoff', 'Cold Milo', 'Chocolate'].map((ts) => (
+                                    <button
+                                      key={ts}
+                                      type="button"
+                                      onClick={() => {
+                                        addToCart(p, { name: `Thickshake: ${ts}`, price: 0 })
+                                        setExpandedComboId(null)
+                                      }}
+                                      style={{
+                                        padding: '3px 7px',
+                                        borderRadius: '999px',
+                                        border: '1px solid #5B2333',
+                                        background: '#FBF3F5',
+                                        color: '#5B2333',
+                                        fontSize: '10px',
+                                        fontWeight: 800,
+                                        cursor: 'pointer',
+                                      }}
+                                    >
+                                      + {ts}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -1151,6 +1234,23 @@ export default function AdminPOSPage() {
                     type="button"
                     onClick={() => {
                       setOrderType(t.value)
+                      const nextItemType = t.value === 'PICKUP' ? 'PICKUP' : t.value === 'DELIVERY' ? 'DELIVERY' : 'DINE_IN'
+                      setCartItems((prev) => {
+                        const merged = []
+                        for (const item of prev) {
+                          const nextKey = `${item.id}__${nextItemType}`
+                          const existingIdx = merged.findIndex((m) => m.cartKey === nextKey)
+                          if (existingIdx >= 0) {
+                            merged[existingIdx] = {
+                              ...merged[existingIdx],
+                              quantity: merged[existingIdx].quantity + item.quantity,
+                            }
+                          } else {
+                            merged.push({ ...item, cartKey: nextKey, itemOrderType: nextItemType })
+                          }
+                        }
+                        return merged
+                      })
                       if (t.value === 'DINE_IN') {
                         if (!tableNo || tableNo.startsWith('Token')) setTableNo(diningTables[0]?.name || 'Table 1')
                       } else if (t.value === 'PICKUP') {
@@ -2269,11 +2369,16 @@ export default function AdminPOSPage() {
                     : 'all'
                   if (completedData.holdBill && orderId) {
                     markKotPrinted(orderId)
+                    saveKotPrintedItems(
+                      orderId,
+                      completedData.currentCartSnapshot || completedData.order?.items || []
+                    )
                   }
+                  const deltaKot = completedData.holdBill ? completedData.kotItemsOverride : null
                   if (isPrinterConnected()) {
                     try {
                       const invData = await apiRequest(`/orders/invoice/${invNo}`)
-                      await printInvoiceDirect(invData, { printMode: mode })
+                      await printInvoiceDirect(invData, { printMode: mode, kotItemsOverride: deltaKot })
                       if (!completedData.holdBill) {
                         setCompletedData(null)
                       }
@@ -2282,6 +2387,7 @@ export default function AdminPOSPage() {
                       // fallback to modal print
                     }
                   }
+                  setKotItemsOverride(deltaKot || null)
                   setInvoicePrintMode(mode)
                   setAutoPrintInvoice(true)
                   setActiveInvoiceNumber(invNo)
@@ -2855,10 +2961,12 @@ export default function AdminPOSPage() {
           invoiceNumber={activeInvoiceNumber}
           autoPrint={autoPrintInvoice}
           printMode={invoicePrintMode}
+          kotItemsOverride={kotItemsOverride}
           onClose={() => {
             setActiveInvoiceNumber(null)
             setAutoPrintInvoice(false)
             setInvoicePrintMode('all')
+            setKotItemsOverride(null)
           }}
         />
       )}

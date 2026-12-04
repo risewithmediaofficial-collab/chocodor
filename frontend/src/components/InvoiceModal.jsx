@@ -7,7 +7,7 @@ import { downloadInvoicePdf } from '../utils/pdfExport'
 import ThermalPrinterModal from './ThermalPrinterModal'
 import logoImg from '../assets/logo.jpg'
 
-export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrint = false, printMode = 'all', customerView = false }) {
+export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrint = false, printMode = 'all', customerView = false, kotItemsOverride = null }) {
   useBodyScrollLock(true)
   const [invoiceData, setInvoiceData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -55,7 +55,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
   const handlePrint = async () => {
     if (isPrinterConnected() && invoiceData?.invoice) {
       try {
-        await printInvoiceDirect(invoiceData, { printMode })
+        await printInvoiceDirect(invoiceData, { printMode, kotItemsOverride })
         return
       } catch (err) {
         console.warn('Direct USB print failed, falling back to browser print:', err)
@@ -69,7 +69,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
     const timer = setTimeout(async () => {
       if (isPrinterConnected()) {
         try {
-          await printInvoiceDirect(invoiceData, { printMode })
+          await printInvoiceDirect(invoiceData, { printMode, kotItemsOverride })
           onClose()
           return
         } catch (err) {
@@ -227,22 +227,32 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
           </tr>
         </thead>
         <tbody>
-          {invoice.items?.map((item, itemIdx) => (
-            <tr key={itemIdx} style={{ verticalAlign: 'top' }}>
-              <td style={{ padding: '2px 4px 1px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                <span style={{ fontWeight: 700, color: '#000' }}>{item.product_name_snapshot || item.name}</span>
-              </td>
-              <td style={{ padding: '2px 0 1px', textAlign: 'center', fontWeight: 700, color: '#000' }}>
-                {item.quantity}
-              </td>
-              <td style={{ padding: '2px 0 1px', textAlign: 'right', color: '#000' }}>
-                {Number(item.unit_price_snapshot || item.price || 0).toFixed(0)}
-              </td>
-              <td style={{ padding: '2px 0 1px', textAlign: 'right', fontWeight: 800, color: '#000' }}>
-                {Number((item.unit_price_snapshot || item.price || 0) * item.quantity).toFixed(2)}
-              </td>
-            </tr>
-          ))}
+          {invoice.items?.map((item, itemIdx) => {
+            const addonsList = Array.isArray(item.addons_snapshot) ? item.addons_snapshot : []
+            return (
+              <tr key={itemIdx} style={{ verticalAlign: 'top' }}>
+                <td style={{ padding: '2px 4px 1px 0', overflow: 'hidden' }}>
+                  <div style={{ fontWeight: 700, color: '#000', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {item.product_name_snapshot || item.name}
+                  </div>
+                  {addonsList.map((ad, adIdx) => (
+                    <div key={adIdx} style={{ fontSize: '9px', color: '#333', fontWeight: 700, paddingLeft: '6px' }}>
+                      + {ad.name || ad}{Number(ad.price || 0) > 0 ? ` (+₹${Number(ad.price).toFixed(0)})` : ''}
+                    </div>
+                  ))}
+                </td>
+                <td style={{ padding: '2px 0 1px', textAlign: 'center', fontWeight: 700, color: '#000' }}>
+                  {item.quantity}
+                </td>
+                <td style={{ padding: '2px 0 1px', textAlign: 'right', color: '#000' }}>
+                  {Number(item.unit_price_snapshot || item.price || 0).toFixed(0)}
+                </td>
+                <td style={{ padding: '2px 0 1px', textAlign: 'right', fontWeight: 800, color: '#000' }}>
+                  {Number((item.unit_price_snapshot || item.price || 0) * item.quantity).toFixed(2)}
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
 
@@ -483,7 +493,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
               <div className="thermal-ticket" style={{ width: '100%' }}>
                 <div style={{ textAlign: 'center', marginBottom: '6px' }}>
                   <div style={{ fontWeight: 900, fontSize: '14px', letterSpacing: '0.05em', color: '#000' }}>
-                    KITCHEN ORDER (KOT)
+                    {Array.isArray(kotItemsOverride) && kotItemsOverride.length > 0 ? 'ADD-ON KOT (NEW)' : 'KITCHEN ORDER (KOT)'}
                   </div>
                   <div style={{ fontWeight: 900, fontSize: '13px', marginTop: '2px', border: '1px solid #000', padding: '3px 6px', display: 'inline-block', color: '#000' }}>
                     {tableOrTokenLabel ? `${tableOrTokenLabel} • ${orderTypeLabel}` : orderTypeLabel}
@@ -517,7 +527,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
                     </tr>
                   </thead>
                   <tbody>
-                    {invoice.items?.map((item, kIdx) => {
+                    {(Array.isArray(kotItemsOverride) && kotItemsOverride.length > 0 ? kotItemsOverride : invoice.items)?.map((item, kIdx) => {
                       const addonsText = Array.isArray(item.addons_snapshot) && item.addons_snapshot.length > 0
                         ? item.addons_snapshot.map((a) => a.name || a).filter(Boolean).join(', ')
                         : ''

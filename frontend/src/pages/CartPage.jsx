@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
 import { useAuth } from '../context/AuthContext'
 import { formatPrice } from '../data/content'
+import OrderUpsellStrip from '../components/OrderUpsellStrip'
 
 export default function CartPage() {
   const { items, updateQuantity, removeFromCart, quote, appliedRewardCode, setAppliedRewardCode, orderType, setOrderType, quoteLoading } = useCart()
@@ -103,6 +104,8 @@ export default function CartPage() {
                   </div>
                 ))}
               </div>
+
+              <OrderUpsellStrip />
             </div>
 
             {/* Right: Order Summary */}

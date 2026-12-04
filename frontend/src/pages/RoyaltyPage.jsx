@@ -6,13 +6,20 @@ import { formatPrice } from '../data/content'
 import { useMouseTilt } from '../hooks/useMouseTilt'
 import RoyaltyPreview from '../components/home/RoyaltyPreview'
 import RoyaltySteps from '../components/home/RoyaltySteps'
+import { downloadLoyaltyCardPdf } from '../utils/pdfExport'
+
+const PUBLIC_REWARD_TIERS = [
+  { id: 'rew-1', name: '₹50 OFF Your Order', description: 'Enjoy a flat ₹50 discount on any delicious order.', pointsRequired: 500, minOrderValue: 199 },
+  { id: 'rew-2', name: '₹100 OFF Luxury Treat', description: 'Get ₹100 OFF your order above ₹349.', pointsRequired: 900, minOrderValue: 349 },
+  { id: 'rew-3', name: '₹200 OFF Grand Indulgence', description: 'Unlock ₹200 OFF on party platters & combos above ₹599.', pointsRequired: 1600, minOrderValue: 599 },
+]
 
 export default function RoyaltyPage() {
   const { customer, royalty, openLogin, openRegister, refreshProfile } = useAuth()
   const { ref: cardRef, handleMove, handleLeave } = useMouseTilt(8)
 
   const [cardData, setCardData] = useState(null)
-  const [rewardsData, setRewardsData] = useState({ rewards: [], myRedemptions: [] })
+  const [rewardsData, setRewardsData] = useState({ rewards: PUBLIC_REWARD_TIERS, myRedemptions: [] })
   const [transactions, setTransactions] = useState([])
   const [loading, setLoading] = useState(false)
   const [actionMsg, setActionMsg] = useState('')
@@ -122,19 +129,24 @@ export default function RoyaltyPage() {
               </div>
             </div>
 
-          </div>
-        ) : (
-          <div style={{ marginBottom: '60px' }}>
-            <RoyaltyPreview />
-            <div style={{ textAlign: 'center', marginTop: '24px' }}>
-              <button type="button" className="btn btn--gold" onClick={openRegister}>
-                Join Loyalty Club (Free) →
+            <div style={{ marginTop: '-12px' }}>
+              <button
+                type="button"
+                className="btn btn--gold"
+                style={{ padding: '12px 24px', fontSize: '13.5px', fontWeight: 800 }}
+                onClick={() => downloadLoyaltyCardPdf({ customer, royalty, cardData })}
+              >
+                ⬇️ Download Loyalty Card (PDF)
               </button>
             </div>
           </div>
+        ) : (
+          <div style={{ marginBottom: '40px' }}>
+            <RoyaltyPreview />
+          </div>
         )}
 
-        <RoyaltySteps />
+        {customer && <RoyaltySteps />}
 
         {/* Rewards Section */}
         <div style={{ marginTop: '80px' }}>
@@ -190,7 +202,7 @@ export default function RoyaltyPage() {
               <h2 className="section-title">Your Points History</h2>
             </header>
 
-            <div style={{ background: '#FFFFFF', borderRadius: '20px', overflow: 'hidden', border: '1px solid rgba(61,37,30,0.1)' }}>
+            <div style={{ background: '#FFFFFF', borderRadius: '20px', overflowX: 'auto', border: '1px solid rgba(61,37,30,0.1)' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
                 <thead>
                   <tr style={{ background: '#FAF6F0', borderBottom: '1px solid rgba(61,37,30,0.08)' }}>

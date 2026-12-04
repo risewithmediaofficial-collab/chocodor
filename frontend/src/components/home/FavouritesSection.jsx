@@ -30,10 +30,7 @@ export default function FavouritesSection() {
         <StaggerContainer className="favourites__grid">
           {favouriteProducts.map((product) => (
             <StaggerItem key={product.id}>
-              <article
-                className="fav-card fav-card--clickable"
-                onClick={() => navigate(`/product/${product.id}`)}
-              >
+              <article className="fav-card">
                 {product.badge && (
                   <span className="fav-card__badge">{product.badge}</span>
                 )}

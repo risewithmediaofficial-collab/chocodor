@@ -4,6 +4,7 @@ import { useCart } from '../context/CartContext'
 import { useAuth } from '../context/AuthContext'
 import { apiRequest } from '../api/client'
 import { formatPrice } from '../data/content'
+import OrderUpsellStrip from '../components/OrderUpsellStrip'
 
 export default function CheckoutPage() {
   const { items, quote, orderType, setOrderType, appliedRewardCode, clearCart } = useCart()
@@ -488,6 +489,8 @@ export default function CheckoutPage() {
                 style={{ borderRadius: '14px', resize: 'none' }}
               />
             </div>
+
+            <OrderUpsellStrip />
           </div>
 
           {/* Right Summary */}

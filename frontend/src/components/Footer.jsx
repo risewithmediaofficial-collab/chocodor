@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { footerLinks, brand } from '../data/content'
+import { brand, footerLinks } from '../data/content'
 import logoImg from '../assets/logo.jpg'
 
 export default function Footer() {
@@ -14,31 +14,18 @@ export default function Footer() {
             </Link>
           </div>
 
-          <nav className="footer__col" aria-label="Shop">
-            <span className="footer__col-title">Shop</span>
-            {footerLinks.shop.map((link) => (
-              <Link key={link.label} to={link.to}>
-                {link.label}
-              </Link>
-            ))}
+          <nav className="footer__col" aria-label="Quick Links">
+            <span className="footer__col-title">Quick Links</span>
+            <Link to="/">Home</Link>
+            <Link to="/menu">Menu</Link>
+            <Link to="/royalty">Rewards &amp; Redeem</Link>
           </nav>
 
-          <nav className="footer__col" aria-label="Loyalty">
-            <span className="footer__col-title">Loyalty</span>
-            {footerLinks.royalty.map((link) => (
-              <Link key={link.label} to={link.to}>
-                {link.label}
-              </Link>
-            ))}
-          </nav>
-
-          <nav className="footer__col" aria-label="Help">
-            <span className="footer__col-title">Help</span>
-            {footerLinks.help.map((link) => (
-              <Link key={link.label} to={link.to}>
-                {link.label}
-              </Link>
-            ))}
+          <nav className="footer__col" aria-label="Account">
+            <span className="footer__col-title">Account</span>
+            <Link to="/account">My Loyalty Card</Link>
+            <Link to="/account?tab=rewards">Redeem Points</Link>
+            <Link to="/order-tracking">Track Order</Link>
           </nav>
 
           <nav className="footer__col footer__col--boutique" aria-label="Visit Boutique">
@@ -47,7 +34,7 @@ export default function Footer() {
               Royakottai flyover, near SBI Bank, Londenpet, Krishnagiri, Bayanapalli, Tamil Nadu 635001
             </p>
             <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--gold)', fontWeight: 700 }}>
-              📞 +91 94880 54036
+              📞 +91 7200121907
             </p>
             {footerLinks.follow.map((link) => (
               <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer">

@@ -355,6 +355,143 @@ export async function seedDefaultData() {
     { $set: { is_available: 0, updated_at: now } }
   )
 
+  // Restore original category sort_order & set ₹5 parcel extra on all products
+  const originalCategoryOrder = [
+    ['Lalban', 1],
+    ['Waffles', 2],
+    ['Mini Pancakes', 3],
+    ['Brownies', 4],
+    ['Bomboloni', 5],
+    ['Cakes', 6],
+    ['Cheese Cake', 7],
+    ['Tiramisu', 8],
+    ['Buns', 9],
+    ['Tresleches', 10],
+    ['Croissant', 11],
+    ['Fried Chicken', 12],
+    ['Chicken Burger', 13],
+    ['Chicken Loaded Fries', 14],
+    ['Sides', 15],
+    ['Thickshakes', 16],
+    ['Mojitos', 17],
+    ['Combo Offers', 18],
+    ['London Strawberry', 19],
+  ]
+  for (const [catName, order] of originalCategoryOrder) {
+    await Category.updateMany(
+      { name: { $regex: `^${catName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } },
+      { $set: { sort_order: order } }
+    )
+  }
+  await Product.updateMany({}, { $set: { takeaway_extra_cost: 5, updated_at: now } })
+
+  // Enforce exact item sort_order inside each category matching the 4 official menu pages
+  const exactItemOrder = [
+    // Lalban
+    ['p-1', 'Pistachio Salankatia', 1],
+    ['p-3', 'Nutella Salankatia', 2],
+    ['p-2', 'Lotus Biscoff Salankatia', 3],
+    ['p-7', 'Pistachio Nutella Lotus Salankatia', 4],
+    ['p-73', 'Kinder Bueno Salankatia', 5],
+    ['p-74', 'Kabsa', 6],
+    // Waffles
+    ['p-8', 'Triple Chocolate Waffle', 1],
+    ['p-10', 'Oreo Waffle', 2],
+    ['p-11', 'Kitkat Waffle', 3],
+    ['p-14', 'Death By Chocolate Waffle', 4],
+    ['p-13', 'Butterscotch Waffle', 5],
+    ['p-12', 'Nutty Nutella Waffle', 6],
+    ['p-15', 'White Choco Pistachio Waffle', 7],
+    ['p-16', 'Kinder Joy Waffle', 8],
+    ['p-17', 'Kiki & Oreo Cream Waffle', 9],
+    ['p-9', 'Lotus Biscoff Waffle', 10],
+    // Mini Pancakes
+    ['p-18', 'Triple Chocolate Pancake', 1],
+    ['p-52', 'OreO Cookie Pancake', 2],
+    ['p-20', 'Kitkat Pancake', 3],
+    ['p-21', 'Nutty Nutella Pancake', 4],
+    ['p-23', 'Pistachio Nutella Pancake', 5],
+    ['p-19', 'Lotus Biscoff Pancake', 6],
+    // Brownies
+    ['p-27', 'Triple Chocolate Brownie', 1],
+    ['p-26', 'Nuts Brownie', 2],
+    ['p-28', 'KitKat Brownie', 3],
+    ['p-29', 'OreO Brownie', 4],
+    ['p-30', 'Biscoff d.Choco Brownie', 5],
+    ['p-31', 'Kinder Joy Bowl', 6],
+    ['p-32', 'ChocoTub Treat', 7],
+    ['p-75', 'Regular Tub (Brownie Tub)', 8],
+    ['p-76', 'Loaded Tub (Brownie Tub)', 9],
+    // Bomboloni
+    ['p-33', 'Choco Bomboloni', 1],
+    ['p-34', 'Nutella Bomboloni', 2],
+    ['p-35', 'Biscoff Bomboloni', 3],
+    // Cakes
+    ['p-47', 'Cloud Cake', 1],
+    ['p-37', 'Matilda Cake', 2],
+    // Cheese Cake
+    ['p-38', 'Burnt Basque Cheesecake', 1],
+    ['p-48', 'Lotus Biscoff Cheesecake', 2],
+    ['p-49', 'Chocolate Cheesecake', 3],
+    ['p-50', 'Nutella Cheesecake', 4],
+    ['p-51', 'Blueberry Cheesecake', 5],
+    // Tiramisu
+    ['p-39', 'OG Tiramisu', 1],
+    ['p-46', 'Blueberry Tiramisu', 2],
+    // Buns
+    ['p-40', 'Korean Cheese Bun', 1],
+    // Tresleches
+    ['p-42', 'Classic Tres Leches', 1],
+    ['p-43', 'Rose Tres Leches', 2],
+    ['p-41', 'Pistachio Tres Leches', 3],
+    // Croissant
+    ['p-44', 'Pistachio Croissant', 1],
+    ['p-45', 'Triple Chocolate Croissant', 2],
+    // Fried Chicken
+    ['p-53', 'Boneless Fried Chicken (100g)', 1],
+    ['p-54', 'Boneless Fried Chicken (250g)', 2],
+    // Chicken Burger
+    ['p-55', 'Classic Crispy Chicken Burger', 1],
+    ['p-56', 'Double Chicken Burger (No Bun)', 2],
+    // Chicken Loaded Fries
+    ['p-57', 'Chicken Loaded Fries', 1],
+    // Sides
+    ['p-58', 'French Fries', 1],
+    ['p-59', 'Peri Peri Fries', 2],
+    // Thickshakes
+    ['p-60', 'Lotus Biscoff Thickshake (480ml)', 1],
+    ['p-61', 'Cold Milo Thickshake (480ml)', 2],
+    ['p-62', 'Chocolate Thickshake (480ml)', 3],
+    // Mojitos
+    ['p-63', 'Classic Mint Mojito', 1],
+    ['p-64', 'Blue Lagoon Mojito', 2],
+    ['p-65', 'Strawberry Mojito', 3],
+    // Combo Offers
+    ['p-66', '1. Snack Combo', 1],
+    ['p-67', '2. Fries Combo', 2],
+    ['p-68', '3. Best Seller Combo', 3],
+    ['p-69', '4. Burger Feast', 4],
+    ['p-70', '5. Share Combo', 5],
+    ['p-71', '6. Choco Special Combo', 6],
+    ['p-72', 'Launch Offer: French Fries (with Burger)', 7],
+    // London Strawberry
+    ['p-77', 'London Strawberry (Regular)', 1],
+    ['p-78', 'London Strawberry (Loaded)', 2],
+  ]
+  await Promise.all(
+    exactItemOrder.map(([id, name, sortOrder]) =>
+      Product.updateMany(
+        {
+          $or: [
+            { id },
+            { name: { $regex: `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } },
+          ],
+        },
+        { $set: { sort_order: sortOrder, updated_at: now } }
+      )
+    )
+  )
+
   // Ensure all 10 Waffles & 6 Mini Pancakes from official menu are present and active
   const catWaffles = await findOrCreateCat({ id: 'cat-2', slug: 'waffles', name: 'Waffles', color: '#F0C14B', sort_order: 2 })
   const waffleSync = [
