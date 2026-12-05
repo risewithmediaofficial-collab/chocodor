@@ -2845,7 +2845,19 @@ body.modal-open {
 }
 
 .admin-main--pos {
-  padding: 14px 18px;
+  padding: 10px 14px;
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.admin-main--pos > div {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 /* Admin Dashboard Stats Grid */
@@ -3252,22 +3264,27 @@ body.modal-open {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(380px, 36vw, 450px);
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
+  flex: 1 1 0%;
+  min-height: 0;
+  height: 100%;
   width: 100%;
   max-width: 100%;
+  overflow: hidden;
 }
 
 .pos-catalog-panel {
   background: #FFFFFF;
   border: 1px solid #EAECF0;
   border-radius: 16px;
-  padding: 14px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  height: calc(100dvh - 84px);
-  max-height: calc(100dvh - 84px);
+  min-height: 0;
+  height: 100%;
+  max-height: 100%;
   overflow: hidden;
 }
 
@@ -3328,6 +3345,8 @@ body.modal-open {
 .pos-product-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
   gap: 12px;
   flex: 1 1 0%;
   min-height: 0;
@@ -3457,10 +3476,10 @@ body.modal-open {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  position: sticky;
-  top: 68px;
-  height: calc(100dvh - 82px);
-  max-height: calc(100dvh - 82px);
+  position: static;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -3495,9 +3514,10 @@ body.modal-open {
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
   padding-right: 2px;
 }
 
@@ -4411,9 +4431,16 @@ body.modal-open {
     flex-shrink: 0;
   }
 
-  /* POS Billing Page - Mobile & Tablet Responsive */
+  /* POS Billing Page - Mobile Responsive */
   .admin-main--pos {
     padding: 12px 12px 86px !important;
+    overflow-y: auto !important;
+    display: block;
+  }
+
+  .admin-main--pos > div {
+    display: block;
+    overflow: visible;
   }
 
   .pos-topbar {
@@ -5294,6 +5321,8 @@ body:has(.cart-drawer-overlay, .pos-pay-overlay, .pos-cart-panel--open) .pos-pro
 
 .pos-product-grid--no-img {
   grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
   gap: 10px;
   flex: 1 1 0%;
   min-height: 0;
