@@ -44,11 +44,36 @@ export function AuthProvider({ children }) {
       method: 'POST',
       body: { emailOrMobile, password },
     })
+    if (res.requiresPasswordChange) {
+      return res
+    }
     localStorage.setItem('chocodor_cust_token', res.token)
     setCustomer(res.customer)
     setRoyalty(res.royalty)
     setAuthModalOpen(false)
     
+    if (typeof pendingAction === 'function') {
+      try {
+        pendingAction(res.customer)
+      } catch (e) {
+        console.error('Pending action execution failed:', e)
+      }
+      setPendingAction(null)
+    }
+    setAuthReason('')
+    return res
+  }
+
+  const completeFirstLoginPasswordChange = async ({ tempToken, currentPassword, newPassword }) => {
+    const res = await apiRequest('/auth/change-password', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tempToken}` },
+      body: { currentPassword, newPassword },
+    })
+    localStorage.setItem('chocodor_cust_token', res.token)
+    setCustomer(res.customer)
+    setRoyalty(res.royalty)
+    setAuthModalOpen(false)
     if (typeof pendingAction === 'function') {
       try {
         pendingAction(res.customer)
@@ -118,6 +143,7 @@ export function AuthProvider({ children }) {
         royalty,
         loading,
         login,
+        completeFirstLoginPasswordChange,
         register,
         logout,
         refreshProfile,

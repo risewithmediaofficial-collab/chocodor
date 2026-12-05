@@ -1,25 +1,25 @@
 /* ─── Choco D'or — Premium Editorial Confectionery Design System ─── */
 
 :root {
-  /* Brand Palette */
-  --cream: #FAF6F0;
-  --cream-alt: #F3ECE2;
+  /* Brand Palette — Burgundy & White with Black/White Ink */
+  --cream: #FFFFFF;
+  --cream-alt: #F8F9FA;
   --cream-card: #FFFFFF;
-  --cocoa: #3D251E;
-  --cocoa-dark: #2B1712;
-  --cocoa-panel: #341C15;
-  --gold: #F0C14B;
-  --gold-hover: #E5B438;
-  --gold-soft: #F9E7B9;
-  --caramel: #B97842;
-  --beige: #E8D5BD;
-  --lavender-pill: #C9B8D9;
-  --sky-pill: #A8C4D9;
-  --amber-pill: #F0C14B;
-  --peach-pill: #E8A060;
-  --banner-bg: #4A2835;
+  --cocoa: #101828;
+  --cocoa-dark: #101828;
+  --cocoa-panel: #5B2333;
+  --gold: #5B2333;
+  --gold-hover: #471A27;
+  --gold-soft: #FBF3F5;
+  --caramel: #5B2333;
+  --beige: #EAECF0;
+  --lavender-pill: #FBF3F5;
+  --sky-pill: #F3F4F6;
+  --amber-pill: #5B2333;
+  --peach-pill: #5B2333;
+  --banner-bg: #5B2333;
   --white: #ffffff;
-  --text-muted: rgba(61, 37, 30, 0.7);
+  --text-muted: #475467;
 
   /* Typography */
   --font-display: 'Outfit', 'Fraunces', Georgia, serif;
@@ -242,14 +242,15 @@ button {
 }
 
 .btn--gold {
-  background: var(--gold);
-  color: var(--cocoa-dark);
-  box-shadow: var(--shadow-gold);
+  background: #5B2333;
+  color: #FFFFFF;
+  box-shadow: 0 8px 22px rgba(91, 35, 51, 0.24);
 }
 
 .btn--gold:hover {
-  background: var(--gold-hover);
-  box-shadow: 0 12px 30px rgba(240, 193, 75, 0.45);
+  background: #471A27;
+  color: #FFFFFF;
+  box-shadow: 0 12px 28px rgba(91, 35, 51, 0.32);
 }
 
 .btn--outline {
@@ -6201,4 +6202,206 @@ body:has(.cart-drawer-overlay, .pos-pay-overlay, .pos-cart-panel--open) .pos-pro
   .page--menu {
     padding: 8px 0 0 !important;
   }
+}
+
+/* ─── Customer Store: Unified Burgundy & White Theme + Order-Wise Card Alignment ─── */
+body {
+  background: #FFFFFF;
+  color: #101828;
+}
+
+.top-banner {
+  background: #5B2333 !important;
+  color: #FFFFFF !important;
+}
+
+.navbar {
+  background: #FFFFFF !important;
+  border-bottom: 1px solid #EAECF0;
+}
+
+.navbar__link {
+  color: #101828;
+}
+
+.navbar__link--active,
+.navbar__link:hover {
+  color: #5B2333;
+}
+
+.navbar__rewards-pill {
+  background: #5B2333 !important;
+  color: #FFFFFF !important;
+}
+
+.bk-rewards-strip {
+  background: #5B2333 !important;
+  color: #FFFFFF !important;
+}
+
+.bk-rewards-strip__btn {
+  background: #FFFFFF !important;
+  color: #5B2333 !important;
+}
+
+.bk-hero {
+  background: #FFFFFF !important;
+}
+
+.bk-hero__badge {
+  background: #5B2333 !important;
+  color: #FFFFFF !important;
+}
+
+.bk-hero__title {
+  color: #101828 !important;
+}
+
+.bk-hero__desc {
+  color: #475467 !important;
+}
+
+.bk-btn--primary {
+  background: #5B2333 !important;
+  color: #FFFFFF !important;
+  border-color: #5B2333 !important;
+}
+
+.bk-btn--primary:hover {
+  background: #471A27 !important;
+}
+
+.bk-btn--secondary {
+  background: #FFFFFF !important;
+  color: #5B2333 !important;
+  border: 1.5px solid #5B2333 !important;
+}
+
+.bk-section {
+  background: #FFFFFF !important;
+}
+
+.bk-section--alt {
+  background: #F8F9FA !important;
+}
+
+.bk-section__eyebrow {
+  color: #5B2333 !important;
+}
+
+.bk-section__title {
+  color: #101828 !important;
+}
+
+.bk-section__link {
+  color: #5B2333 !important;
+}
+
+.bk-card-grid,
+.signatures__grid,
+.favourites__grid,
+.menu-products-grid {
+  align-items: stretch;
+}
+
+.bk-prod-card,
+.fav-card,
+.menu-product-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #FFFFFF !important;
+  border: 1px solid #EAECF0 !important;
+}
+
+.bk-prod-card__body,
+.fav-card__body,
+.menu-product-card__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.bk-prod-card__foot,
+.fav-card__add-btn,
+.menu-product-card__add {
+  margin-top: auto;
+}
+
+.bk-prod-card__badge,
+.fav-card__badge {
+  background: #5B2333 !important;
+  color: #FFFFFF !important;
+}
+
+.bk-prod-card__name,
+.fav-card__name,
+.menu-product-card__name {
+  color: #101828 !important;
+}
+
+.bk-prod-card__price,
+.fav-card__price,
+.menu-product-card__price {
+  color: #5B2333 !important;
+}
+
+.bk-prod-card__add,
+.fav-card__add-btn,
+.menu-product-card__add {
+  background: #5B2333 !important;
+  color: #FFFFFF !important;
+}
+
+.bk-prod-card__add:hover,
+.fav-card__add-btn:hover,
+.menu-product-card__add:hover {
+  background: #471A27 !important;
+}
+
+.account-tab--active {
+  background: #5B2333 !important;
+  color: #FFFFFF !important;
+}
+
+.royalty-card {
+  background: linear-gradient(135deg, #5B2333 0%, #3A131F 100%) !important;
+  color: #FFFFFF !important;
+}
+
+.royalty-card__label,
+.royalty-card__holder,
+.royalty-card__pts,
+.royalty-card__number {
+  color: #FFFFFF !important;
+}
+
+.footer {
+  background: #5B2333 !important;
+  color: #FFFFFF !important;
+}
+
+.footer a,
+.footer p,
+.footer span,
+.footer h4 {
+  color: #FFFFFF !important;
+}
+
+.bk-bottom-bar {
+  background: #FFFFFF !important;
+  border-top: 1px solid #EAECF0 !important;
+}
+
+.bk-bottom-bar__item {
+  color: #475467 !important;
+}
+
+.bk-bottom-bar__item--active {
+  color: #5B2333 !important;
+}
+
+.bk-bottom-bar__badge {
+  background: #5B2333 !important;
+  color: #FFFFFF !important;
 }

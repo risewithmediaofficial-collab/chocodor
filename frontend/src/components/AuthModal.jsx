@@ -5,13 +5,16 @@ import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import logoImg from '../assets/logo.jpg'
 
 export default function AuthModal() {
-  const { authModalOpen, authMode, setAuthMode, authReason, closeAuthModal, login, register } = useAuth()
+  const { authModalOpen, authMode, setAuthMode, authReason, closeAuthModal, login, completeFirstLoginPasswordChange, register } = useAuth()
   useBodyScrollLock(authModalOpen)
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [mobile, setMobile] = useState('')
   const [password, setPassword] = useState('')
+  const [firstLoginChallenge, setFirstLoginChallenge] = useState(null) // { tempToken, currentPassword, customer }
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmNewPassword, setConfirmNewPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -23,8 +26,33 @@ export default function AuthModal() {
     setLoading(true)
 
     try {
-      if (authMode === 'login') {
-        await login(mobile || email, password)
+      if (firstLoginChallenge) {
+        if (newPassword.length < 6) {
+          throw new Error('New password must be at least 6 characters long')
+        }
+        if (newPassword !== confirmNewPassword) {
+          throw new Error('New passwords do not match')
+        }
+        if (newPassword === firstLoginChallenge.currentPassword) {
+          throw new Error('Please choose a new password different from your mobile number')
+        }
+        await completeFirstLoginPasswordChange({
+          tempToken: firstLoginChallenge.tempToken,
+          currentPassword: firstLoginChallenge.currentPassword,
+          newPassword,
+        })
+        setFirstLoginChallenge(null)
+        setNewPassword('')
+        setConfirmNewPassword('')
+      } else if (authMode === 'login') {
+        const res = await login(mobile || email, password)
+        if (res?.requiresPasswordChange) {
+          setFirstLoginChallenge({
+            tempToken: res.tempToken,
+            currentPassword: password,
+            customer: res.customer,
+          })
+        }
       } else {
         await register({ name, email, mobile, password })
       }
@@ -89,29 +117,37 @@ export default function AuthModal() {
               </button>
             </div>
 
-            {/* Mode Switcher Tabs */}
-            <div className="auth-modal__tabs" style={{ marginBottom: '12px' }}>
-              <button
-                type="button"
-                className={`auth-modal__tab ${authMode === 'register' ? 'auth-modal__tab--active' : ''}`}
-                onClick={() => {
-                  setError('')
-                  setAuthMode('register')
-                }}
-              >
-                ✨ Create Account
-              </button>
-              <button
-                type="button"
-                className={`auth-modal__tab ${authMode === 'login' ? 'auth-modal__tab--active' : ''}`}
-                onClick={() => {
-                  setError('')
-                  setAuthMode('login')
-                }}
-              >
-                🔑 Sign In
-              </button>
-            </div>
+            {/* Mode Switcher Tabs (hidden during forced first-time password change) */}
+            {!firstLoginChallenge && (
+              <div className="auth-modal__tabs" style={{ marginBottom: '12px' }}>
+                <button
+                  type="button"
+                  className={`auth-modal__tab ${authMode === 'register' ? 'auth-modal__tab--active' : ''}`}
+                  onClick={() => {
+                    setError('')
+                    setAuthMode('register')
+                  }}
+                >
+                  ✨ Create Account
+                </button>
+                <button
+                  type="button"
+                  className={`auth-modal__tab ${authMode === 'login' ? 'auth-modal__tab--active' : ''}`}
+                  onClick={() => {
+                    setError('')
+                    setAuthMode('login')
+                  }}
+                >
+                  🔑 Sign In
+                </button>
+              </div>
+            )}
+
+            {firstLoginChallenge && (
+              <div style={{ background: '#FBF3F5', border: '1px solid #E6C5CE', color: '#5B2333', padding: '10px 14px', borderRadius: '12px', fontSize: '12.5px', fontWeight: 700, marginBottom: '14px', lineHeight: 1.45 }}>
+                🔐 First-Time Walk-In Login ({firstLoginChallenge.customer?.name || firstLoginChallenge.customer?.mobile}): Please set a new password before accessing your account.
+              </div>
+            )}
 
             {error && (
               <div
@@ -132,69 +168,106 @@ export default function AuthModal() {
             )}
 
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {authMode === 'register' && (
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Rahul Sharma"
-                    className="form-input"
-                    style={{ background: '#FAF6F0' }}
-                  />
-                </div>
+              {firstLoginChallenge ? (
+                <>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      New Password * (Min 6 characters)
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Enter new password"
+                      className="form-input"
+                      style={{ background: '#FAF6F0' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Confirm New Password *
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={confirmNewPassword}
+                      onChange={(e) => setConfirmNewPassword(e.target.value)}
+                      placeholder="Re-enter new password"
+                      className="form-input"
+                      style={{ background: '#FAF6F0' }}
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  {authMode === 'register' && (
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                        Full Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="e.g. Rahul Sharma"
+                        className="form-input"
+                        style={{ background: '#FAF6F0' }}
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      {authMode === 'login' ? 'Email or Mobile Number *' : 'Email Address *'}
+                    </label>
+                    <input
+                      type={authMode === 'login' ? 'text' : 'email'}
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder={authMode === 'login' ? 'Email or registered mobile' : 'you@example.com'}
+                      className="form-input"
+                      style={{ background: '#FAF6F0' }}
+                    />
+                  </div>
+
+                  {authMode === 'register' && (
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                        Mobile Number * (For Delivery &amp; Points)
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        value={mobile}
+                        onChange={(e) => setMobile(e.target.value)}
+                        placeholder="e.g. 9876543210"
+                        className="form-input"
+                        style={{ background: '#FAF6F0' }}
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Password *
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="form-input"
+                      style={{ background: '#FAF6F0' }}
+                    />
+                  </div>
+                </>
               )}
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  {authMode === 'login' ? 'Email or Mobile Number *' : 'Email Address *'}
-                </label>
-                <input
-                  type={authMode === 'login' ? 'text' : 'email'}
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={authMode === 'login' ? 'Email or registered mobile' : 'you@example.com'}
-                  className="form-input"
-                  style={{ background: '#FAF6F0' }}
-                />
-              </div>
-
-              {authMode === 'register' && (
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    Mobile Number * (For Delivery &amp; Points)
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={mobile}
-                    onChange={(e) => setMobile(e.target.value)}
-                    placeholder="e.g. 9876543210"
-                    className="form-input"
-                    style={{ background: '#FAF6F0' }}
-                  />
-                </div>
-              )}
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Password *
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="form-input"
-                  style={{ background: '#FAF6F0' }}
-                />
-              </div>
 
               <button
                 type="submit"
@@ -204,6 +277,8 @@ export default function AuthModal() {
               >
                 {loading
                   ? 'Please wait...'
+                  : firstLoginChallenge
+                  ? 'Save New Password & Continue →'
                   : authMode === 'login'
                   ? 'Sign In →'
                   : 'Create My Account & Add to Cart →'}

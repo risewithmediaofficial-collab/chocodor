@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import logoImg from '../assets/logo.jpg'
 
 export default function AuthPage({ mode: initialMode = 'login' }) {
-  const { customer, login, register } = useAuth()
+  const { customer, login, completeFirstLoginPasswordChange, register } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams] = useSearchParams()
@@ -21,6 +21,9 @@ export default function AuthPage({ mode: initialMode = 'login' }) {
   const [email, setEmail] = useState('')
   const [mobile, setMobile] = useState('')
   const [password, setPassword] = useState('')
+  const [firstLoginChallenge, setFirstLoginChallenge] = useState(null)
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmNewPassword, setConfirmNewPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -38,8 +41,33 @@ export default function AuthPage({ mode: initialMode = 'login' }) {
     setLoading(true)
 
     try {
-      if (mode === 'login') {
-        await login(mobile || email, password)
+      if (firstLoginChallenge) {
+        if (newPassword.length < 6) {
+          throw new Error('New password must be at least 6 characters long')
+        }
+        if (newPassword !== confirmNewPassword) {
+          throw new Error('New passwords do not match')
+        }
+        if (newPassword === firstLoginChallenge.currentPassword) {
+          throw new Error('Please choose a new password different from your mobile number')
+        }
+        await completeFirstLoginPasswordChange({
+          tempToken: firstLoginChallenge.tempToken,
+          currentPassword: firstLoginChallenge.currentPassword,
+          newPassword,
+        })
+        setFirstLoginChallenge(null)
+      } else if (mode === 'login') {
+        const res = await login(mobile || email, password)
+        if (res?.requiresPasswordChange) {
+          setFirstLoginChallenge({
+            tempToken: res.tempToken,
+            currentPassword: password,
+            customer: res.customer,
+          })
+          setLoading(false)
+          return
+        }
       } else {
         await register({ name, email, mobile, password })
       }
@@ -85,35 +113,39 @@ export default function AuthPage({ mode: initialMode = 'login' }) {
           </div>
 
           {/* Mode Switcher Tabs */}
-          <div className="auth-modal__tabs" style={{ marginBottom: '22px' }}>
-            <button
-              type="button"
-              className={`auth-modal__tab ${mode === 'login' ? 'auth-modal__tab--active' : ''}`}
-              onClick={() => {
-                setError('')
-                setMode('login')
-              }}
-            >
-              🔑 Sign In
-            </button>
-            <button
-              type="button"
-              className={`auth-modal__tab ${mode === 'register' ? 'auth-modal__tab--active' : ''}`}
-              onClick={() => {
-                setError('')
-                setMode('register')
-              }}
-            >
-              ✨ Create Account
-            </button>
-          </div>
+          {!firstLoginChallenge && (
+            <div className="auth-modal__tabs" style={{ marginBottom: '22px' }}>
+              <button
+                type="button"
+                className={`auth-modal__tab ${mode === 'login' ? 'auth-modal__tab--active' : ''}`}
+                onClick={() => {
+                  setError('')
+                  setMode('login')
+                }}
+              >
+                🔑 Sign In
+              </button>
+              <button
+                type="button"
+                className={`auth-modal__tab ${mode === 'register' ? 'auth-modal__tab--active' : ''}`}
+                onClick={() => {
+                  setError('')
+                  setMode('register')
+                }}
+              >
+                ✨ Create Account
+              </button>
+            </div>
+          )}
 
           <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.5rem', fontWeight: 900, color: 'var(--cocoa-dark)', margin: '0 0 6px' }}>
-            {mode === 'login' ? 'Welcome Back' : 'Create Your Account'}
+            {firstLoginChallenge ? 'Set Your New Password' : mode === 'login' ? 'Welcome Back' : 'Create Your Account'}
           </h1>
 
           <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', margin: '0 0 20px', lineHeight: 1.45 }}>
-            {mode === 'login'
+            {firstLoginChallenge
+              ? `Welcome ${firstLoginChallenge.customer?.name || ''}! For security, please change your default mobile-number password before viewing your dashboard.`
+              : mode === 'login'
               ? 'Sign in to access your digital Loyalty Card, track orders, and redeem exclusive rewards.'
               : 'Join Choco D\'or Loyalty Club to collect points on every dessert and enjoy member benefits.'}
           </p>
@@ -137,69 +169,106 @@ export default function AuthPage({ mode: initialMode = 'login' }) {
           )}
 
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {mode === 'register' && (
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Full Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Rahul Sharma"
-                  className="form-input"
-                  style={{ background: '#FAF6F0' }}
-                />
-              </div>
+            {firstLoginChallenge ? (
+              <>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    New Password * (Min 6 characters)
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Enter new password"
+                    className="form-input"
+                    style={{ background: '#FAF6F0' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Confirm New Password *
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    placeholder="Re-enter new password"
+                    className="form-input"
+                    style={{ background: '#FAF6F0' }}
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                {mode === 'register' && (
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Rahul Sharma"
+                      className="form-input"
+                      style={{ background: '#FAF6F0' }}
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    {mode === 'login' ? 'Email or Mobile Number *' : 'Email Address *'}
+                  </label>
+                  <input
+                    type={mode === 'login' ? 'text' : 'email'}
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder={mode === 'login' ? 'Email or registered mobile number' : 'you@example.com'}
+                    className="form-input"
+                    style={{ background: '#FAF6F0' }}
+                  />
+                </div>
+
+                {mode === 'register' && (
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Mobile Number * (For Delivery &amp; Points)
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      value={mobile}
+                      onChange={(e) => setMobile(e.target.value)}
+                      placeholder="e.g. 9876543210"
+                      className="form-input"
+                      style={{ background: '#FAF6F0' }}
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Password *
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="form-input"
+                    style={{ background: '#FAF6F0' }}
+                  />
+                </div>
+              </>
             )}
-
-            <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                {mode === 'login' ? 'Email or Mobile Number *' : 'Email Address *'}
-              </label>
-              <input
-                type={mode === 'login' ? 'text' : 'email'}
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder={mode === 'login' ? 'Email or registered mobile number' : 'you@example.com'}
-                className="form-input"
-                style={{ background: '#FAF6F0' }}
-              />
-            </div>
-
-            {mode === 'register' && (
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Mobile Number * (For Delivery &amp; Points)
-                </label>
-                <input
-                  type="tel"
-                  required
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value)}
-                  placeholder="e.g. 9876543210"
-                  className="form-input"
-                  style={{ background: '#FAF6F0' }}
-                />
-              </div>
-            )}
-
-            <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Password *
-              </label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="form-input"
-                style={{ background: '#FAF6F0' }}
-              />
-            </div>
 
             <button
               type="submit"
@@ -209,6 +278,8 @@ export default function AuthPage({ mode: initialMode = 'login' }) {
             >
               {loading
                 ? 'Please wait...'
+                : firstLoginChallenge
+                ? 'Save New Password & Go to Dashboard →'
                 : mode === 'login'
                 ? 'Sign In to My Account →'
                 : 'Create My Account & Join Loyalty →'}

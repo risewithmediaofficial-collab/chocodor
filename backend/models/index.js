@@ -22,6 +22,7 @@ const customerSchema = new mongoose.Schema({
   email: { type: String, lowercase: true, trim: true, default: '' },
   mobile: { type: String, required: true, unique: true, trim: true, index: true },
   password_hash: { type: String, default: '' },
+  must_change_password: { type: Boolean, default: false },
   saved_addresses: { type: Array, default: [] },
   created_at: { type: String, default: () => new Date().toISOString() },
 })

@@ -128,16 +128,24 @@ router.post('/login', async (req, res) => {
     }
 
     let isValidPassword = false
+    let usedMobileDefault = false
     if (customer.password_hash && bcrypt.compareSync(password, customer.password_hash)) {
       isValidPassword = true
+      if (
+        customer.must_change_password === true ||
+        (password === customer.mobile && String(customer.email || '').endsWith('@chocodor.in'))
+      ) {
+        usedMobileDefault = true
+      }
     } else if (
       (!customer.password_hash || customer.password_hash === '') &&
       (password === customer.mobile || password === cleanMobile)
     ) {
       // Auto-set mobile as hashed password for walk-in customer
       const newHash = bcrypt.hashSync(password, 10)
-      await Customer.updateOne({ id: customer.id }, { password_hash: newHash })
+      await Customer.updateOne({ id: customer.id }, { password_hash: newHash, must_change_password: true })
       isValidPassword = true
+      usedMobileDefault = true
     }
 
     if (!isValidPassword) {
@@ -150,6 +158,21 @@ router.post('/login', async (req, res) => {
     }
 
     const token = jwt.sign({ id: customer.id, email: customer.email, name: customer.name }, JWT_SECRET, { expiresIn: '30d' })
+
+    // Walk-in customers logging in for the 1st time with their mobile number must change password before accessing dashboard
+    if (customer.must_change_password || usedMobileDefault) {
+      return res.json({
+        success: true,
+        requiresPasswordChange: true,
+        tempToken: token,
+        customer: {
+          id: customer.id,
+          name: customer.name,
+          email: customer.email,
+          mobile: customer.mobile,
+        },
+      })
+    }
 
     res.json({
       success: true,
@@ -254,11 +277,32 @@ router.post('/change-password', authMiddleware, async (req, res) => {
     }
 
     const newHash = bcrypt.hashSync(newPassword, 10)
-    await Customer.updateOne({ id: req.user.id }, { password_hash: newHash })
+    await Customer.updateOne({ id: req.user.id }, { password_hash: newHash, must_change_password: false })
+
+    let member = await getMemberByCustomerId(customer.id)
+    if (!member) {
+      member = await createRoyaltyMember(customer.id)
+    }
+    const token = jwt.sign({ id: customer.id, email: customer.email, name: customer.name }, JWT_SECRET, { expiresIn: '30d' })
 
     res.json({
       success: true,
-      message: 'Password changed successfully! You can now log in with your new password.',
+      token,
+      customer: {
+        id: customer.id,
+        name: customer.name,
+        email: customer.email,
+        mobile: customer.mobile,
+        savedAddresses: customer.saved_addresses || [],
+      },
+      royalty: {
+        royaltyId: member.royalty_id,
+        currentPoints: member.current_points,
+        lifetimePoints: member.lifetime_points,
+        pointsRedeemed: member.points_redeemed,
+        tier: member.tier,
+      },
+      message: 'Password changed successfully!',
     })
   } catch (err) {
     res.status(500).json({ error: err.message })

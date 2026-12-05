@@ -110,6 +110,7 @@ router.post('/customers', async (req, res) => {
       email: email ? email.trim() : `${cleanMobile}@chocodor.in`,
       mobile: cleanMobile,
       password_hash: passwordHash,
+      must_change_password: true,
       saved_addresses: savedAddresses,
       created_at: now,
     })
@@ -190,6 +191,7 @@ router.post('/orders', async (req, res) => {
           email: `${cleanMobile}@chocodor.in`,
           mobile: cleanMobile,
           password_hash: passwordHash,
+          must_change_password: true,
           saved_addresses: [],
           created_at: now,
         })
