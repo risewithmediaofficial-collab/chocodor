@@ -231,8 +231,8 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
             const addonsList = Array.isArray(item.addons_snapshot) ? item.addons_snapshot : []
             return (
               <tr key={itemIdx} style={{ verticalAlign: 'top' }}>
-                <td style={{ padding: '2px 4px 1px 0', overflow: 'hidden' }}>
-                  <div style={{ fontWeight: 700, color: '#000', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <td style={{ padding: '2px 4px 1px 0' }}>
+                  <div style={{ fontWeight: 700, color: '#000', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>
                     {item.product_name_snapshot || item.name}
                   </div>
                   {addonsList.map((ad, adIdx) => (
@@ -536,7 +536,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
                           <td style={{ padding: '3px 0', fontWeight: 900, fontSize: '13px', color: '#000' }}>
                             {item.quantity}x
                           </td>
-                          <td style={{ padding: '3px 0', fontWeight: 800, fontSize: '12px', color: '#000', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          <td style={{ padding: '3px 0', fontWeight: 800, fontSize: '12px', color: '#000', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.25 }}>
                             <div>{item.product_name_snapshot || item.name}</div>
                             {addonsText && (
                               <div style={{ fontSize: '10px', fontWeight: 700, marginTop: '1px' }}>

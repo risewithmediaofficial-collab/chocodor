@@ -5752,9 +5752,8 @@ body:has(.cart-drawer-overlay, .pos-pay-overlay, .pos-cart-panel--open) .pos-pro
   font-size: 12px;
   font-weight: 800;
   color: #2B1712;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.25;
+  word-break: break-word;
 }
 
 .upsell-card__bottom {

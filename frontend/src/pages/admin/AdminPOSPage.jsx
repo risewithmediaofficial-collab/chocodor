@@ -1568,47 +1568,19 @@ export default function AdminPOSPage() {
                 const showAddons = expandedAddonItemId === cKey
 
                 return (
-                  <div key={cKey} className="pos-cart-item-card" style={{ padding: '7px 9px', gap: '4px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <button
-                        type="button"
-                        onClick={() => removeFromCart(cKey)}
-                        style={{ width: '22px', height: '22px', borderRadius: '6px', border: 'none', background: '#FEF2F2', color: '#EF4444', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}
-                        aria-label={`Remove ${item.name}`}
-                      >
-                        <Trash2 size={12} />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => updateQty(cKey, -1)}
-                        style={{ width: '20px', height: '20px', borderRadius: '50%', border: '1px solid #D0D5DD', background: '#FFFFFF', fontWeight: 800, fontSize: '12px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
-                        title="Decrease qty"
-                      >
-                        −
-                      </button>
-                      <span style={{ fontSize: '12px', fontWeight: 800, color: '#101828', minWidth: '14px', textAlign: 'center' }}>{item.quantity}</span>
-                      <button
-                        type="button"
-                        onClick={() => updateQty(cKey, 1)}
-                        style={{ width: '20px', height: '20px', borderRadius: '50%', border: 'none', background: '#16A34A', color: '#FFFFFF', fontWeight: 800, fontSize: '12px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
-                        title="Increase qty"
-                      >
-                        +
-                      </button>
-
-                      <span style={{ fontSize: '11px', color: '#667085', whiteSpace: 'nowrap' }}>× {formatPrice(unitPrice)}</span>
-
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: '12px', fontWeight: 700, color: '#101828', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div key={cKey} className="pos-cart-item-card" style={{ padding: '8px 10px', gap: '6px' }}>
+                    {/* Row 1: Full Item Name + Parcel/Dine-In Badge + Line Total */}
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#101828', lineHeight: 1.25, wordBreak: 'break-word' }}>
                           {item.name}
-                        </div>
+                        </span>
                         {isParcelLine && orderType === 'DINE_IN' && (
                           <button
                             type="button"
                             onClick={() => toggleLineOrderType(cKey)}
                             title="Click to switch back to Dine-In"
-                            style={{ fontSize: '9.5px', fontWeight: 800, color: '#5B2333', background: '#FBF3F5', padding: '1px 6px', borderRadius: '4px', border: '1px solid rgba(91,35,51,0.2)', cursor: 'pointer' }}
+                            style={{ fontSize: '9.5px', fontWeight: 800, color: '#5B2333', background: '#FBF3F5', padding: '1px 6px', borderRadius: '4px', border: '1px solid rgba(91,35,51,0.2)', cursor: 'pointer', flexShrink: 0 }}
                           >
                             PARCEL ✕
                           </button>
@@ -1618,46 +1590,81 @@ export default function AdminPOSPage() {
                             type="button"
                             onClick={() => toggleLineOrderType(cKey)}
                             title="Click to mark this line as Parcel"
-                            style={{ fontSize: '9.5px', fontWeight: 800, color: '#4338CA', background: '#EEF2FF', padding: '1px 6px', borderRadius: '4px', border: '1px solid rgba(67,56,202,0.2)', cursor: 'pointer' }}
+                            style={{ fontSize: '9.5px', fontWeight: 800, color: '#4338CA', background: '#EEF2FF', padding: '1px 6px', borderRadius: '4px', border: '1px solid rgba(67,56,202,0.2)', cursor: 'pointer', flexShrink: 0 }}
                           >
                             {orderType === 'PICKUP' ? 'DINE-IN → PARCEL' : '+ PARCEL'}
                           </button>
                         )}
                       </div>
-
-                      {/* Split 1 to Parcel / Toggle Dine-In vs Parcel */}
-                      <button
-                        type="button"
-                        onClick={() => splitOrToggleItemMode(cKey)}
-                        title={item.quantity > 1 ? `Split 1 to ${isParcelLine ? 'Dine-In' : 'Parcel'}` : `Switch to ${isParcelLine ? 'Dine-In' : 'Parcel'}`}
-                        style={{
-                          width: '24px', height: '24px', borderRadius: '6px',
-                          border: isParcelLine ? '1px solid #5B2333' : '1px solid #E4E7EC',
-                          background: isParcelLine ? '#FBF3F5' : '#FFFFFF',
-                          color: isParcelLine ? '#5B2333' : '#475467',
-                          display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0,
-                        }}
-                      >
-                        <Package size={13} />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setExpandedAddonItemId(showAddons ? null : cKey)}
-                        title="Addons / Notes"
-                        style={{
-                          width: '22px', height: '24px', borderRadius: '6px', border: 'none',
-                          background: (item.addons || []).length > 0 ? '#FBF3F5' : 'transparent',
-                          color: (item.addons || []).length > 0 ? '#5B2333' : '#667085',
-                          display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0,
-                        }}
-                      >
-                        <FileText size={12} />
-                      </button>
-
-                      <strong style={{ fontSize: '12.5px', color: '#101828', whiteSpace: 'nowrap', minWidth: '42px', textAlign: 'right' }}>
+                      <strong style={{ fontSize: '13px', color: '#101828', whiteSpace: 'nowrap', flexShrink: 0, textAlign: 'right' }}>
                         {formatPrice(lineTotal)}
                       </strong>
+                    </div>
+
+                    {/* Row 2: Qty Controls & Unit Price + Split/Parcel & Addons */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <button
+                          type="button"
+                          onClick={() => removeFromCart(cKey)}
+                          style={{ width: '22px', height: '22px', borderRadius: '6px', border: 'none', background: '#FEF2F2', color: '#EF4444', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}
+                          aria-label={`Remove ${item.name}`}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => updateQty(cKey, -1)}
+                          style={{ width: '22px', height: '22px', borderRadius: '50%', border: '1px solid #D0D5DD', background: '#FFFFFF', fontWeight: 800, fontSize: '12px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                          title="Decrease qty"
+                        >
+                          −
+                        </button>
+                        <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#101828', minWidth: '16px', textAlign: 'center' }}>{item.quantity}</span>
+                        <button
+                          type="button"
+                          onClick={() => updateQty(cKey, 1)}
+                          style={{ width: '22px', height: '22px', borderRadius: '50%', border: 'none', background: '#16A34A', color: '#FFFFFF', fontWeight: 800, fontSize: '12px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                          title="Increase qty"
+                        >
+                          +
+                        </button>
+
+                        <span style={{ fontSize: '11.5px', color: '#667085', whiteSpace: 'nowrap' }}>× {formatPrice(unitPrice)}</span>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        {/* Split / Toggle Dine-In vs Parcel */}
+                        <button
+                          type="button"
+                          onClick={() => splitOrToggleItemMode(cKey)}
+                          title={item.quantity > 1 ? `Split units of ${item.name}` : `Switch to ${isParcelLine ? 'Dine-In' : 'Parcel'}`}
+                          style={{
+                            width: '24px', height: '24px', borderRadius: '6px',
+                            border: isParcelLine ? '1px solid #5B2333' : '1px solid #E4E7EC',
+                            background: isParcelLine ? '#FBF3F5' : '#FFFFFF',
+                            color: isParcelLine ? '#5B2333' : '#475467',
+                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0,
+                          }}
+                        >
+                          <Package size={13} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setExpandedAddonItemId(showAddons ? null : cKey)}
+                          title="Addons / Notes"
+                          style={{
+                            width: '24px', height: '24px', borderRadius: '6px', border: 'none',
+                            background: (item.addons || []).length > 0 ? '#FBF3F5' : 'transparent',
+                            color: (item.addons || []).length > 0 ? '#5B2333' : '#667085',
+                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0,
+                          }}
+                        >
+                          <FileText size={13} />
+                        </button>
+                      </div>
                     </div>
 
                     {/loaded fries|fries|chicken|burger/i.test(item.name || '') && (
