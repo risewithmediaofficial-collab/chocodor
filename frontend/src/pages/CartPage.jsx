@@ -71,7 +71,6 @@ export default function CartPage() {
                       <h4 className="cart-page-item__name">{item.name}</h4>
                       <div className="cart-page-item__meta">
                         <span className="cart-page-item__unit-price">{formatPrice(item.price)} each</span>
-                        <span className="cart-page-item__points">👑 +{item.royaltyPoints * item.quantity} Points</span>
                       </div>
                       <div className="cart-page-item__actions">
                         <div className="product-modal__qty-selector">

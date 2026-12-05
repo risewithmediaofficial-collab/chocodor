@@ -434,9 +434,6 @@ export default function ProductDetailPage() {
                       <h3 className="fav-card__name">{rel.name}</h3>
                       <span className="fav-card__price">{formatPrice(rel.price)}</span>
                     </div>
-                    <div className="fav-card__points-tag">
-                      👑 Earn {rel.royaltyPoints} Loyalty Points
-                    </div>
                     <p className="fav-card__desc">{rel.description}</p>
                     <button
                       type="button"

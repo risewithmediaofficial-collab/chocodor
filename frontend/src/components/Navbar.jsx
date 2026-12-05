@@ -159,9 +159,6 @@ export default function Navbar() {
                         <h4>{item.name}</h4>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '4px 0' }}>
                           <span className="cart-item__price">{formatPrice(item.price * item.quantity)}</span>
-                          <span style={{ fontSize: '11px', color: '#B37B24', fontWeight: 800 }}>
-                            +{item.royaltyPoints * item.quantity} pts
-                          </span>
                         </div>
                         <div className="cart-item__qty-controls">
                           <button

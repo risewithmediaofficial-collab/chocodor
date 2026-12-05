@@ -440,7 +440,7 @@ export default function AdminProductsPage() {
         makingCost: parseFloat(formMakingCost) || 0,
         parcelCost: parseFloat(formParcelCost) || 0,
         takeawayExtraCost: parseFloat(formTakeawayExtraCost) || 0,
-        royaltyPoints: parseInt(formPoints, 10),
+        royaltyPoints: 0,
         description: formDescription.trim(),
         badge: formBadge.trim(),
         image: formImage,
@@ -525,7 +525,7 @@ export default function AdminProductsPage() {
         <div className="pos-topbar">
           <div>
             <h1 className="pos-topbar__title">Daily Menu &amp; Products Manager</h1>
-            <div className="pos-topbar__crumb">Dashboard &bull; Active Store Menu &amp; Loyalty Points</div>
+            <div className="pos-topbar__crumb">Dashboard &bull; Active Store Menu &amp; Pricing</div>
           </div>
 
           <div className="pos-topbar__actions">
@@ -834,7 +834,6 @@ export default function AdminProductsPage() {
                 <th>Category</th>
                 <th>Dine-In Price</th>
                 <th>Takeaway Extra</th>
-                <th>Loyalty Points</th>
                 <th>Today&apos;s Menu (1-Click Toggle)</th>
                 <th>Dietary / Ingredients</th>
                 <th>Actions</th>
@@ -914,11 +913,6 @@ export default function AdminProductsPage() {
                   <td style={{ fontWeight: 800, fontSize: '14px' }}>{formatPrice(p.price)}</td>
                   <td style={{ fontWeight: 800, fontSize: '13px', color: Number(p.takeawayExtraCost || 0) > 0 ? '#2E6F40' : 'var(--text-muted)' }}>
                     {Number(p.takeawayExtraCost || 0) > 0 ? `+${formatPrice(p.takeawayExtraCost)}` : 'No extra'}
-                  </td>
-                  <td>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', background: '#FBF3F5', color: '#5B2333', padding: '4px 10px', borderRadius: '999px', fontWeight: 700, fontSize: '12px' }}>
-                      👑 {p.royaltyPoints} pts
-                    </span>
                   </td>
                   <td>
                     {/* 1-Click Toggle Button for Today's Menu */}
@@ -1068,7 +1062,7 @@ export default function AdminProductsPage() {
                   />
                 </div>
 
-                {/* 2. Price, Making Cost, Parcel Cost & Loyalty Points */}
+                {/* 2. Price, Making Cost & Parcel Cost */}
                 <div>
                   <label className="form-label">Selling Price (₹) *</label>
                   <input
@@ -1123,21 +1117,6 @@ export default function AdminProductsPage() {
                     className="form-input"
                   />
                   <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', display: 'block', marginTop: '4px' }}>Extra charge billed to customer on Parcel.</span>
-                </div>
-
-                <div>
-                  <label className="form-label">Loyalty Points Earned *</label>
-                  <input
-                    type="number"
-                    step="1"
-                    required
-                    min="0"
-                    value={formPoints}
-                    onChange={(e) => setFormPoints(e.target.value)}
-                    placeholder="e.g. 30"
-                    className="form-input"
-                  />
-                  <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', display: 'block', marginTop: '4px' }}>Earned per unit sold.</span>
                 </div>
 
                 {/* 2B. Materials Required for Making & Packing */}

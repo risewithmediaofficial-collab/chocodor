@@ -616,10 +616,6 @@ export default function AdminPOSPage() {
   const getAddonUnitTotal = (item) => (item.addons || []).reduce((sum, addon) => sum + Number(addon.price || 0), 0)
   const subtotal = cartItems.reduce((sum, item) => sum + (item.price + getAddonUnitTotal(item)) * item.quantity, 0)
   const totalCartQty = cartItems.reduce((sum, item) => sum + item.quantity, 0)
-  const totalRoyaltyPoints = cartItems.reduce(
-    (sum, item) => sum + (item.royaltyPoints || item.royalty_points || 0) * item.quantity,
-    0
-  )
   const takeawayExtraTotal = cartItems.reduce((sum, item) => {
     const itemType = item.itemOrderType || orderType
     if (itemType !== 'PICKUP') return sum
@@ -642,6 +638,7 @@ export default function AdminPOSPage() {
       : 0
   const pointsDiscount = Number((activeRedeemPts * 0.5).toFixed(2))
   const grandTotal = Math.max(0, displaySubtotal + deliveryFee - safeDiscount - pointsDiscount)
+  const totalRoyaltyPoints = Number((grandTotal * 0.05).toFixed(2))
 
   const splitTotal = Number(splitCash || 0) + Number(splitUpi || 0) + Number(splitCard || 0)
   const splitBalance = Number((grandTotal - splitTotal).toFixed(2))
