@@ -402,6 +402,16 @@ const staffAttendanceSchema = new mongoose.Schema({
   updated_at: { type: String, default: () => new Date().toISOString() },
 })
 
+// Performance compound indexes for large datasets
+productSchema.index({ is_available: 1, sort_order: 1 })
+productSchema.index({ category_id: 1, is_available: 1, sort_order: 1 })
+orderSchema.index({ order_source: 1, status: 1, created_at: -1 })
+orderSchema.index({ customer_id: 1, created_at: -1 })
+orderSchema.index({ payment_status: 1, created_at: -1 })
+royaltyTransactionSchema.index({ customer_id: 1, created_at: -1 })
+kotSchema.index({ status: 1, created_at: -1 })
+invoiceSchema.index({ created_at: -1 })
+
 export const Admin = mongoose.models.Admin || mongoose.model('Admin', adminSchema)
 export const Customer = mongoose.models.Customer || mongoose.model('Customer', customerSchema)
 export const RoyaltyMember = mongoose.models.RoyaltyMember || mongoose.model('RoyaltyMember', royaltyMemberSchema)

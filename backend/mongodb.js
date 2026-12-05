@@ -10,13 +10,19 @@ export async function connectMongoDB(retries = 5, delayMs = 3000) {
     try {
       const conn = await mongoose.connect(uri, {
         serverSelectionTimeoutMS: 5000,
+        maxPoolSize: Number(process.env.MONGO_MAX_POOL_SIZE || 30),
+        minPoolSize: Number(process.env.MONGO_MIN_POOL_SIZE || 5),
+        maxIdleTimeMS: 30000,
+        compressors: ['zlib'],
       })
       isMongoConnected = true
       console.log(`🍃 MongoDB Connected: ${conn.connection.host}/${conn.connection.name}`)
 
-      // Run automatic seeding for collections
-      await seedDefaultData()
-      console.log('✅ MongoDB default seed data verified and ready.')
+      if (process.env.SKIP_SEED !== 'true') {
+        // Run automatic seeding for collections
+        await seedDefaultData()
+        console.log('✅ MongoDB default seed data verified and ready.')
+      }
       return conn
     } catch (err) {
       isMongoConnected = false

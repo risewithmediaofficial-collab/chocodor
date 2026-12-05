@@ -6,7 +6,6 @@ import { formatPrice } from '../data/content'
 import { useMouseTilt } from '../hooks/useMouseTilt'
 import RoyaltyPreview from '../components/home/RoyaltyPreview'
 import RoyaltySteps from '../components/home/RoyaltySteps'
-import { downloadLoyaltyCardPdf } from '../utils/pdfExport'
 
 const PUBLIC_REWARD_TIERS = [
   { id: 'rew-1', name: '₹50 OFF Your Order', description: 'Enjoy a flat ₹50 discount on any delicious order.', pointsRequired: 500, minOrderValue: 199 },
@@ -134,7 +133,10 @@ export default function RoyaltyPage() {
                 type="button"
                 className="btn btn--gold"
                 style={{ padding: '12px 24px', fontSize: '13.5px', fontWeight: 800 }}
-                onClick={() => downloadLoyaltyCardPdf({ customer, royalty, cardData })}
+                onClick={async () => {
+                  const { downloadLoyaltyCardPdf } = await import('../utils/pdfExport')
+                  downloadLoyaltyCardPdf({ customer, royalty, cardData })
+                }}
               >
                 ⬇️ Download Loyalty Card (PDF)
               </button>

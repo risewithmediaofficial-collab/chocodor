@@ -27,5 +27,5 @@ ENV PORT=5000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:5000/api/health || exit 1
 
-# Start Express server with experimental warnings silenced
-CMD ["node", "--no-warnings", "index.js"]
+# Start clustered Node.js load balancer with experimental warnings silenced
+CMD ["node", "--no-warnings", "cluster.js"]

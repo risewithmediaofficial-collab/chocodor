@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ScrollReveal } from '../components/ScrollReveal'
@@ -18,7 +18,12 @@ export default function MenuPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [addedToast, setAddedToast] = useState(null)
   const [expandedComboId, setExpandedComboId] = useState(null)
+  const [visibleCount, setVisibleCount] = useState(24)
   const menuContentRef = useRef(null)
+
+  useEffect(() => {
+    setVisibleCount(24)
+  }, [activeCategory, searchQuery])
 
   const selectCategory = (slug) => {
     setActiveCategory(slug)
@@ -59,20 +64,28 @@ export default function MenuPage() {
     loadCatalogue()
   }, [])
 
-  const filteredProducts = products.filter((p) => {
-    const matchCategory =
-      activeCategory === 'ALL' ||
-      (p.category && p.category.toLowerCase() === activeCategory.toLowerCase()) ||
-      (p.categorySlug && p.categorySlug.toLowerCase() === activeCategory.toLowerCase()) ||
-      p.categoryId === activeCategory
+  const filteredProducts = useMemo(() => {
+    const q = searchQuery.toLowerCase()
+    return products.filter((p) => {
+      const matchCategory =
+        activeCategory === 'ALL' ||
+        (p.category && p.category.toLowerCase() === activeCategory.toLowerCase()) ||
+        (p.categorySlug && p.categorySlug.toLowerCase() === activeCategory.toLowerCase()) ||
+        p.categoryId === activeCategory
 
-    const matchSearch =
-      !searchQuery ||
-      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.description.toLowerCase().includes(searchQuery.toLowerCase())
+      const matchSearch =
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q)
 
-    return matchCategory && matchSearch
-  })
+      return matchCategory && matchSearch
+    })
+  }, [products, activeCategory, searchQuery])
+
+  const visibleProducts = useMemo(
+    () => filteredProducts.slice(0, visibleCount),
+    [filteredProducts, visibleCount]
+  )
 
   const handleAdd = (product, qty = 1, e) => {
     if (e) e.stopPropagation()
@@ -225,9 +238,10 @@ export default function MenuPage() {
                 </button>
               </div>
             ) : (
-              <div className="menu-grid">
-                <AnimatePresence mode="popLayout">
-                  {filteredProducts.map((product) => {
+              <>
+                <div className="menu-grid">
+                  <AnimatePresence mode="popLayout">
+                    {visibleProducts.map((product) => {
                     const inCartQty = getCartQty(product.id)
                     return (
                       <motion.article
@@ -248,6 +262,7 @@ export default function MenuPage() {
                             src={product.image}
                             alt={product.name}
                             loading="lazy"
+                            decoding="async"
                             onError={(e) => {
                               e.currentTarget.onerror = null
                               e.currentTarget.src = '/images/hero_chocolate.jpg'
@@ -350,8 +365,20 @@ export default function MenuPage() {
                       </motion.article>
                     )
                   })}
-                </AnimatePresence>
-              </div>
+                  </AnimatePresence>
+                </div>
+                {visibleCount < filteredProducts.length && (
+                  <div style={{ display: 'flex', justifyContent: 'center', marginTop: '28px' }}>
+                    <button
+                      type="button"
+                      className="btn btn--outline"
+                      onClick={() => setVisibleCount((prev) => prev + 24)}
+                    >
+                      Show More ({filteredProducts.length - visibleCount} remaining)
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>

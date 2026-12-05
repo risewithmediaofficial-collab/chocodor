@@ -27,6 +27,8 @@ services:
     environment:
       - PORT=5000
       - NODE_ENV=production
+      - CLUSTER_WORKERS=4
+      - MONGO_MAX_POOL_SIZE=30
       - MONGODB_URI=mongodb://mongodb:27017/chocodor
       - JWT_SECRET=chocodor_super_secret_jwt_key_2026_luxury_indulgence
       - ADMIN_JWT_SECRET=chocodor_admin_jwt_secret_key_secure_2026

@@ -17,6 +17,12 @@ export default defineConfig({
           if (id.includes('node_modules/lucide-react')) {
             return 'icons-vendor'
           }
+          if (id.includes('node_modules/jspdf') || id.includes('node_modules/qrcode')) {
+            return 'pdf-vendor'
+          }
+          if (id.includes('node_modules/recharts')) {
+            return 'charts-vendor'
+          }
         },
       },
     },

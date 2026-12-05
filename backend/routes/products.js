@@ -1,31 +1,39 @@
 import express from 'express'
 import crypto from 'node:crypto'
 import { Category, Product, ProductReview, Order, OrderItem, Customer } from '../models/index.js'
+import { getCache, setCache } from '../utils/cache.js'
 
 const router = express.Router()
 
-// Get all active categories and products
+// Get all active categories and products (15s TTL worker cache + HTTP stale-while-revalidate)
 router.get('/', async (req, res) => {
   try {
-    const categories = await Category.find({ is_active: 1 }).sort({ sort_order: 1, name: 1 }).lean()
-    const products = await Product.find().sort({ sort_order: 1, created_at: 1 }).lean()
+    const cached = getCache('products:catalogue')
+    if (cached) {
+      res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=30')
+      res.setHeader('X-Cache', 'HIT')
+      return res.json(cached)
+    }
 
+    const [categories, products, reviewStats] = await Promise.all([
+      Category.find({ is_active: 1 }).sort({ sort_order: 1, name: 1 }).lean(),
+      Product.find().sort({ sort_order: 1, created_at: 1 }).lean(),
+      ProductReview.aggregate([
+        { $match: { status: 'APPROVED' } },
+        {
+          $group: {
+            _id: '$product_id',
+            review_count: { $sum: 1 },
+            avg_rating: { $avg: '$rating' },
+          },
+        },
+      ]),
+    ])
     const catMap = {}
     for (const c of categories) {
       catMap[c.id] = { name: c.name, slug: c.slug }
     }
 
-    // Aggregate reviews for all products
-    const reviewStats = await ProductReview.aggregate([
-      { $match: { status: 'APPROVED' } },
-      {
-        $group: {
-          _id: '$product_id',
-          review_count: { $sum: 1 },
-          avg_rating: { $avg: '$rating' },
-        },
-      },
-    ])
     const statsMap = {}
     reviewStats.forEach((r) => {
       statsMap[r._id] = {
@@ -41,7 +49,7 @@ router.get('/', async (req, res) => {
       }
     }
 
-    res.json({
+    const payload = {
       categories: categories.map((c) => ({
         id: c.id,
         slug: c.slug,
@@ -80,7 +88,12 @@ router.get('/', async (req, res) => {
           reviewCount: stats.count,
         }
       }),
-    })
+    }
+
+    setCache('products:catalogue', payload, 15000)
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=30')
+    res.setHeader('X-Cache', 'MISS')
+    res.json(payload)
   } catch (err) {
     res.status(500).json({ error: err.message })
   }

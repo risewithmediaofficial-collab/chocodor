@@ -1,13 +1,13 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { apiRequest } from '../api/client'
 import { formatPrice } from '../data/content'
 import { useMouseTilt } from '../hooks/useMouseTilt'
-import ReviewModal from '../components/ReviewModal'
-import InvoiceModal from '../components/InvoiceModal'
-import { downloadLoyaltyCardPdf } from '../utils/pdfExport'
+
+const ReviewModal = lazy(() => import('../components/ReviewModal'))
+const InvoiceModal = lazy(() => import('../components/InvoiceModal'))
 
 export default function AccountPage() {
   const { customer, royalty, logout, openLogin, refreshProfile } = useAuth()
@@ -579,7 +579,10 @@ export default function AccountPage() {
                 type="button"
                 className="btn btn--gold"
                 style={{ padding: '12px 24px', fontSize: '13.5px', fontWeight: 800 }}
-                onClick={() => downloadLoyaltyCardPdf({ customer, royalty, cardData })}
+                onClick={async () => {
+                  const { downloadLoyaltyCardPdf } = await import('../utils/pdfExport')
+                  downloadLoyaltyCardPdf({ customer, royalty, cardData })
+                }}
               >
                 ⬇️ Download Loyalty Card (PDF)
               </button>
@@ -894,29 +897,33 @@ export default function AccountPage() {
 
       {/* Review Modal */}
       {reviewModalItem && (
-        <ReviewModal
-          product={reviewModalItem.product}
-          orderId={reviewModalItem.orderId}
-          customer={customer}
-          onClose={() => setReviewModalItem(null)}
-          onReviewSubmitted={(newRev) => {
-            setReviewedProductMap((prev) => ({
-              ...prev,
-              [`${newRev.product_id}_${reviewModalItem.orderId}`]: newRev.rating,
-              [newRev.product_id]: newRev.rating,
-            }))
-            setActionMsg(`⭐ Thank you for rating "${reviewModalItem.product.name}"!`)
-          }}
-        />
+        <Suspense fallback={null}>
+          <ReviewModal
+            product={reviewModalItem.product}
+            orderId={reviewModalItem.orderId}
+            customer={customer}
+            onClose={() => setReviewModalItem(null)}
+            onReviewSubmitted={(newRev) => {
+              setReviewedProductMap((prev) => ({
+                ...prev,
+                [`${newRev.product_id}_${reviewModalItem.orderId}`]: newRev.rating,
+                [newRev.product_id]: newRev.rating,
+              }))
+              setActionMsg(`⭐ Thank you for rating "${reviewModalItem.product.name}"!`)
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Tax Invoice Modal */}
       {selectedInvoiceOrderId && (
-        <InvoiceModal
-          orderId={selectedInvoiceOrderId}
-          customerView={true}
-          onClose={() => setSelectedInvoiceOrderId(null)}
-        />
+        <Suspense fallback={null}>
+          <InvoiceModal
+            orderId={selectedInvoiceOrderId}
+            customerView={true}
+            onClose={() => setSelectedInvoiceOrderId(null)}
+          />
+        </Suspense>
       )}
     </main>
   )

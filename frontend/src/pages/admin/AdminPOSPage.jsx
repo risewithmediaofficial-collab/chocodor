@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   Banknote,
@@ -26,8 +26,8 @@ import {
 } from 'lucide-react'
 import { apiRequest } from '../../api/client'
 import { formatPrice } from '../../data/content'
-import InvoiceModal from '../../components/InvoiceModal'
-import ThermalPrinterModal from '../../components/ThermalPrinterModal'
+const InvoiceModal = lazy(() => import('../../components/InvoiceModal'))
+const ThermalPrinterModal = lazy(() => import('../../components/ThermalPrinterModal'))
 import {
   getKotDeltaItems,
   isKotPrinted,
@@ -3099,25 +3099,31 @@ export default function AdminPOSPage() {
 
       {/* Invoice Printing Modal */}
       {activeInvoiceNumber && (
-        <InvoiceModal
-          invoiceNumber={activeInvoiceNumber}
-          autoPrint={autoPrintInvoice}
-          printMode={invoicePrintMode}
-          kotItemsOverride={kotItemsOverride}
-          onClose={() => {
-            setActiveInvoiceNumber(null)
-            setAutoPrintInvoice(false)
-            setInvoicePrintMode('all')
-            setKotItemsOverride(null)
-          }}
-        />
+        <Suspense fallback={null}>
+          <InvoiceModal
+            invoiceNumber={activeInvoiceNumber}
+            autoPrint={autoPrintInvoice}
+            printMode={invoicePrintMode}
+            kotItemsOverride={kotItemsOverride}
+            onClose={() => {
+              setActiveInvoiceNumber(null)
+              setAutoPrintInvoice(false)
+              setInvoicePrintMode('all')
+              setKotItemsOverride(null)
+            }}
+          />
+        </Suspense>
       )}
 
-      <ThermalPrinterModal
-        open={printerModalOpen}
-        onClose={() => setPrinterModalOpen(false)}
-        onConnected={() => setPrinterReady(isPrinterConnected())}
-      />
+      {printerModalOpen && (
+        <Suspense fallback={null}>
+          <ThermalPrinterModal
+            open={printerModalOpen}
+            onClose={() => setPrinterModalOpen(false)}
+            onConnected={() => setPrinterReady(isPrinterConnected())}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

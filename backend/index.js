@@ -1,7 +1,9 @@
 import 'dotenv/config'
+import zlib from 'node:zlib'
 import express from 'express'
 import cors from 'cors'
 import { connectMongoDB } from './mongodb.js'
+import { invalidateCache } from './utils/cache.js'
 import authRoutes from './routes/auth.js'
 import productRoutes from './routes/products.js'
 import orderRoutes from './routes/orders.js'
@@ -18,6 +20,38 @@ const PORT = process.env.PORT || 5008
 // Middlewares
 app.use(cors())
 app.use(express.json())
+
+// Lightweight zero-dependency Gzip compression for JSON/text responses >= 1KB
+app.use((req, res, next) => {
+  const acceptEncoding = req.headers['accept-encoding'] || ''
+  if (!acceptEncoding.includes('gzip') || req.method === 'HEAD') return next()
+
+  const origJson = res.json.bind(res)
+  res.json = (body) => {
+    const jsonStr = JSON.stringify(body)
+    if (Buffer.byteLength(jsonStr) < 1024 || res.headersSent) {
+      return origJson(body)
+    }
+    zlib.gzip(jsonStr, (err, compressed) => {
+      if (err || res.headersSent) return origJson(body)
+      res.setHeader('Content-Type', 'application/json; charset=utf-8')
+      res.setHeader('Content-Encoding', 'gzip')
+      res.setHeader('Vary', 'Accept-Encoding')
+      res.send(compressed)
+    })
+  }
+  next()
+})
+
+// Invalidate catalogue cache immediately when admin mutates products or categories
+app.use(['/api/admin/products', '/admin/products', '/api/admin/products-daily-menu', '/admin/products-daily-menu', '/api/admin/categories', '/admin/categories'], (req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.on('finish', () => {
+      if (res.statusCode < 400) invalidateCache('products:')
+    })
+  }
+  next()
+})
 
 // API Routes (mounted on both /api/* and /* for reverse-proxy support)
 app.use('/api/auth', authRoutes)

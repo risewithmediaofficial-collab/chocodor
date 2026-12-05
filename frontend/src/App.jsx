@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
 import { AdminAuthProvider } from './context/AdminAuthContext'
-import AuthModal from './components/AuthModal'
+const AuthModal = lazy(() => import('./components/AuthModal'))
 import Layout from './components/Layout'
 import RouteSEO from './components/RouteSEO'
 
@@ -62,7 +62,9 @@ export default function App() {
         <CartProvider>
           <BrowserRouter>
             <RouteSEO />
-            <AuthModal />
+            <Suspense fallback={null}>
+              <AuthModal />
+            </Suspense>
             <Suspense fallback={<PageLoadingFallback />}>
               <Routes>
                 {/* Customer Portal */}

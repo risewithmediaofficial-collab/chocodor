@@ -2205,27 +2205,49 @@ router.delete('/products/:id', adminAuth, async (req, res) => {
 // Manage Customers
 router.get('/customers', adminAuth, async (req, res) => {
   try {
-    const customers = await Customer.find().sort({ created_at: -1 }).lean()
+    const limit = Math.min(Math.max(parseInt(req.query.limit || '300', 10) || 300, 1), 1000)
+    const page = Math.max(parseInt(req.query.page || '1', 10) || 1, 1)
+    const search = (req.query.search || '').trim()
+    const filter = search
+      ? {
+          $or: [
+            { name: { $regex: search, $options: 'i' } },
+            { mobile: { $regex: search, $options: 'i' } },
+            { email: { $regex: search, $options: 'i' } },
+          ],
+        }
+      : {}
+
+    const [customers, total] = await Promise.all([
+      Customer.find(filter, 'id name email mobile created_at')
+        .sort({ created_at: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      Customer.countDocuments(filter),
+    ])
     const customerIds = customers.map((c) => c.id)
 
-    const members = await RoyaltyMember.find({ customer_id: { $in: customerIds } }).lean()
+    const [members, orderAgg] = await Promise.all([
+      RoyaltyMember.find({ customer_id: { $in: customerIds } }).lean(),
+      Order.aggregate([
+        { $match: { customer_id: { $in: customerIds } } },
+        {
+          $group: {
+            _id: '$customer_id',
+            order_count: { $sum: 1 },
+            total_spent: {
+              $sum: { $cond: [{ $ne: ['$status', 'CANCELLED'] }, '$total_amount', 0] },
+            },
+          },
+        },
+      ]),
+    ])
     const memberMap = {}
     for (const m of members) {
       memberMap[m.customer_id] = m
     }
 
-    const orderAgg = await Order.aggregate([
-      { $match: { customer_id: { $in: customerIds } } },
-      {
-        $group: {
-          _id: '$customer_id',
-          order_count: { $sum: 1 },
-          total_spent: {
-            $sum: { $cond: [{ $ne: ['$status', 'CANCELLED'] }, '$total_amount', 0] },
-          },
-        },
-      },
-    ])
     const orderMap = {}
     for (const o of orderAgg) {
       orderMap[o._id] = o
@@ -2250,7 +2272,7 @@ router.get('/customers', adminAuth, async (req, res) => {
       }
     })
 
-    res.json({ customers: result })
+    res.json({ customers: result, total, page, limit })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }

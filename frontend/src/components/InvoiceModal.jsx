@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import { apiRequest } from '../api/client'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { printElement } from '../utils/printHelper'
 import { getPrinterConfig, isPrinterConnected, printInvoiceDirect } from '../utils/thermalPrinter'
-import { downloadInvoicePdf } from '../utils/pdfExport'
-import ThermalPrinterModal from './ThermalPrinterModal'
 import logoImg from '../assets/logo.jpg'
+
+const ThermalPrinterModal = lazy(() => import('./ThermalPrinterModal'))
 
 export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrint = false, printMode = 'all', customerView = false, kotItemsOverride = null }) {
   useBodyScrollLock(true)
@@ -418,6 +418,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
                 onClick={async () => {
                   try {
                     setDownloadingPdf(true)
+                    const { downloadInvoicePdf } = await import('../utils/pdfExport')
                     await downloadInvoicePdf(invoiceData)
                   } finally {
                     setDownloadingPdf(false)
@@ -580,11 +581,15 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
         </div>
       </div>
 
-      <ThermalPrinterModal
-        open={printerModalOpen}
-        onClose={() => setPrinterModalOpen(false)}
-        onConnected={() => setPrinterConnected(isPrinterConnected())}
-      />
+      {printerModalOpen && (
+        <Suspense fallback={null}>
+          <ThermalPrinterModal
+            open={printerModalOpen}
+            onClose={() => setPrinterModalOpen(false)}
+            onConnected={() => setPrinterConnected(isPrinterConnected())}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }
