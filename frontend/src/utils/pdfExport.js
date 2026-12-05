@@ -1,5 +1,6 @@
 import QRCode from 'qrcode'
 import logoImg from '../assets/logo.jpg'
+import { formatISTDateTime } from './dateTime'
 
 function loadImage(src) {
   return new Promise((resolve) => {
@@ -200,7 +201,7 @@ export async function downloadInvoicePdf(invoiceData) {
   y += 24
 
   ctx.textAlign = 'left'
-  ctx.fillText(`Date: ${new Date(invoice.created_at || Date.now()).toLocaleString()}`, pad, y)
+  ctx.fillText(`Date: ${formatISTDateTime(invoice.created_at || Date.now())}`, pad, y)
   ctx.textAlign = 'right'
   const orderTypeLabel = (invoice.order_type || 'DINE_IN').replace(/_/g, ' ')
   ctx.fillText(invoice.table_or_token_no ? `${invoice.table_or_token_no} (${orderTypeLabel})` : orderTypeLabel, W - pad, y)

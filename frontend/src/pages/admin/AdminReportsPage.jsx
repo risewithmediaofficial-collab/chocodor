@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Download, FileSpreadsheet, FileText, Printer, RefreshCw } from 'lucide-react'
 import { apiRequest } from '../../api/client'
 import { formatPrice } from '../../data/content'
+import { formatISTDateTime } from '../../utils/dateTime'
 import DateRangeFilter from '../../components/admin/DateRangeFilter'
 
 export default function AdminReportsPage() {
@@ -204,7 +205,7 @@ export default function AdminReportsPage() {
         </head>
         <body>
           <h1>Choco D'or — Sales, Expenses &amp; Product Profit Report</h1>
-          <div class="sub">Period: ${fromDate || 'All Time'} to ${toDate || 'Present'} &bull; Generated ${new Date().toLocaleString()}</div>
+          <div class="sub">Period: ${fromDate || 'All Time'} to ${toDate || 'Present'} &bull; Generated ${formatISTDateTime(new Date())}</div>
           <div class="kpis">
             <div class="kpi"><div class="kpi-l">Revenue</div><div class="kpi-v">${formatPrice(totalRevenue)}</div></div>
             <div class="kpi"><div class="kpi-l">Making &amp; Parcel Cost</div><div class="kpi-v">${formatPrice(totalItemCost)}</div></div>

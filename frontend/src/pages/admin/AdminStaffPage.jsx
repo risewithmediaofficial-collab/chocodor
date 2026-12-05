@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Calendar, CheckCircle2, Clock, Download, Plus, RefreshCw, UserPlus, X } from 'lucide-react'
 import { apiRequest } from '../../api/client'
+import { formatISTTime } from '../../utils/dateTime'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import ConfirmModal from '../../components/ConfirmModal'
 
@@ -165,8 +166,8 @@ export default function AdminStaffPage() {
         r.date,
         r.staff_name,
         r.status,
-        r.check_in ? new Date(r.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-',
-        r.check_out ? new Date(r.check_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-',
+        r.check_in ? formatISTTime(r.check_in, '-') : '-',
+        r.check_out ? formatISTTime(r.check_out, '-') : '-',
         formatHours(r.check_in, r.check_out),
         r.notes || '',
       ]),
@@ -347,11 +348,11 @@ export default function AdminStaffPage() {
                         {att ? (
                           <span>
                             <strong style={{ color: '#16A34A' }}>
-                              {att.check_in ? new Date(att.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                              {att.check_in ? formatISTTime(att.check_in) : '—'}
                             </strong>
                             {' → '}
                             <strong style={{ color: '#0F172A' }}>
-                              {att.check_out ? new Date(att.check_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                              {att.check_out ? formatISTTime(att.check_out) : '—'}
                             </strong>
                           </span>
                         ) : (
@@ -436,8 +437,8 @@ export default function AdminStaffPage() {
                             {badge.label}
                           </span>
                         </td>
-                        <td>{row.check_in ? new Date(row.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</td>
-                        <td>{row.check_out ? new Date(row.check_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</td>
+                        <td>{row.check_in ? formatISTTime(row.check_in) : '—'}</td>
+                        <td>{row.check_out ? formatISTTime(row.check_out) : '—'}</td>
                         <td style={{ fontWeight: 700 }}>{formatHours(row.check_in, row.check_out)}</td>
                       </tr>
                     )

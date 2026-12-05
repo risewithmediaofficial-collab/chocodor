@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { apiRequest } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
 import { formatPrice } from '../../data/content'
+import { formatISTTime } from '../../utils/dateTime'
 import InvoiceModal from '../../components/InvoiceModal'
 import ConfirmModal from '../../components/ConfirmModal'
 import DateRangeFilter from '../../components/admin/DateRangeFilter'
@@ -346,7 +347,7 @@ export default function AdminOrdersPage({ defaultSource = '' }) {
                         {ord.order_source === 'ONLINE' ? '🌐 ONLINE WEB' : 'POS'}
                       </span>
                       <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                        {new Date(ord.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {formatISTTime(ord.created_at)}
                       </span>
                     </div>
                   </td>

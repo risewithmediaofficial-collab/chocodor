@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiRequest } from '../../api/client'
+import { formatISTDateTime } from '../../utils/dateTime'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import ConfirmModal from '../../components/ConfirmModal'
 
@@ -641,7 +642,7 @@ export default function AdminStockPage() {
             <tbody>
               {data.movements.map((move) => (
                 <tr key={move.id}>
-                  <td>{new Date(move.created_at).toLocaleString()}</td>
+                  <td>{formatISTDateTime(move.created_at)}</td>
                   <td>{move.material?.name || move.material_id}</td>
                   <td>{move.type}</td>
                   <td style={{ color: Number(move.quantity) < 0 ? '#BA1B1B' : '#2E6F40', fontWeight: 900 }}>{move.quantity}</td>

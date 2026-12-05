@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { formatISTTime } from '../../utils/dateTime'
 import {
   ArrowUpRight,
   Boxes,
@@ -496,8 +497,8 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
                   <span style={{ color: '#16A34A', fontWeight: 700, fontSize: '12px', whiteSpace: 'nowrap' }}>
-                    {row.check_in ? new Date(row.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-'}
-                    {row.check_out ? ` - ${new Date(row.check_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                    {row.check_in ? formatISTTime(row.check_in, '-') : '-'}
+                    {row.check_out ? ` - ${formatISTTime(row.check_out, '-')}` : ''}
                   </span>
                 </div>
               ))}
@@ -617,7 +618,7 @@ export default function AdminDashboardPage() {
                       </span>
                     </td>
                     <td style={{ color: '#667085', fontSize: '12px' }}>
-                      {new Date(ord.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {formatISTTime(ord.created_at)}
                     </td>
                     <td>
                       <button

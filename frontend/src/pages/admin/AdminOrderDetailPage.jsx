@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { apiRequest } from '../../api/client'
 import { formatPrice } from '../../data/content'
+import { formatISTDateTime } from '../../utils/dateTime'
 
 export default function AdminOrderDetailPage() {
   const { id } = useParams()
@@ -47,7 +48,7 @@ export default function AdminOrderDetailPage() {
         <div>
           <h1 className="pos-topbar__title">Order {order.order_number}</h1>
           <div className="pos-topbar__crumb">
-            Placed on {new Date(order.created_at).toLocaleString()} &bull; {order.order_type}
+            Placed on {formatISTDateTime(order.created_at)} &bull; {order.order_type}
           </div>
         </div>
 

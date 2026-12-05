@@ -4,6 +4,7 @@ import { FileSpreadsheet, Pencil, Printer, RefreshCw, Trash2 } from 'lucide-reac
 import { apiRequest } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
 import { formatPrice } from '../../data/content'
+import { formatISTDateTime } from '../../utils/dateTime'
 import InvoiceModal from '../../components/InvoiceModal'
 import ConfirmModal from '../../components/ConfirmModal'
 import DateRangeFilter from '../../components/admin/DateRangeFilter'
@@ -228,7 +229,7 @@ export default function AdminBillsPage() {
                     <td>
                       <strong style={{ color: '#101828' }}>{bill.invoice_number || bill.order_number}</strong>
                       <div style={{ fontSize: '11px', color: '#667085' }}>
-                        {bill.order_number} &bull; {new Date(bill.created_at).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        {bill.order_number} &bull; {formatISTDateTime(bill.created_at, { includeYear: false })}
                       </div>
                     </td>
                     <td>

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { apiRequest } from '../api/client'
 import { formatPrice } from '../data/content'
+import { formatISTDateTime } from '../utils/dateTime'
 
 export default function OrderTrackingPage() {
   const { orderNumber } = useParams()
@@ -89,7 +90,7 @@ export default function OrderTrackingPage() {
                   {order.order_number}
                 </h2>
                 <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                  Placed on {new Date(order.created_at).toLocaleString()} • {order.order_type}
+                  Placed on {formatISTDateTime(order.created_at)} • {order.order_type}
                 </div>
               </div>
 

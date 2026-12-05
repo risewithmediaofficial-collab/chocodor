@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { apiRequest } from '../api/client'
 import { formatPrice } from '../data/content'
+import { formatISTDateTime } from '../utils/dateTime'
 import { useMouseTilt } from '../hooks/useMouseTilt'
 
 const ReviewModal = lazy(() => import('../components/ReviewModal'))
@@ -396,7 +397,7 @@ export default function AccountPage() {
                           </span>
                         </div>
                         <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                          Placed on {new Date(ord.created_at).toLocaleString()} • {ord.order_type}
+                          Placed on {formatISTDateTime(ord.created_at)} • {ord.order_type}
                         </span>
                       </div>
 

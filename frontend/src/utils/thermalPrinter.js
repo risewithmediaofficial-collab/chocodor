@@ -1,5 +1,6 @@
 import { apiRequest } from '../api/client'
 import logoImg from '../assets/logo.jpg'
+import { formatISTDateTime } from './dateTime'
 
 /**
  * Multi-Platform ESC/POS Thermal Printer Utility
@@ -337,7 +338,7 @@ export function buildEscPosKot(invoiceData, options = {}) {
   pushText('='.repeat(lineWidth))
   const kotId = invoice.kot_number || invoice.order_number || invoice.invoice_number || ''
   pushText(formatLine(`KOT: ${kotId}`, `Inv: ${invoice.invoice_number || ''}`, lineWidth))
-  pushText(formatLine(new Date(invoice.created_at || Date.now()).toLocaleString(), `${totalQty} Qty`, lineWidth))
+  pushText(formatLine(formatISTDateTime(invoice.created_at || Date.now()), `${totalQty} Qty`, lineWidth))
   if (invoice.customer_name && invoice.customer_name !== 'Walk-in Guest') {
     pushText(`Customer: ${invoice.customer_name}`)
   }
@@ -445,7 +446,7 @@ export function buildEscPosReceipt(invoiceData, options = {}, logoRaster = null)
   const typeOrTable = invoice.table_or_token_no
     ? `${invoice.table_or_token_no} (${(invoice.order_type || 'DINE_IN').replace(/_/g, ' ')})`
     : (invoice.order_type || 'POS').replace(/_/g, ' ')
-  pushText(formatLine(new Date(invoice.created_at || Date.now()).toLocaleString(), typeOrTable, lineWidth))
+  pushText(formatLine(formatISTDateTime(invoice.created_at || Date.now()), typeOrTable, lineWidth))
   pushText('-'.repeat(lineWidth))
 
   const itemCol = lineWidth === 32 ? 16 : 27

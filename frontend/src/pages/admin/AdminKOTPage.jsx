@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { apiRequest } from '../../api/client'
+import { formatISTTime } from '../../utils/dateTime'
 import InvoiceModal from '../../components/InvoiceModal'
 import ConfirmModal from '../../components/ConfirmModal'
 import DateRangeFilter from '../../components/admin/DateRangeFilter'
@@ -320,7 +321,7 @@ export default function AdminKOTPage() {
                         </div>
                       </td>
                       <td style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
-                        {new Date(kot.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {formatISTTime(kot.created_at)}
                       </td>
                       <td>
                         <span

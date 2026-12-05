@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { formatISTTime } from '../../utils/dateTime'
 import {
   BadgePercent,
   BarChart3,
@@ -587,7 +588,7 @@ export default function AdminLayout() {
                     : myAttendance?.check_out
                     ? 'Logged Out'
                     : myAttendance?.check_in
-                    ? `Logout Attendance (${new Date(myAttendance.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`
+                    ? `Logout Attendance (${formatISTTime(myAttendance.check_in)})`
                     : 'Login Attendance'}
                 </span>
               </button>

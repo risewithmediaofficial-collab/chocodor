@@ -3,6 +3,7 @@ import { apiRequest } from '../api/client'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { printElement } from '../utils/printHelper'
 import { getPrinterConfig, isPrinterConnected, printInvoiceDirect } from '../utils/thermalPrinter'
+import { formatISTDateTime } from '../utils/dateTime'
 import logoImg from '../assets/logo.jpg'
 
 const ThermalPrinterModal = lazy(() => import('./ThermalPrinterModal'))
@@ -207,8 +208,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px', gap: '6px' }}>
           <span>
-            {new Date(invoice.created_at).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}{' '}
-            {new Date(invoice.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            {formatISTDateTime(invoice.created_at)}
           </span>
           <span style={{ fontWeight: 800 }}>
             {tableOrTokenLabel ? `${tableOrTokenLabel} (${orderTypeLabel})` : orderTypeLabel}
@@ -508,8 +508,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px' }}>
                     <span>
-                      {new Date(invoice.created_at).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}{' '}
-                      {new Date(invoice.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {formatISTDateTime(invoice.created_at)}
                     </span>
                     <span style={{ fontWeight: 800 }}>{totalItemsCount} Qty</span>
                   </div>

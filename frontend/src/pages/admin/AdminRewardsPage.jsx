@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { apiRequest } from '../../api/client'
 import { formatPrice } from '../../data/content'
+import { formatISTDateTime } from '../../utils/dateTime'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import ConfirmModal from '../../components/ConfirmModal'
 
@@ -225,7 +226,7 @@ export default function AdminRewardsPage() {
               {redemptions.map((red) => (
                 <tr key={red.id}>
                   <td style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                    {new Date(red.created_at).toLocaleString()}
+                    {formatISTDateTime(red.created_at)}
                   </td>
                   <td>
                     <strong>{red.customer_name}</strong>

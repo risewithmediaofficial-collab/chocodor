@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { apiRequest } from '../../api/client'
+import { formatISTDateTime } from '../../utils/dateTime'
 import ConfirmModal from '../../components/ConfirmModal'
 
 export default function AdminRoyaltyPage() {
@@ -162,7 +163,7 @@ export default function AdminRoyaltyPage() {
               {transactions.map((tx) => (
                 <tr key={tx.id}>
                   <td style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                    {new Date(tx.created_at).toLocaleString()}
+                    {formatISTDateTime(tx.created_at)}
                   </td>
                   <td>
                     <strong>{tx.customer_name}</strong>
