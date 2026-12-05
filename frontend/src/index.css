@@ -3480,10 +3480,11 @@ body.modal-open {
   flex-direction: column;
   gap: 7px;
   position: static;
-  height: auto;
-  min-height: 100%;
-  max-height: none;
-  overflow: visible;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
 }
 
 @media (max-width: 1240px) {
@@ -3514,9 +3515,10 @@ body.modal-open {
 }
 
 .pos-cart-items-list {
-  flex: 1 0 auto;
+  flex: 1 1 0%;
   min-height: 0;
-  overflow-y: visible;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   gap: 4px;
