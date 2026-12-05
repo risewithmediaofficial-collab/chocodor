@@ -90,6 +90,8 @@ export default function AdminLayout() {
   useEffect(() => {
     if (!admin) return
     const loadBadges = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+      if (typeof document !== 'undefined' && document.hidden) return
       apiRequest('/admin/nav-badges', { isAdmin: true })
         .then((res) => {
           if (typeof res?.onlineOrders === 'number') setOnlineOrderBadge(res.onlineOrders)

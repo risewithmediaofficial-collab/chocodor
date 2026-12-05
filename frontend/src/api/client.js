@@ -1,4 +1,4 @@
-const PRIMARY_BASE_URL = '/api'
+const PRIMARY_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
 
 function isLocalDevHost() {
   if (typeof window === 'undefined') return false
@@ -57,6 +57,10 @@ export async function apiRequest(endpoint, options = {}) {
 
   if (body) {
     config.body = JSON.stringify(body)
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('Offline — waiting for network connection')
   }
 
   // 1. Try Primary Nginx Proxy Endpoint (/api/...)

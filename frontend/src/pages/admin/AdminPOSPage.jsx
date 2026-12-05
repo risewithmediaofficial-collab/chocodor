@@ -16,6 +16,7 @@ import {
   Plus,
   Printer,
   QrCode,
+  Scissors,
   Search,
   ShoppingBag,
   Trash2,
@@ -106,6 +107,8 @@ export default function AdminPOSPage() {
   const [orderType, setOrderType] = useState('DINE_IN')
   const [tableNo, setTableNo] = useState('Table 1')
   const [extraDiscount, setExtraDiscount] = useState(0)
+  const [discountPercent, setDiscountPercent] = useState(0)
+  const [customDiscountEditing, setCustomDiscountEditing] = useState(false)
   const [redeemPoints, setRedeemPoints] = useState(0)
   const [editingDiscount, setEditingDiscount] = useState(false)
   const [notes, setNotes] = useState('')
@@ -189,6 +192,8 @@ export default function AdminPOSPage() {
       setOrderType(ord.order_type || 'DINE_IN')
       setTableNo(ord.table_or_token_no || 'Table 1')
       setExtraDiscount(Number(ord.extra_discount || 0))
+      setDiscountPercent(0)
+      setCustomDiscountEditing(false)
       setNotes(ord.notes || '')
       if (ord.payment_method && ord.payment_method !== 'SPLIT') {
         setPaymentMethod(ord.payment_method)
@@ -264,6 +269,8 @@ export default function AdminPOSPage() {
   }, [editingOrderId])
 
   const loadOnlineOrders = async (showSpinner = false) => {
+    if (!showSpinner && typeof navigator !== 'undefined' && navigator.onLine === false) return
+    if (!showSpinner && typeof document !== 'undefined' && document.hidden) return
     if (showSpinner) setLoadingOnlineOrders(true)
     try {
       const res = await apiRequest('/admin/orders?source=ONLINE&limit=40', { isAdmin: true })
@@ -495,15 +502,10 @@ export default function AdminPOSPage() {
     )
   }
 
-  // Open Split Quantity popup when qty > 1 (splits into same mode; user can select Parcel separately)
-  // When qty === 1, toggle Dine-In <-> Parcel directly
-  const splitOrToggleItemMode = (cartKey) => {
+  // Open Split Quantity modal directly (separate from Parcel toggle)
+  const openSplitQuantityModal = (cartKey) => {
     const target = cartItems.find((i) => getItemKey(i) === cartKey)
-    if (!target) return
-    if (target.quantity <= 1) {
-      toggleLineOrderType(cartKey)
-      return
-    }
+    if (!target || target.quantity <= 1) return
     setSplitModalItem({ cartKey, item: target })
     setSplitQtyInput('1')
   }
@@ -553,6 +555,8 @@ export default function AdminPOSPage() {
     setCartItems([])
     setNotes('')
     setExtraDiscount(0)
+    setDiscountPercent(0)
+    setCustomDiscountEditing(false)
     setRedeemPoints(0)
     setEditingDiscount(false)
     setExpandedAddonItemId(null)
@@ -618,7 +622,12 @@ export default function AdminPOSPage() {
   }, 0)
   const displaySubtotal = subtotal + takeawayExtraTotal
   const deliveryFee = orderType === 'DELIVERY' ? (displaySubtotal >= 500 ? 0 : 40) : 0
-  const safeDiscount = Math.min(Math.max(Number(extraDiscount) || 0, 0), displaySubtotal + deliveryFee)
+  const computedDiscount =
+    discountPercent > 0
+      ? Number(((displaySubtotal * discountPercent) / 100).toFixed(2))
+      : Number(extraDiscount) || 0
+  const safeDiscount = Math.min(Math.max(computedDiscount, 0), displaySubtotal + deliveryFee)
+  const discountRatio = displaySubtotal > 0 && safeDiscount > 0 ? Math.min(safeDiscount / displaySubtotal, 1) : 0
   const availableCustPts = Math.floor(Number(selectedCustomer?.current_points || 0))
   const maxPosPtsByBill = Math.floor((displaySubtotal * 0.1) / 0.5)
   const maxPosRedeemPts = Math.min(availableCustPts, maxPosPtsByBill)
@@ -1347,7 +1356,14 @@ export default function AdminPOSPage() {
             <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#667085' }}>
               {orderType === 'DINE_IN' ? tableNo : orderType === 'PICKUP' ? (tableNo || 'Parcel') : 'Delivery'}
               {!isWalkInGuest && (customerName || customerMobile) && (
-                <span style={{ color: '#15803D', marginLeft: '6px' }}>• {customerName || customerMobile}</span>
+                <button
+                  type="button"
+                  onClick={() => setShowCustomerBox(true)}
+                  title="Edit Customer Details"
+                  style={{ color: '#15803D', marginLeft: '6px', background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '11.5px', fontWeight: 700 }}
+                >
+                  • {customerName || customerMobile} <Pencil size={11} />
+                </button>
               )}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -1564,107 +1580,122 @@ export default function AdminPOSPage() {
                 const itemType = item.itemOrderType || orderType
                 const isParcelLine = itemType === 'PICKUP'
                 const unitPrice = item.price + getAddonUnitTotal(item) + (isParcelLine ? Number(item.takeawayExtraCost || item.takeaway_extra_cost || 0) : 0)
-                const lineTotal = unitPrice * item.quantity
+                const discountedUnitPrice = discountRatio > 0 ? Number((unitPrice * (1 - discountRatio)).toFixed(2)) : unitPrice
+                const lineTotal = discountedUnitPrice * item.quantity
                 const showAddons = expandedAddonItemId === cKey
 
                 return (
-                  <div key={cKey} className="pos-cart-item-card" style={{ padding: '8px 10px', gap: '6px' }}>
-                    {/* Row 1: Full Item Name + Parcel/Dine-In Badge + Line Total */}
-                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
-                      <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#101828', lineHeight: 1.25, wordBreak: 'break-word' }}>
-                          {item.name}
-                        </span>
-                        {isParcelLine && orderType === 'DINE_IN' && (
-                          <button
-                            type="button"
-                            onClick={() => toggleLineOrderType(cKey)}
-                            title="Click to switch back to Dine-In"
-                            style={{ fontSize: '9.5px', fontWeight: 800, color: '#5B2333', background: '#FBF3F5', padding: '1px 6px', borderRadius: '4px', border: '1px solid rgba(91,35,51,0.2)', cursor: 'pointer', flexShrink: 0 }}
-                          >
-                            PARCEL ✕
-                          </button>
-                        )}
-                        {!isParcelLine && (orderType === 'PICKUP' || cKey.includes('__split_')) && (
-                          <button
-                            type="button"
-                            onClick={() => toggleLineOrderType(cKey)}
-                            title="Click to mark this line as Parcel"
-                            style={{ fontSize: '9.5px', fontWeight: 800, color: '#4338CA', background: '#EEF2FF', padding: '1px 6px', borderRadius: '4px', border: '1px solid rgba(67,56,202,0.2)', cursor: 'pointer', flexShrink: 0 }}
-                          >
-                            {orderType === 'PICKUP' ? 'DINE-IN → PARCEL' : '+ PARCEL'}
-                          </button>
-                        )}
-                      </div>
-                      <strong style={{ fontSize: '13px', color: '#101828', whiteSpace: 'nowrap', flexShrink: 0, textAlign: 'right' }}>
-                        {formatPrice(lineTotal)}
-                      </strong>
-                    </div>
-
-                    {/* Row 2: Qty Controls & Unit Price + Split/Parcel & Addons */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div key={cKey} className="pos-cart-item-card">
+                    {/* Single horizontal row: [Delete or Minus] [Qty] [+] [Unit Price] [Item Name] [Addons] [Split] [Parcel] [Total] */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      {item.quantity <= 1 ? (
                         <button
                           type="button"
                           onClick={() => removeFromCart(cKey)}
-                          style={{ width: '22px', height: '22px', borderRadius: '6px', border: 'none', background: '#FEF2F2', color: '#EF4444', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}
+                          style={{ width: '21px', height: '21px', borderRadius: '50%', border: '1px solid #FECACA', background: '#FEF2F2', color: '#EA580C', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}
                           aria-label={`Remove ${item.name}`}
+                          title="Delete item"
                         >
-                          <Trash2 size={12} />
+                          <Trash2 size={11} />
                         </button>
-
+                      ) : (
                         <button
                           type="button"
                           onClick={() => updateQty(cKey, -1)}
-                          style={{ width: '22px', height: '22px', borderRadius: '50%', border: '1px solid #D0D5DD', background: '#FFFFFF', fontWeight: 800, fontSize: '12px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                          style={{ width: '21px', height: '21px', borderRadius: '50%', border: '1px solid #D0D5DD', background: '#FFFFFF', color: '#101828', fontWeight: 800, fontSize: '13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
                           title="Decrease qty"
                         >
                           −
                         </button>
-                        <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#101828', minWidth: '16px', textAlign: 'center' }}>{item.quantity}</span>
-                        <button
-                          type="button"
-                          onClick={() => updateQty(cKey, 1)}
-                          style={{ width: '22px', height: '22px', borderRadius: '50%', border: 'none', background: '#16A34A', color: '#FFFFFF', fontWeight: 800, fontSize: '12px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
-                          title="Increase qty"
-                        >
-                          +
-                        </button>
+                      )}
 
-                        <span style={{ fontSize: '11.5px', color: '#667085', whiteSpace: 'nowrap' }}>× {formatPrice(unitPrice)}</span>
+                      <span style={{ fontSize: '12px', fontWeight: 800, color: '#101828', minWidth: '14px', textAlign: 'center', flexShrink: 0 }}>{item.quantity}</span>
+
+                      <button
+                        type="button"
+                        onClick={() => updateQty(cKey, 1)}
+                        style={{ width: '21px', height: '21px', borderRadius: '50%', border: 'none', background: '#16A34A', color: '#FFFFFF', fontWeight: 800, fontSize: '13px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                        title="Increase qty"
+                      >
+                        +
+                      </button>
+
+                      <span style={{ fontSize: '11px', color: '#667085', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                        {discountRatio > 0 ? (
+                          <>
+                            <span style={{ textDecoration: 'line-through', color: '#98A2B3', marginRight: '3px' }}>×{formatPrice(unitPrice)}</span>
+                            <strong style={{ color: '#101828' }}>×{formatPrice(discountedUnitPrice)}</strong>
+                          </>
+                        ) : (
+                          <>×{formatPrice(unitPrice)}</>
+                        )}
+                      </span>
+
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700, color: '#101828', lineHeight: 1.25, wordBreak: 'break-word' }}>
+                          {item.name}
+                        </span>
+                        {isParcelLine && orderType === 'DINE_IN' && (
+                          <span style={{ fontSize: '9px', fontWeight: 800, color: '#5B2333', background: '#FBF3F5', padding: '1px 4px', borderRadius: '4px', flexShrink: 0 }}>
+                            PARCEL
+                          </span>
+                        )}
+                        {!isParcelLine && orderType === 'PICKUP' && (
+                          <span style={{ fontSize: '9px', fontWeight: 800, color: '#4338CA', background: '#EEF2FF', padding: '1px 4px', borderRadius: '4px', flexShrink: 0 }}>
+                            DINE-IN
+                          </span>
+                        )}
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        {/* Split / Toggle Dine-In vs Parcel */}
+                      <button
+                        type="button"
+                        onClick={() => setExpandedAddonItemId(showAddons ? null : cKey)}
+                        title="Addons / Notes"
+                        style={{
+                          width: '21px', height: '22px', borderRadius: '6px', border: 'none',
+                          background: (item.addons || []).length > 0 ? '#FBF3F5' : 'transparent',
+                          color: (item.addons || []).length > 0 ? '#5B2333' : '#667085',
+                          display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0,
+                        }}
+                      >
+                        <FileText size={12} />
+                      </button>
+
+                      {item.quantity > 1 && (
                         <button
                           type="button"
-                          onClick={() => splitOrToggleItemMode(cKey)}
-                          title={item.quantity > 1 ? `Split units of ${item.name}` : `Switch to ${isParcelLine ? 'Dine-In' : 'Parcel'}`}
+                          onClick={() => openSplitQuantityModal(cKey)}
+                          title={`Split ${item.name} into separate line`}
                           style={{
-                            width: '24px', height: '24px', borderRadius: '6px',
-                            border: isParcelLine ? '1px solid #5B2333' : '1px solid #E4E7EC',
-                            background: isParcelLine ? '#FBF3F5' : '#FFFFFF',
-                            color: isParcelLine ? '#5B2333' : '#475467',
+                            width: '22px', height: '22px', borderRadius: '6px',
+                            border: '1px solid #E4E7EC',
+                            background: '#FFFFFF',
+                            color: '#475467',
                             display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0,
                           }}
                         >
-                          <Package size={13} />
+                          <Scissors size={12} />
                         </button>
+                      )}
 
-                        <button
-                          type="button"
-                          onClick={() => setExpandedAddonItemId(showAddons ? null : cKey)}
-                          title="Addons / Notes"
-                          style={{
-                            width: '24px', height: '24px', borderRadius: '6px', border: 'none',
-                            background: (item.addons || []).length > 0 ? '#FBF3F5' : 'transparent',
-                            color: (item.addons || []).length > 0 ? '#5B2333' : '#667085',
-                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0,
-                          }}
-                        >
-                          <FileText size={13} />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleLineOrderType(cKey)}
+                        title={isParcelLine ? 'Switch to Dine-In' : 'Mark as Parcel (+₹5)'}
+                        style={{
+                          width: '22px', height: '22px', borderRadius: '6px',
+                          border: isParcelLine ? '1px solid #5B2333' : '1px solid #E4E7EC',
+                          background: isParcelLine ? '#FBF3F5' : '#FFFFFF',
+                          color: isParcelLine ? '#5B2333' : '#475467',
+                          display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0,
+                        }}
+                      >
+                        <Package size={12} />
+                      </button>
+
+                      <strong style={{ fontSize: '12.5px', color: '#101828', whiteSpace: 'nowrap', flexShrink: 0, textAlign: 'right' }}>
+                        {formatPrice(lineTotal)}
+                      </strong>
                     </div>
 
                     {/loaded fries|fries|chicken|burger/i.test(item.name || '') && (
@@ -1768,26 +1799,79 @@ export default function AdminPOSPage() {
 
           {/* Discount Quick Bar */}
           {showDiscountBox && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap', background: '#F9FAFB', padding: '6px 8px', borderRadius: '8px', border: '1px solid #EAECF0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', background: '#F9FAFB', padding: '6px 8px', borderRadius: '8px', border: '1px solid #EAECF0' }}>
               <span style={{ fontSize: '11px', fontWeight: 700, color: '#475467' }}>Discount:</span>
-              {[10, 15, 20].map((pct) => (
-                <button
-                  key={pct}
-                  type="button"
-                  onClick={() => setExtraDiscount(Math.round((displaySubtotal * pct) / 100))}
-                  style={{ padding: '3px 8px', borderRadius: '999px', border: '1px solid #E4E7EC', background: '#FFFFFF', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
-                >
-                  {pct}%
-                </button>
-              ))}
-              <input
-                type="number"
-                min="0"
-                value={extraDiscount || ''}
-                onChange={(e) => setExtraDiscount(e.target.value)}
-                placeholder="₹ Amt"
-                style={{ width: '68px', padding: '4px 6px', borderRadius: '6px', border: '1px solid #E4E7EC', fontSize: '11.5px', marginLeft: 'auto' }}
-              />
+              <button
+                type="button"
+                onClick={() => setCustomDiscountEditing((v) => !v)}
+                title="Edit custom discount amount"
+                style={{ width: '24px', height: '24px', borderRadius: '50%', border: '1px solid #E4E7EC', background: customDiscountEditing ? '#5B2333' : '#FFFFFF', color: customDiscountEditing ? '#FFFFFF' : '#475467', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+              >
+                <Pencil size={11} />
+              </button>
+              {[10, 15, 20].map((pct) => {
+                const isPctActive = discountPercent === pct
+                return (
+                  <button
+                    key={pct}
+                    type="button"
+                    onClick={() => {
+                      if (isPctActive) {
+                        setDiscountPercent(0)
+                        setExtraDiscount(0)
+                      } else {
+                        setDiscountPercent(pct)
+                        setExtraDiscount(0)
+                        setCustomDiscountEditing(false)
+                      }
+                    }}
+                    style={{
+                      padding: '3px 9px',
+                      borderRadius: '999px',
+                      border: isPctActive ? '1px solid #5B2333' : '1px solid #E4E7EC',
+                      background: isPctActive ? '#5B2333' : '#FFFFFF',
+                      color: isPctActive ? '#FFFFFF' : '#101828',
+                      fontSize: '11px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {pct}%
+                  </button>
+                )
+              })}
+              {customDiscountEditing && (
+                <input
+                  type="number"
+                  min="0"
+                  value={extraDiscount || ''}
+                  onChange={(e) => {
+                    setDiscountPercent(0)
+                    setExtraDiscount(e.target.value)
+                  }}
+                  placeholder="₹ Amt"
+                  style={{ width: '68px', padding: '4px 6px', borderRadius: '6px', border: '1px solid #E4E7EC', fontSize: '11.5px' }}
+                />
+              )}
+              {safeDiscount > 0 && (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', marginLeft: 'auto' }}>
+                  <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#15803D', background: '#ECFDF3', padding: '2px 7px', borderRadius: '999px' }}>
+                    {discountPercent > 0 ? `${discountPercent}% Applied` : 'Discount Applied'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDiscountPercent(0)
+                      setExtraDiscount(0)
+                      setCustomDiscountEditing(false)
+                    }}
+                    title="Disable discount"
+                    style={{ width: '22px', height: '22px', borderRadius: '50%', border: '1px solid #FECACA', background: '#FEF2F2', color: '#DC2626', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                  >
+                    <X size={11} />
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -2700,9 +2784,9 @@ export default function AdminPOSPage() {
         </div>
       )}
 
-      {/* Split Quantity Popup Form */}
+      {/* Split Quantity Popup Form (Top-anchored so tablet keyboard never pushes it off screen) */}
       {splitModalItem && (
-        <div className="pos-pay-overlay" onClick={() => setSplitModalItem(null)}>
+        <div className="pos-pay-overlay pos-pay-overlay--top" onClick={() => setSplitModalItem(null)}>
           <div
             className="pos-pay-modal"
             style={{ maxWidth: '380px', padding: '20px', borderRadius: '16px' }}

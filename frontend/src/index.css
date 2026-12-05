@@ -3498,13 +3498,14 @@ body.modal-open {
 }
 
 .pos-cart-item-card {
-  border: 1px solid #EAECF0;
-  border-radius: 12px;
-  padding: 10px 12px;
-  background: #FFFFFF;
+  border: none;
+  border-bottom: 1px solid #EAECF0;
+  border-radius: 0;
+  padding: 7px 2px;
+  background: transparent;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
@@ -3614,6 +3615,11 @@ body.modal-open {
   justify-content: center;
   padding: 16px;
   overflow-y: auto;
+}
+
+.pos-pay-overlay--top {
+  align-items: flex-start;
+  padding-top: 20px;
 }
 
 .pos-pay-modal {
@@ -4524,7 +4530,12 @@ body.modal-open {
     font-size: 13px;
   }
 
-  .pos-pay-modal {
+  .pos-pay-overlay--top {
+  align-items: flex-start;
+  padding-top: 20px;
+}
+
+.pos-pay-modal {
     padding: 16px;
     border-radius: 16px;
   }
