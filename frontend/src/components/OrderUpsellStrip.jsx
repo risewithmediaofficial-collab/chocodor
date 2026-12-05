@@ -80,7 +80,7 @@ export default function OrderUpsellStrip({ compact = false }) {
             transition={{ duration: 0.25, delay: idx * 0.04 }}
           >
             <img
-              src={prod.image || '/images/products/hero_chocolate.jpg'}
+              src={prod.image || '/images/hero_chocolate.jpg'}
               alt={prod.name}
               className="upsell-card__img"
               loading="lazy"
