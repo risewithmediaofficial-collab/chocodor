@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useAuth } from '../context/AuthContext'
+import PasswordInput from '../components/PasswordInput'
 import logoImg from '../assets/logo.jpg'
 
 export default function AuthPage({ mode: initialMode = 'login' }) {
@@ -175,14 +176,12 @@ export default function AuthPage({ mode: initialMode = 'login' }) {
                   <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                     New Password * (Min 6 characters)
                   </label>
-                  <input
-                    type="password"
+                  <PasswordInput
                     required
                     minLength={6}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Enter new password"
-                    className="form-input"
                     style={{ background: '#FAF6F0' }}
                   />
                 </div>
@@ -190,14 +189,12 @@ export default function AuthPage({ mode: initialMode = 'login' }) {
                   <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                     Confirm New Password *
                   </label>
-                  <input
-                    type="password"
+                  <PasswordInput
                     required
                     minLength={6}
                     value={confirmNewPassword}
                     onChange={(e) => setConfirmNewPassword(e.target.value)}
                     placeholder="Re-enter new password"
-                    className="form-input"
                     style={{ background: '#FAF6F0' }}
                   />
                 </div>
@@ -257,13 +254,11 @@ export default function AuthPage({ mode: initialMode = 'login' }) {
                   <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: 'var(--cocoa)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                     Password *
                   </label>
-                  <input
-                    type="password"
+                  <PasswordInput
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="form-input"
                     style={{ background: '#FAF6F0' }}
                   />
                 </div>

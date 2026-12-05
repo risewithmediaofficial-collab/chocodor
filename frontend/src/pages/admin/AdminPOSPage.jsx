@@ -227,7 +227,10 @@ export default function AdminPOSPage() {
           itemOrderType: inferredItemType,
           name: rawName.replace(/\s*\((Parcel|Dine-In)\)\s*$/i, ''),
           price: Number(it.base_unit_price_snapshot ?? matchedProd.price ?? it.unit_price_snapshot ?? 0),
-          takeawayExtraCost: Number(it.takeaway_extra_snapshot ?? matchedProd.takeawayExtraCost ?? 0),
+          takeawayExtraCost:
+            Number(it.takeaway_extra_snapshot || 0) > 0
+              ? Number(it.takeaway_extra_snapshot)
+              : Number(matchedProd.takeawayExtraCost ?? matchedProd.takeaway_extra_cost ?? 0),
           royaltyPoints: Number(it.royalty_points_snapshot ?? matchedProd.royaltyPoints ?? 0),
           quantity: Number(it.quantity || 1),
           addons: Array.isArray(it.addons_snapshot) ? it.addons_snapshot : [],
@@ -246,6 +249,25 @@ export default function AdminPOSPage() {
       loadOrderForEdit(editId)
     }
   }, [searchParams])
+
+  // Keep cart item parcel charges synced once live catalogue products finish loading
+  useEffect(() => {
+    if (!products.length) return
+    setCartItems((prev) => {
+      let changed = false
+      const next = prev.map((item) => {
+        if (Number(item.takeawayExtraCost || item.takeaway_extra_cost || 0) > 0) return item
+        const matched = products.find((p) => p.id === item.id)
+        const prodExtra = Number(matched?.takeawayExtraCost ?? matched?.takeaway_extra_cost ?? 0)
+        if (prodExtra > 0) {
+          changed = true
+          return { ...item, takeawayExtraCost: prodExtra }
+        }
+        return item
+      })
+      return changed ? next : prev
+    })
+  }, [products])
 
   useEffect(() => {
     const onLoadBill = (e) => {
