@@ -2,12 +2,19 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { apiRequest } from '../../api/client'
+import { useAuth } from '../../context/AuthContext'
 import { formatPrice } from '../../data/content'
 import InvoiceModal from '../../components/InvoiceModal'
 import ConfirmModal from '../../components/ConfirmModal'
 import DateRangeFilter from '../../components/admin/DateRangeFilter'
 
+function getTodayIst() {
+  return new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0]
+}
+
 export default function AdminOrdersPage({ defaultSource = '' }) {
+  const { admin } = useAuth()
+  const isBiller = admin?.role === 'BILLING_STAFF'
   const [orders, setOrders] = useState([])
   const [confirmOrder, setConfirmOrder] = useState(null)
   const [deletingOrder, setDeletingOrder] = useState(false)
@@ -19,8 +26,8 @@ export default function AdminOrdersPage({ defaultSource = '' }) {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [sourceFilter, setSourceFilter] = useState(defaultSource) // '' | 'ONLINE' | 'OFFLINE'
-  const [fromDate, setFromDate] = useState('')
-  const [toDate, setToDate] = useState('')
+  const [fromDate, setFromDate] = useState(() => (isBiller ? getTodayIst() : ''))
+  const [toDate, setToDate] = useState(() => (isBiller ? getTodayIst() : ''))
   const [newOrderAlert, setNewOrderAlert] = useState(null)
   const [activeInvoiceNumber, setActiveInvoiceNumber] = useState(null)
 
@@ -206,15 +213,21 @@ export default function AdminOrdersPage({ defaultSource = '' }) {
           </div>
         )}
 
-        {/* Date-to-Date Range Filter */}
-        <DateRangeFilter
-          fromDate={fromDate}
-          toDate={toDate}
-          onChange={(from, to) => {
-            setFromDate(from)
-            setToDate(to)
-          }}
-        />
+        {/* Date-to-Date Range Filter (Hidden for Biller: Today's Orders Only) */}
+        {!isBiller ? (
+          <DateRangeFilter
+            fromDate={fromDate}
+            toDate={toDate}
+            onChange={(from, to) => {
+              setFromDate(from)
+              setToDate(to)
+            }}
+          />
+        ) : (
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', alignSelf: 'flex-start', padding: '7px 14px', borderRadius: '999px', background: '#FBF3F5', border: '1px solid #E6C5CE', color: '#5B2333', fontSize: '12px', fontWeight: 800 }}>
+            📅 Today&apos;s Orders Only ({getTodayIst()})
+          </div>
+        )}
 
         {/* New Order Alert Banner */}
         <AnimatePresence>

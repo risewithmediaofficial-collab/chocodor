@@ -14,9 +14,14 @@ import {
   Users,
 } from 'lucide-react'
 import { apiRequest } from '../../api/client'
+import { useAuth } from '../../context/AuthContext'
 import { formatPrice } from '../../data/content'
 import InvoiceModal from '../../components/InvoiceModal'
 import DateRangeFilter from '../../components/admin/DateRangeFilter'
+
+function getTodayIst() {
+  return new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0]
+}
 
 const cardStyle = {
   background: '#FFFFFF',
@@ -112,11 +117,13 @@ function BarChart({ title, subtitle, bars }) {
 }
 
 export default function AdminDashboardPage() {
+  const { admin } = useAuth()
+  const isBiller = admin?.role === 'BILLING_STAFF'
   const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [fromDate, setFromDate] = useState('')
-  const [toDate, setToDate] = useState('')
+  const [fromDate, setFromDate] = useState(() => getTodayIst())
+  const [toDate, setToDate] = useState(() => getTodayIst())
   const [activeInvoiceNumber, setActiveInvoiceNumber] = useState(null)
 
   const loadStats = async () => {
@@ -124,8 +131,16 @@ export default function AdminDashboardPage() {
       setLoading(true)
       setError(null)
       const params = new URLSearchParams()
-      if (fromDate) params.append('fromDate', fromDate)
-      if (toDate) params.append('toDate', toDate)
+      if (isBiller) {
+        const today = getTodayIst()
+        params.append('fromDate', today)
+        params.append('toDate', today)
+      } else if (!fromDate && !toDate) {
+        params.append('allTime', '1')
+      } else {
+        if (fromDate) params.append('fromDate', fromDate)
+        if (toDate) params.append('toDate', toDate)
+      }
       const data = await apiRequest(`/admin/dashboard?${params.toString()}`, { isAdmin: true })
       setStats(data)
     } catch (err) {
@@ -138,7 +153,7 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     loadStats()
-  }, [fromDate, toDate])
+  }, [fromDate, toDate, isBiller])
 
   if (loading) {
     return (
@@ -149,7 +164,13 @@ export default function AdminDashboardPage() {
   }
 
   const isTodayFilter = stats?.filter?.isToday !== false
-  const periodLabel = isTodayFilter ? 'Today' : 'Selected Period'
+  const periodLabel = isBiller
+    ? 'Today'
+    : stats?.filter?.isAllTime
+    ? 'All Time'
+    : isTodayFilter
+    ? 'Today'
+    : 'Selected Period'
   const lowStock = stats?.stockSummary?.lowStock || []
   const recentMovements = stats?.stockSummary?.recentMovements || []
   const staffAttendance = stats?.staffSummary?.attendance || []
@@ -180,40 +201,51 @@ export default function AdminDashboardPage() {
     { label: 'Not Marked', value: Math.max(activeStaff - presentStaff, 0), color: '#E4E7EC' },
   ]
 
-  const kpiCards = [
-    {
-      label: `${periodLabel} Revenue`,
-      value: formatPrice(stats?.todaySales || 0),
-      sub: `Paid ${formatPrice(stats?.paidRevenue ?? stats?.todaySales ?? 0)} • Hold ${formatPrice(stats?.holdRevenue || 0)} • Lifetime ${formatPrice(stats?.totalSales || 0)}`,
-      icon: IndianRupee,
-      tint: '#FBF3F5',
-      accent: '#5B2333',
-    },
-    {
-      label: `${periodLabel} Orders`,
-      value: stats?.todayOrders || 0,
-      sub: `${stats?.completedOrders || 0} completed • ${stats?.pendingOrders || 0} pending`,
-      icon: ShoppingBag,
-      tint: '#ECFDF3',
-      accent: '#16A34A',
-    },
-    {
-      label: 'Gross & Net Profit',
-      value: formatPrice(stats?.operationsSummary?.grossProfit ?? (stats?.todaySales || 0)),
-      sub: `Net ${formatPrice(estimatedProfit)} • Cost ${formatPrice((stats?.operationsSummary?.makingCost || 0) + (stats?.operationsSummary?.parcelCost || 0))}`,
-      icon: TrendingUp,
-      tint: '#EEF2FF',
-      accent: '#4F46E5',
-    },
-    {
-      label: 'Loyalty & Stock',
-      value: `${stats?.totalMembers || 0} Members`,
-      sub: `${healthyStockCount}/${materialsCount} materials healthy`,
-      icon: Crown,
-      tint: '#FEF3C7',
-      accent: '#D97706',
-    },
-  ]
+  const kpiCards = isBiller
+    ? [
+        {
+          label: "Today's Bills",
+          value: stats?.todayOrders || 0,
+          sub: `${stats?.completedOrders || 0} completed • ${stats?.pendingOrders || 0} pending`,
+          icon: ShoppingBag,
+          tint: '#ECFDF3',
+          accent: '#16A34A',
+        },
+      ]
+    : [
+        {
+          label: `${periodLabel} Revenue`,
+          value: formatPrice(stats?.todaySales || 0),
+          sub: `Paid ${formatPrice(stats?.paidRevenue ?? stats?.todaySales ?? 0)} • Hold ${formatPrice(stats?.holdRevenue || 0)} • Lifetime ${formatPrice(stats?.totalSales || 0)}`,
+          icon: IndianRupee,
+          tint: '#FBF3F5',
+          accent: '#5B2333',
+        },
+        {
+          label: `${periodLabel} Orders`,
+          value: stats?.todayOrders || 0,
+          sub: `${stats?.completedOrders || 0} completed • ${stats?.pendingOrders || 0} pending`,
+          icon: ShoppingBag,
+          tint: '#ECFDF3',
+          accent: '#16A34A',
+        },
+        {
+          label: 'Gross & Net Profit',
+          value: formatPrice(stats?.operationsSummary?.grossProfit ?? (stats?.todaySales || 0)),
+          sub: `Net ${formatPrice(estimatedProfit)} • Cost ${formatPrice((stats?.operationsSummary?.makingCost || 0) + (stats?.operationsSummary?.parcelCost || 0))}`,
+          icon: TrendingUp,
+          tint: '#EEF2FF',
+          accent: '#4F46E5',
+        },
+        {
+          label: 'Loyalty & Stock',
+          value: `${stats?.totalMembers || 0} Members`,
+          sub: `${healthyStockCount}/${materialsCount} materials healthy`,
+          icon: Crown,
+          tint: '#FEF3C7',
+          accent: '#D97706',
+        },
+      ]
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
@@ -244,15 +276,21 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* ─── DATE RANGE FILTER ─── */}
-      <DateRangeFilter
-        fromDate={fromDate}
-        toDate={toDate}
-        onChange={(from, to) => {
-          setFromDate(from)
-          setToDate(to)
-        }}
-      />
+      {/* ─── DATE RANGE FILTER (Hidden for Biller: Today's Bills Only) ─── */}
+      {!isBiller ? (
+        <DateRangeFilter
+          fromDate={fromDate}
+          toDate={toDate}
+          onChange={(from, to) => {
+            setFromDate(from)
+            setToDate(to)
+          }}
+        />
+      ) : (
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', alignSelf: 'flex-start', padding: '7px 14px', borderRadius: '999px', background: '#FBF3F5', border: '1px solid #E6C5CE', color: '#5B2333', fontSize: '12px', fontWeight: 800 }}>
+          📅 Today&apos;s Bills Only ({getTodayIst()})
+        </div>
+      )}
 
       {/* ─── TOP 4 KPI CARDS ─── */}
       <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
@@ -315,17 +353,21 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        <div style={cardStyle}>
-          <DonutChart
-            title="Payment Mix"
-            value={formatPrice(stats?.todaySales || 0)}
-            subtitle="collected"
-            segments={paymentSegments}
-          />
-        </div>
+        {!isBiller && (
+          <div style={cardStyle}>
+            <DonutChart
+              title="Payment Mix"
+              value={formatPrice(stats?.todaySales || 0)}
+              subtitle="collected"
+              segments={paymentSegments}
+            />
+          </div>
+        )}
       </section>
 
       {/* ─── OPERATIONS FLOW, STOCK HEALTH, STAFF ATTENDANCE ─── */}
+      {!isBiller && (
+      <>
       <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
         <BarChart
           title="Operations & Profit Flow"
@@ -500,6 +542,8 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       </section>
+      </>
+      )}
 
       {/* ─── LIVE INVOICES & BILLS REGISTRY ─── */}
       <div style={cardStyle}>

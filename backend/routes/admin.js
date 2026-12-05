@@ -372,19 +372,24 @@ router.get('/dashboard', adminAuth, async (req, res) => {
   try {
     const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000)
     const today = istNow.toISOString().split('T')[0]
-    const { fromDate, toDate } = req.query
-    const startDate = fromDate || today
-    const endDate = toDate || fromDate || today
-    const dateFilter = {
-      $gte: new Date(`${startDate}T00:00:00.000+05:30`).toISOString(),
-      $lte: new Date(`${endDate}T23:59:59.999+05:30`).toISOString(),
-    }
+    const isBiller = req.admin?.role === 'BILLING_STAFF'
+    const { fromDate, toDate, allTime } = req.query
+    const isAllTime = !isBiller && (allTime === '1' || (!fromDate && !toDate))
+    const startDate = isBiller ? today : (fromDate || today)
+    const endDate = isBiller ? today : (toDate || fromDate || today)
+    const dateFilter = isAllTime
+      ? null
+      : {
+          $gte: new Date(`${startDate}T00:00:00.000+05:30`).toISOString(),
+          $lte: new Date(`${endDate}T23:59:59.999+05:30`).toISOString(),
+        }
+    const createdFilter = dateFilter ? { created_at: dateFilter } : {}
 
     const totalOrders = await Order.countDocuments()
-    const todayOrders = await Order.countDocuments({ created_at: dateFilter })
+    const todayOrders = await Order.countDocuments(createdFilter)
 
     const todaySalesAgg = await Order.aggregate([
-      { $match: { created_at: dateFilter, status: { $ne: 'CANCELLED' } } },
+      { $match: { ...createdFilter, status: { $ne: 'CANCELLED' } } },
       { $group: { _id: null, total: { $sum: '$total_amount' } } },
     ])
     const todaySales = todaySalesAgg.length > 0 ? todaySalesAgg[0].total : 0
@@ -395,13 +400,13 @@ router.get('/dashboard', adminAuth, async (req, res) => {
     ])
     const totalSales = totalSalesAgg.length > 0 ? totalSalesAgg[0].total : 0
 
-    const pendingOrders = await Order.countDocuments({ created_at: dateFilter, status: 'NEW' })
+    const pendingOrders = await Order.countDocuments({ ...createdFilter, status: 'NEW' })
     const processingOrders = await Order.countDocuments({
-      created_at: dateFilter,
+      ...createdFilter,
       status: { $in: ['CONFIRMED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'READY_FOR_PICKUP'] },
     })
-    const completedOrders = await Order.countDocuments({ created_at: dateFilter, status: 'COMPLETED' })
-    const cancelledOrders = await Order.countDocuments({ created_at: dateFilter, status: 'CANCELLED' })
+    const completedOrders = await Order.countDocuments({ ...createdFilter, status: 'COMPLETED' })
+    const cancelledOrders = await Order.countDocuments({ ...createdFilter, status: 'CANCELLED' })
 
     const totalMembers = await RoyaltyMember.countDocuments()
 
@@ -421,7 +426,7 @@ router.get('/dashboard', adminAuth, async (req, res) => {
     const activePointsPool = activePointsAgg.length > 0 ? activePointsAgg[0].sum : 0
 
     const periodOrders = await Order.find({
-      created_at: dateFilter,
+      ...createdFilter,
       status: { $ne: 'CANCELLED' },
     }).lean()
     const periodOrderIds = periodOrders.map((order) => order.id)
@@ -431,13 +436,15 @@ router.get('/dashboard', adminAuth, async (req, res) => {
     ])
     const periodPointsIssued = periodPointAgg.length > 0 ? periodPointAgg[0].points : 0
 
-    const recentOrders = await getLiveOrders({ fromDate: startDate, toDate: endDate, limit: 8 })
+    const recentOrders = await getLiveOrders(
+      isAllTime ? { limit: 8 } : { fromDate: startDate, toDate: endDate, limit: 8 }
+    )
     const [materials, stockMovements, operationsExpenses, purchases, wastage, trackableStaff, rawTodayAttendance] = await Promise.all([
       RawMaterial.find({ is_active: 1 }).sort({ name: 1 }).lean(),
       StockMovement.find().sort({ created_at: -1 }).limit(10).lean(),
-      Expense.find({ date: { $gte: startDate, $lte: endDate } }).lean(),
-      PurchaseEntry.find({ purchased_at: dateFilter }).lean(),
-      WastageEntry.find({ wasted_at: dateFilter }).lean(),
+      Expense.find(isAllTime ? {} : { date: { $gte: startDate, $lte: endDate } }).lean(),
+      PurchaseEntry.find(dateFilter ? { purchased_at: dateFilter } : {}).lean(),
+      WastageEntry.find(dateFilter ? { wasted_at: dateFilter } : {}).lean(),
       Admin.find({ is_active: { $ne: 0 }, role: { $nin: ['SUPER_ADMIN', 'ADMIN'] } }, { id: 1 }).lean(),
       StaffAttendance.find({ date: today }).lean(),
     ])
@@ -514,9 +521,10 @@ router.get('/dashboard', adminAuth, async (req, res) => {
         attendance: todayAttendance.slice(0, 8),
       },
       filter: {
-        fromDate: startDate,
-        toDate: endDate,
-        isToday: startDate === today && endDate === today,
+        fromDate: isAllTime ? '' : startDate,
+        toDate: isAllTime ? '' : endDate,
+        isToday: !isAllTime && startDate === today && endDate === today,
+        isAllTime,
       },
     })
   } catch (err) {
@@ -617,7 +625,17 @@ router.get('/nav-badges', adminAuth, async (req, res) => {
 router.get('/orders', adminAuth, async (req, res) => {
   try {
     const { since, status, source, search, fromDate, toDate, limit = 100 } = req.query
-    const orders = await getLiveOrders({ since, status, source, search, fromDate, toDate, limit: parseInt(limit, 10) })
+    const isBiller = req.admin?.role === 'BILLING_STAFF'
+    const istToday = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0]
+    const orders = await getLiveOrders({
+      since,
+      status,
+      source,
+      search,
+      fromDate: isBiller ? istToday : fromDate,
+      toDate: isBiller ? istToday : toDate,
+      limit: parseInt(limit, 10),
+    })
     res.json({ orders, timestamp: new Date().toISOString() })
   } catch (err) {
     res.status(500).json({ error: err.message })

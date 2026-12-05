@@ -2,12 +2,19 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FileSpreadsheet, Pencil, Printer, RefreshCw, Trash2 } from 'lucide-react'
 import { apiRequest } from '../../api/client'
+import { useAuth } from '../../context/AuthContext'
 import { formatPrice } from '../../data/content'
 import InvoiceModal from '../../components/InvoiceModal'
 import ConfirmModal from '../../components/ConfirmModal'
 import DateRangeFilter from '../../components/admin/DateRangeFilter'
 
+function getTodayIst() {
+  return new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0]
+}
+
 export default function AdminBillsPage() {
+  const { admin } = useAuth()
+  const isBiller = admin?.role === 'BILLING_STAFF'
   const [bills, setBills] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -15,8 +22,8 @@ export default function AdminBillsPage() {
   const [search, setSearch] = useState('')
   const [paymentFilter, setPaymentFilter] = useState('ALL') // 'ALL' | 'PAID' | 'HOLD'
   const [sourceFilter, setSourceFilter] = useState('') // '' | 'OFFLINE' | 'ONLINE'
-  const [fromDate, setFromDate] = useState('')
-  const [toDate, setToDate] = useState('')
+  const [fromDate, setFromDate] = useState(() => getTodayIst())
+  const [toDate, setToDate] = useState(() => getTodayIst())
   const [activeInvoiceNumber, setActiveInvoiceNumber] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
 
@@ -119,23 +126,32 @@ export default function AdminBillsPage() {
         </div>
       )}
 
-      <DateRangeFilter
-        fromDate={fromDate}
-        toDate={toDate}
-        onChange={(from, to) => {
-          setFromDate(from)
-          setToDate(to)
-        }}
-      />
+      {!isBiller ? (
+        <DateRangeFilter
+          fromDate={fromDate}
+          toDate={toDate}
+          onChange={(from, to) => {
+            setFromDate(from)
+            setToDate(to)
+          }}
+        />
+      ) : (
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', alignSelf: 'flex-start', padding: '7px 14px', borderRadius: '999px', background: '#FBF3F5', border: '1px solid #E6C5CE', color: '#5B2333', fontSize: '12px', fontWeight: 800 }}>
+          📅 Today&apos;s Bills Only ({getTodayIst()})
+        </div>
+      )}
 
-      {/* Summary KPI Cards */}
+      {/* Summary KPI Cards (Biller sees only Today's Bills count, no revenue) */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px' }}>
-        {[
-          ['Total Bills', summary.count, '#101828'],
-          ['Total Billed Revenue', formatPrice(summary.totalBilled), '#5B2333'],
-          ['Paid Collected', formatPrice(summary.paidTotal), '#16A34A'],
-          ['Hold / Unpaid Bills', formatPrice(summary.holdTotal), '#D97706'],
-        ].map(([label, val, color]) => (
+        {(isBiller
+          ? [["Today's Bills", summary.count, '#101828']]
+          : [
+              ['Total Bills', summary.count, '#101828'],
+              ['Total Billed Revenue', formatPrice(summary.totalBilled), '#5B2333'],
+              ['Paid Collected', formatPrice(summary.paidTotal), '#16A34A'],
+              ['Hold / Unpaid Bills', formatPrice(summary.holdTotal), '#D97706'],
+            ]
+        ).map(([label, val, color]) => (
           <div key={label} className="admin-card" style={{ padding: '14px 16px' }}>
             <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#667085' }}>{label}</div>
             <div style={{ fontSize: '1.45rem', fontWeight: 800, color, marginTop: '4px' }}>{val}</div>
