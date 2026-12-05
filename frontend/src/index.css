@@ -1962,10 +1962,13 @@ body.modal-open {
 
 .auth-modal-backdrop {
   position: fixed;
-  inset: 0;
+  top: var(--vv-offset-top, 0px);
+  left: 0;
+  right: 0;
+  height: var(--vv-height, 100dvh);
   z-index: 200;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   padding: 16px;
   background: rgba(43, 23, 18, 0.65);
@@ -1976,15 +1979,15 @@ body.modal-open {
 
 .auth-modal {
   background: #FFFFFF;
-  border-radius: 28px;
+  border-radius: 24px;
   width: 100%;
   max-width: 440px;
-  margin: auto;
+  margin: 0 auto;
   position: relative;
   border: 1px solid rgba(61, 37, 30, 0.1);
   box-shadow: 0 24px 64px rgba(43, 23, 18, 0.28);
   overflow: hidden;
-  max-height: calc(100vh - 32px);
+  max-height: calc(var(--vv-height, 100dvh) - 32px);
   display: flex;
   flex-direction: column;
 }
@@ -3629,16 +3632,19 @@ body.modal-open {
 /* ─── Collect Payment Modal (RestroBit / PetPooja Style) ─── */
 .pos-pay-overlay {
   position: fixed;
-  inset: 0;
-  height: 100dvh;
+  top: var(--vv-offset-top, 0px);
+  left: 0;
+  right: 0;
+  height: var(--vv-height, 100dvh);
   background: rgba(16, 24, 40, 0.48);
   backdrop-filter: blur(5px);
   z-index: 400;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 16px;
+  padding: 20px 16px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .pos-pay-overlay--top {
@@ -3649,9 +3655,10 @@ body.modal-open {
 .pos-pay-modal {
   width: 100%;
   max-width: 430px;
-  max-height: calc(100dvh - 32px);
-  margin: auto;
+  max-height: calc(var(--vv-height, 100dvh) - 40px);
+  margin: 0 auto;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: #FFFFFF;
   border-radius: 20px;
   padding: 22px;
@@ -3722,18 +3729,24 @@ body.modal-open {
 
 /* ─── Tablet Landscape & Small Laptops (max-width: 1024px) ─── */
 .admin-mobile-quickbar {
-  display: none;
+  display: none !important;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 960px) {
   .admin-mobile-quickbar {
-    display: flex;
+    display: flex !important;
+    flex-direction: row;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 6px;
     overflow-x: auto;
-    padding: 0 0 10px;
+    flex-shrink: 0;
+    padding: 0 0 8px;
     margin-bottom: 4px;
   }
+}
+
+@media (max-width: 1024px) {
   .admin-container {
     flex-direction: column;
     height: auto;
@@ -6121,7 +6134,7 @@ body:has(.cart-drawer-overlay, .pos-pay-overlay, .pos-cart-panel--open) .pos-pro
   /* Compact AuthModal on mobile so Sign In / Create Account never clips at bottom */
   .auth-modal-backdrop {
     padding: 12px 10px;
-    align-items: center;
+    align-items: flex-start;
   }
 
   .auth-modal {

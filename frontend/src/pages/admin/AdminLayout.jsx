@@ -520,14 +520,14 @@ export default function AdminLayout() {
                 }}
                 title="Orders sent to KOT (including completed) waiting to be billed in POS"
               >
-                🧾 KOT Unbilled ({kotUnbilledList.length})
+                🧾 KOT Unbilled ({kotUnbilledList.length}){kotUnbilledList.length > 0 && <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#D97706', display: 'inline-block', marginLeft: '4px' }} />}
               </button>
             )}
             {readyKotsList.length > 0 && canAccess({ key: 'kot' }) ? (
               <button
                 type="button"
                 onClick={openKotModal}
-                className="pos-action-pill pos-kot-blink"
+                className="pos-action-pill"
                 style={{
                   padding: '5px 10px',
                   fontSize: '11.5px',
@@ -537,7 +537,7 @@ export default function AdminLayout() {
                   color: '#FFFFFF',
                 }}
               >
-                🔔 KOT Ready ({readyKotsList.length})
+                👨‍🍳 KOT Ready ({readyKotsList.length})
               </button>
             ) : (
               kotBadge > 0 &&
@@ -755,14 +755,14 @@ export default function AdminLayout() {
                     color: kotUnbilledList.length > 0 ? '#92400E' : '#475467',
                   }}
                 >
-                  🧾 KOT Unbilled ({kotUnbilledList.length})
+                  🧾 KOT Unbilled ({kotUnbilledList.length}){kotUnbilledList.length > 0 && <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#D97706', display: 'inline-block', marginLeft: '4px' }} />}
                 </button>
               )}
               {readyKotsList.length > 0 && canAccess({ key: 'kot' }) ? (
                 <button
                   type="button"
                   onClick={openKotModal}
-                  className="pos-action-pill pos-kot-blink"
+                  className="pos-action-pill"
                   style={{
                     padding: '5px 10px',
                     fontSize: '11.5px',
@@ -773,7 +773,7 @@ export default function AdminLayout() {
                     color: '#FFFFFF',
                   }}
                 >
-                  🔔 KOT Ready ({readyKotsList.length})
+                  👨‍🍳 KOT Ready ({readyKotsList.length})
                 </button>
               ) : (
                 kotBadge > 0 &&

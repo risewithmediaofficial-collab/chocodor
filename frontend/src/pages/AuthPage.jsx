@@ -81,7 +81,7 @@ export default function AuthPage({ mode: initialMode = 'login' }) {
   }
 
   return (
-    <main className="page page--auth" style={{ minHeight: '80dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 'clamp(16px, 4vw, 40px) 12px' }}>
+    <main className="page page--auth" style={{ minHeight: '80dvh', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: 'clamp(16px, 4vw, 36px) 12px 48px' }}>
       <div className="container" style={{ maxWidth: '480px', width: '100%', margin: '0 auto', padding: 0 }}>
         <motion.div
           initial={{ opacity: 0, y: 16 }}

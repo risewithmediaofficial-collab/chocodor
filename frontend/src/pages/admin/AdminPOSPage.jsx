@@ -421,10 +421,15 @@ export default function AdminPOSPage() {
       if (existing) {
         return prev.map((i) => {
           if (getItemKey(i) !== key) return i
-          const nextAddons = initialAddon
-            ? [...(i.addons || []).filter((a) => !String(a.name).startsWith(initialAddon.name.split(':')[0])), initialAddon]
-            : i.addons || []
-          return { ...i, quantity: i.quantity + 1, addons: nextAddons }
+          if (initialAddon) {
+            const prefix = initialAddon.name.split(':')[0]
+            const nextAddons = [
+              ...(i.addons || []).filter((a) => !String(a.name).startsWith(prefix)),
+              initialAddon,
+            ]
+            return { ...i, addons: nextAddons }
+          }
+          return { ...i, quantity: i.quantity + 1 }
         })
       }
       return [
@@ -930,53 +935,6 @@ export default function AdminPOSPage() {
 
   return (
     <div className="pos-shell">
-      {readyKotNotice.length > 0 && (
-        <div
-          className="pos-kot-blink"
-          style={{
-            marginBottom: '12px',
-            padding: '10px 14px',
-            borderRadius: '12px',
-            background: '#FBF3F5',
-            border: '1px solid #E6C5CE',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-            flexWrap: 'wrap',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#5B2333' }}>
-              🔔 Kitchen Ready / Completed:
-            </span>
-            {readyKotNotice.map((k) => {
-              const shortNo = String(k.order_number || '').replace(/^ORD-\d+-/i, '') || k.kot_number
-              return (
-                <button
-                  key={k.id}
-                  type="button"
-                  className="pos-action-pill pos-action-pill--primary"
-                  style={{ padding: '4px 10px', fontSize: '11.5px' }}
-                  onClick={() => {
-                    if (k.order_id) loadOrderForEdit(k.order_id)
-                  }}
-                >
-                  #{shortNo} ({k.kot_number}){k.table_or_token_no ? ` • 🪑 ${k.table_or_token_no}` : ''} • Open Bill
-                </button>
-              )
-            })}
-          </div>
-          <button
-            type="button"
-            onClick={() => setReadyKotNotice([])}
-            style={{ background: 'transparent', border: 'none', color: '#9A3412', fontWeight: 800, cursor: 'pointer', fontSize: '14px' }}
-            aria-label="Dismiss kitchen notification"
-          >
-            ✕
-          </button>
-        </div>
-      )}
       {/* ─── MAIN SPLIT WORKSPACE (Clean POSITEASY Layout, No Duplicate Navbars) ─── */}
       <div className="pos-split-layout">
         {/* LEFT / CENTER: PRODUCT CATALOG (No Images, Clean Cards) */}
@@ -1160,7 +1118,8 @@ export default function AdminPOSPage() {
                                     <button
                                       key={mj}
                                       type="button"
-                                      onClick={() => {
+                                      onClick={(e) => {
+                                        e.stopPropagation()
                                         addToCart(p, { name: `Mojito: ${mj}`, price: 0 })
                                         setExpandedComboId(null)
                                       }}
@@ -1192,7 +1151,8 @@ export default function AdminPOSPage() {
                                     <button
                                       key={ts}
                                       type="button"
-                                      onClick={() => {
+                                      onClick={(e) => {
+                                        e.stopPropagation()
                                         addToCart(p, { name: `Thickshake: ${ts}`, price: 0 })
                                         setExpandedComboId(null)
                                       }}
@@ -1697,6 +1657,19 @@ export default function AdminPOSPage() {
                         {formatPrice(lineTotal)}
                       </strong>
                     </div>
+
+                    {(item.addons || []).length > 0 && (
+                      <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', paddingLeft: '28px' }}>
+                        {(item.addons || []).map((ad, adIdx) => (
+                          <span
+                            key={adIdx}
+                            style={{ fontSize: '10px', fontWeight: 700, color: '#5B2333', background: '#FBF3F5', padding: '1px 6px', borderRadius: '999px' }}
+                          >
+                            + {ad.name}{Number(ad.price || 0) > 0 ? ` (₹${ad.price})` : ''}
+                          </span>
+                        ))}
+                      </div>
+                    )}
 
                     {/loaded fries|fries|chicken|burger/i.test(item.name || '') && (
                       <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', alignItems: 'center', marginTop: '4px' }}>
