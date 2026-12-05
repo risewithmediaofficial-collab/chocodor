@@ -146,8 +146,8 @@ button {
 }
 
 .section-label--eyebrow {
-  background: var(--cocoa-dark);
-  color: var(--gold);
+  background: #5B2333;
+  color: #FFFFFF;
   padding: 6px 16px;
   border-radius: var(--radius-pill);
   font-size: 11px;
@@ -3266,9 +3266,9 @@ body.modal-open {
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  height: calc(100dvh - 82px);
-  max-height: calc(100dvh - 82px);
-  overflow-y: auto;
+  height: calc(100dvh - 84px);
+  max-height: calc(100dvh - 84px);
+  overflow: hidden;
 }
 
 .pos-filter-row {
@@ -3329,9 +3329,12 @@ body.modal-open {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 12px;
-  max-height: calc(100vh - 255px);
+  flex: 1 1 0%;
+  min-height: 0;
+  max-height: none;
   overflow-y: auto;
-  padding: 2px 4px 8px 2px;
+  overscroll-behavior: contain;
+  padding: 2px 4px 18px 2px;
 }
 
 .pos-product-card {
@@ -4531,12 +4534,7 @@ body.modal-open {
     font-size: 13px;
   }
 
-  .pos-pay-overlay--top {
-  align-items: flex-start;
-  padding-top: 20px;
-}
-
-.pos-pay-modal {
+  .pos-pay-modal {
     padding: 16px;
     border-radius: 16px;
   }
@@ -5297,14 +5295,26 @@ body:has(.cart-drawer-overlay, .pos-pay-overlay, .pos-cart-panel--open) .pos-pro
 .pos-product-grid--no-img {
   grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
   gap: 10px;
-  max-height: calc(100vh - 155px);
+  flex: 1 1 0%;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 18px;
+}
+
+.pos-pay-overlay--top {
+  align-items: flex-start !important;
+  padding-top: 20px !important;
 }
 
 .pos-product-card--simple {
-  min-height: 92px;
+  min-height: 96px;
+  height: auto;
   padding: 12px;
   justify-content: space-between;
   border-radius: 12px;
+  overflow: visible;
 }
 
 .pos-product-card--simple .pos-product-card__price {
@@ -6404,4 +6414,21 @@ body {
 .bk-bottom-bar__badge {
   background: #5B2333 !important;
   color: #FFFFFF !important;
+}
+
+.section-label--eyebrow,
+.top-banner__link,
+.navbar__cart-badge,
+.navbar__user-avatar,
+.signature-card__tag,
+.toast {
+  color: #FFFFFF !important;
+}
+
+.section-label--eyebrow,
+.navbar__cart-badge,
+.navbar__user-avatar,
+.signature-card__tag,
+.toast {
+  background: #5B2333 !important;
 }
