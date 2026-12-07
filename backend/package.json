@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node --no-warnings index.js",
     "start:cluster": "node --no-warnings cluster.js",
-    "dev": "node --no-warnings --watch index.js"
+    "dev": "node --no-warnings --watch index.js",
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

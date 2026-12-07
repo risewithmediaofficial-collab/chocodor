@@ -329,7 +329,7 @@ export default function AdminOrdersPage({ defaultSource = '' }) {
                 <th>Order Number</th>
                 <th>Customer &amp; Mobile</th>
                 <th>Type &amp; Items</th>
-                <th>Total</th>
+                <th>{isBiller ? 'Payment' : 'Total'}</th>
                 <th>Loyalty Points</th>
                 <th>Status</th>
                 <th>Quick Actions</th>
@@ -367,11 +367,13 @@ export default function AdminOrdersPage({ defaultSource = '' }) {
                   </td>
 
                   <td>
-                    <strong style={{ fontSize: '14px' }}>{formatPrice(ord.total_amount)}</strong>
+                    {!isBiller && (
+                      <strong style={{ fontSize: '14px' }}>{formatPrice(ord.total_amount)}</strong>
+                    )}
                     <div style={{ fontSize: '11px', color: ord.payment_status === 'PAID' ? '#2E6F40' : '#B37B24', fontWeight: 700 }}>
                       {ord.payment_method === 'SPLIT' ? 'SPLIT' : ord.payment_status}
                     </div>
-                    {ord.payment_method === 'SPLIT' && Array.isArray(ord.payment_breakdown) && (
+                    {!isBiller && ord.payment_method === 'SPLIT' && Array.isArray(ord.payment_breakdown) && (
                       <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
                         {ord.payment_breakdown.map((p) => `${p.method} ${formatPrice(p.amount)}`).join(' + ')}
                       </div>

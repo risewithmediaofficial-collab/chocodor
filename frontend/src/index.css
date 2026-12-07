@@ -2705,6 +2705,7 @@ body.modal-open {
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding-right: 2px;
 }
 
@@ -3800,6 +3801,18 @@ body.modal-open {
     max-height: none;
     overflow-x: hidden;
     overflow-y: visible;
+  }
+
+  .admin-main-shell:has(.admin-main--pos) {
+    height: calc(100dvh - 51px);
+    max-height: calc(100dvh - 51px);
+    overflow: hidden;
+  }
+
+  .admin-main--pos {
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
   }
 
   .hero__grid {
@@ -5319,12 +5332,18 @@ body:has(.cart-drawer-overlay, .pos-pay-overlay, .pos-cart-panel--open) .pos-pro
   font-weight: 700;
   letter-spacing: 0.02em;
   cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
   transition: background 0.14s ease, color 0.14s ease;
 }
 
-.pos-sidebar-cat:hover {
-  background: rgba(255, 255, 255, 0.16);
-  color: #FFFFFF;
+@media (hover: hover) {
+  .pos-sidebar-cat:hover {
+    background: rgba(255, 255, 255, 0.16);
+    color: #FFFFFF;
+  }
 }
 
 .pos-sidebar-cat--active {

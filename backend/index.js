@@ -158,7 +158,11 @@ async function startServer() {
   })
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err)
-  process.exit(1)
-})
+export { app }
+
+if (process.env.NO_AUTO_START !== 'true') {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err)
+    process.exit(1)
+  })
+}

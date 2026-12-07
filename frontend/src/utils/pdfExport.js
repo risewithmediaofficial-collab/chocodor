@@ -110,8 +110,8 @@ export async function downloadInvoicePdf(invoiceData) {
     business.address ||
     'Royakottai flyover, near SBI Bank, Londenpet, Krishnagiri, Bayanapalli, Tamil Nadu 635001'
   const storePhone =
-    !business.phone || business.phone === '+91 94880 54036'
-      ? '+91 7200121907'
+    !business.phone || business.phone === '+91 94880 54036' || business.phone === '+91 7200121907'
+      ? '+91 9363601907'
       : business.phone
   const storeFssai = business.fssai || '22418107000384'
   const storeGst = business.gst || '33ADEPA2229C2ZG'
@@ -307,7 +307,7 @@ export async function downloadInvoicePdf(invoiceData) {
   y += 22
   ctx.fillStyle = '#667085'
   ctx.font = '13px Arial, sans-serif'
-  ctx.fillText(`Helpline: ${storePhone}`, W / 2, y)
+  ctx.fillText(`Contact: ${storePhone}`, W / 2, y)
 
   const blob = canvasToPdfBlob(canvas, 595)
   triggerDownload(blob, `ChocoDor_Invoice_${invoice.invoice_number || 'Bill'}.pdf`)

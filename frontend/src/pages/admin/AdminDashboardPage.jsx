@@ -575,7 +575,7 @@ export default function AdminDashboardPage() {
                   <th>Customer</th>
                   <th>Mobile</th>
                   <th>Channel</th>
-                  <th>Bill Total</th>
+                  {!isBiller && <th>Bill Total</th>}
                   <th>Payment</th>
                   <th>Points</th>
                   <th>Status</th>
@@ -596,14 +596,16 @@ export default function AdminDashboardPage() {
                         {ord.order_source === 'OFFLINE' ? 'Offline POS' : 'Online Store'}
                       </span>
                     </td>
-                    <td style={{ fontWeight: 800, fontSize: '13.5px', color: '#101828' }}>
-                      {formatPrice(ord.total_amount)}
-                    </td>
+                    {!isBiller && (
+                      <td style={{ fontWeight: 800, fontSize: '13.5px', color: '#101828' }}>
+                        {formatPrice(ord.total_amount)}
+                      </td>
+                    )}
                     <td>
                       <span style={{ fontSize: '11.5px', fontWeight: 700, color: ord.payment_status === 'PAID' ? '#16A34A' : '#D97706' }}>
                         {ord.payment_method === 'SPLIT' ? 'SPLIT' : ord.payment_method} / {ord.payment_status}
                       </span>
-                      {ord.payment_method === 'SPLIT' && Array.isArray(ord.payment_breakdown) && (
+                      {!isBiller && ord.payment_method === 'SPLIT' && Array.isArray(ord.payment_breakdown) && (
                         <span style={{ display: 'block', fontSize: '10.5px', color: '#667085' }}>
                           {ord.payment_breakdown.map((p) => `${p.method}: ${formatPrice(p.amount)}`).join(' + ')}
                         </span>

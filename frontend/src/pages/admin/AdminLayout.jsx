@@ -190,11 +190,34 @@ export default function AdminLayout() {
     }
   }
 
+  const touchCatRef = useRef({ x: 0, y: 0, handledAt: 0 })
+
   const selectPosCategory = (slug) => {
     setPosActiveCategory(slug)
     window.dispatchEvent(new CustomEvent('chocodor:pos-select-category', { detail: { category: slug } }))
     setMobileMenuOpen(false)
   }
+
+  const getCategoryTapProps = (slug) => ({
+    onTouchStart: (e) => {
+      const t = e.touches?.[0]
+      if (t) touchCatRef.current = { ...touchCatRef.current, x: t.clientX, y: t.clientY }
+    },
+    onTouchEnd: (e) => {
+      const t = e.changedTouches?.[0]
+      if (!t) return
+      const dx = Math.abs(t.clientX - touchCatRef.current.x)
+      const dy = Math.abs(t.clientY - touchCatRef.current.y)
+      if (dx < 10 && dy < 10) {
+        touchCatRef.current.handledAt = Date.now()
+        selectPosCategory(slug)
+      }
+    },
+    onClick: () => {
+      if (Date.now() - touchCatRef.current.handledAt < 450) return
+      selectPosCategory(slug)
+    },
+  })
 
   const fetchKotModalList = async (showSpinner = false) => {
     if (showSpinner) setKotModalLoading(true)
@@ -357,7 +380,7 @@ export default function AdminLayout() {
           <nav className="admin-sidebar__nav" aria-label="POS Menu Categories" style={{ gap: '4px', marginTop: '6px' }}>
             <button
               type="button"
-              onClick={() => selectPosCategory('ALL')}
+              {...getCategoryTapProps('ALL')}
               className={`pos-sidebar-cat ${posActiveCategory === 'ALL' ? 'pos-sidebar-cat--active' : ''}`}
             >
               SHOW ALL
@@ -369,7 +392,7 @@ export default function AdminLayout() {
                 <button
                   key={cat.id}
                   type="button"
-                  onClick={() => selectPosCategory(key)}
+                  {...getCategoryTapProps(key)}
                   className={`pos-sidebar-cat ${active ? 'pos-sidebar-cat--active' : ''}`}
                 >
                   {String(cat.name || '').toUpperCase()}

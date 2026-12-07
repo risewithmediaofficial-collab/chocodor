@@ -403,8 +403,8 @@ export function buildEscPosReceipt(invoiceData, options = {}, logoRaster = null)
   }
 
   const storePhone =
-    !business.phone || business.phone === '+91 94880 54036'
-      ? '+91 7200121907'
+    !business.phone || business.phone === '+91 94880 54036' || business.phone === '+91 7200121907'
+      ? '+91 9363601907'
       : business.phone
 
   // Initialize printer & center all lines horizontally on paper
@@ -516,7 +516,7 @@ export function buildEscPosReceipt(invoiceData, options = {}, logoRaster = null)
   bytes.push(ESC, 0x45, 0x01)
   pushText(cfg.footerNote || "Thank You! Visit Again - Choco D'or")
   bytes.push(ESC, 0x45, 0x00)
-  pushText(`Helpline: ${storePhone}`)
+  pushText(`Contact: ${storePhone}`)
   bytes.push(ESC, 0x64, 0x05)
 
   if (cfg.beep) {

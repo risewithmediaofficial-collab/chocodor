@@ -119,8 +119,8 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
     business.address ||
     'Royakottai flyover, near SBI Bank, Londenpet, Krishnagiri, Bayanapalli, Tamil Nadu 635001'
   const storePhone =
-    !business.phone || business.phone === '+91 94880 54036'
-      ? '+91 7200121907'
+    !business.phone || business.phone === '+91 94880 54036' || business.phone === '+91 7200121907'
+      ? '+91 9363601907'
       : business.phone
   const storeGst = business.gst || '33ADEPA2229C2ZG'
   const storeFssai = business.fssai || '22418107000384'
@@ -337,7 +337,7 @@ export default function InvoiceModal({ orderId, invoiceNumber, onClose, autoPrin
           🍫 Thank You! Visit Again — Choco D&apos;or ❤️
         </div>
         <div style={{ fontSize: '8.5px', color: '#000', marginTop: '2px' }}>
-          📞 Helpline: {storePhone}
+          📞 Contact: {storePhone}
         </div>
       </div>
     </div>

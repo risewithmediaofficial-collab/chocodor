@@ -216,7 +216,7 @@ export default function AdminBillsPage() {
                 <th>Type &amp; Source</th>
                 <th>Items</th>
                 <th>Payment</th>
-                <th>Total</th>
+                {!isBiller && <th>Total</th>}
                 <th>Actions</th>
               </tr>
             </thead>
@@ -264,9 +264,11 @@ export default function AdminBillsPage() {
                         {isCancelled ? 'CANCELLED' : isHold ? 'HOLD / UNPAID' : `PAID (${bill.payment_method || 'CASH'})`}
                       </span>
                     </td>
-                    <td style={{ fontWeight: 800, fontSize: '13.5px', color: '#101828', whiteSpace: 'nowrap' }}>
-                      {formatPrice(bill.total_amount)}
-                    </td>
+                    {!isBiller && (
+                      <td style={{ fontWeight: 800, fontSize: '13.5px', color: '#101828', whiteSpace: 'nowrap' }}>
+                        {formatPrice(bill.total_amount)}
+                      </td>
+                    )}
                     <td>
                       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                         {bill.invoice_number && (
