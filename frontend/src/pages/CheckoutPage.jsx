@@ -7,8 +7,8 @@ import { formatPrice } from '../data/content'
 import OrderUpsellStrip from '../components/OrderUpsellStrip'
 
 export default function CheckoutPage() {
-  const { items, quote, orderType, setOrderType, appliedRewardCode, redeemPoints, clearCart } = useCart()
-  const { customer, openLogin } = useAuth()
+  const { items, quote, orderType, setOrderType, redeemPoints, setRedeemPoints, clearCart } = useCart()
+  const { customer, royalty, openLogin } = useAuth()
   const navigate = useNavigate()
 
   // Form State
@@ -39,6 +39,13 @@ export default function CheckoutPage() {
       if (!email) setEmail(customer.email)
     }
   }, [customer])
+
+  // Only allow First-Order offer when server confirms 1st-order eligibility
+  useEffect(() => {
+    if (!quote.firstOrderEligible && applyFirstOrder) {
+      setApplyFirstOrder(false)
+    }
+  }, [quote.firstOrderEligible, applyFirstOrder])
 
   if (items.length === 0 && !paymentFailedOrder) {
     return (
@@ -117,8 +124,7 @@ export default function CheckoutPage() {
           deliveryAddress: deliveryAddressPayload,
           pickupTime: preferredTime,
           items: items.map((i) => ({ productId: i.productId || i.id, quantity: i.quantity })),
-          appliedRewardCode: appliedRewardCode || null,
-          applyFirstOrderOffer: Number(redeemPoints || 0) > 0 ? false : applyFirstOrder,
+          applyFirstOrderOffer: isFirstOrderEligible && Number(redeemPoints || 0) === 0 ? applyFirstOrder : false,
           redeemPoints: Number(redeemPoints || 0),
           paymentMethod,
           notes: notes.trim(),
@@ -215,11 +221,11 @@ export default function CheckoutPage() {
   // Calculated displayed totals
   const fallbackSubtotal = items.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0)
   const subtotal = quote.subtotal > 0 ? quote.subtotal : fallbackSubtotal
-  const firstOrderDiscount = applyFirstOrder && Number(redeemPoints || 0) === 0 ? 20 : 0
+  const isFirstOrderEligible = Boolean(quote.firstOrderEligible)
+  const firstOrderDiscount = isFirstOrderEligible && applyFirstOrder && Number(redeemPoints || 0) === 0 ? (quote.firstOrderDiscount || 20) : 0
   const deliveryFee = orderType === 'DELIVERY' ? (quote.deliveryFee !== undefined ? quote.deliveryFee : (subtotal >= 500 ? 0 : 40)) : 0
-  const rewardDiscount = quote.rewardDiscount || 0
   const pointsDiscount = quote.pointsDiscount || 0
-  const totalPayable = Math.max(0, subtotal - firstOrderDiscount - rewardDiscount - pointsDiscount) + deliveryFee
+  const totalPayable = Math.max(0, subtotal - firstOrderDiscount - pointsDiscount) + deliveryFee
 
   return (
     <main className="page page--checkout">
@@ -250,22 +256,28 @@ export default function CheckoutPage() {
           </div>
         )}
 
-        {/* First-Order Offer Banner */}
-        <div style={{ background: '#FAF0E4', border: '1px solid rgba(179,123,36,0.3)', padding: '16px 20px', borderRadius: '16px', marginBottom: '28px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <strong style={{ color: 'var(--cocoa-dark)' }}>🎉 FIRST ORDER SPECIAL OFFER</strong>
-            <p style={{ margin: 0, fontSize: '13px', color: 'var(--cocoa)' }}>
-              New to Choco D&apos;or? Get <strong>₹20 OFF</strong> your first order! (Verified server-side).
-            </p>
+        {/* First-Order Offer Banner (Only shown on eligible 1st order) */}
+        {isFirstOrderEligible && (
+          <div style={{ background: '#FAF0E4', border: '1px solid rgba(179,123,36,0.3)', padding: '16px 20px', borderRadius: '16px', marginBottom: '28px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+            <div>
+              <strong style={{ color: 'var(--cocoa-dark)' }}>🎉 FIRST ORDER SPECIAL OFFER</strong>
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--cocoa)' }}>
+                Welcome to Choco D&apos;or! Get <strong>₹{quote.firstOrderDiscount || 20} OFF</strong> your first order.
+              </p>
+            </div>
+            <button
+              type="button"
+              className={`btn btn--sm ${applyFirstOrder ? 'btn--gold' : 'btn--outline'}`}
+              onClick={() => {
+                const next = !applyFirstOrder
+                setApplyFirstOrder(next)
+                if (next && Number(redeemPoints || 0) > 0) setRedeemPoints(0)
+              }}
+            >
+              {applyFirstOrder ? `✓ ₹${quote.firstOrderDiscount || 20} Offer Applied` : `+ Apply ₹${quote.firstOrderDiscount || 20} Offer`}
+            </button>
           </div>
-          <button
-            type="button"
-            className={`btn btn--sm ${applyFirstOrder ? 'btn--gold' : 'btn--outline'}`}
-            onClick={() => setApplyFirstOrder(!applyFirstOrder)}
-          >
-            {applyFirstOrder ? '✓ ₹20 Offer Applied' : '+ Apply ₹20 Offer'}
-          </button>
-        </div>
+        )}
 
         {error && (
           <div style={{ background: 'rgba(186, 27, 27, 0.1)', color: '#BA1B1B', padding: '14px 18px', borderRadius: '12px', fontSize: '14px', fontWeight: 600, marginBottom: '24px' }}>
@@ -514,6 +526,80 @@ export default function CheckoutPage() {
               ))}
             </div>
 
+            {/* Direct Loyalty Points Redemption on Checkout (no reward code ID needed) */}
+            {(() => {
+              const availablePts = Math.floor(Number(royalty?.currentPoints || 0))
+              const maxDiscountByBill = Number((subtotal * 0.1).toFixed(2))
+              const maxPtsByBill = Math.floor(maxDiscountByBill / 0.5)
+              const redeemablePts = Math.min(availablePts, maxPtsByBill)
+              const redeemableAmount = Math.round(redeemablePts * 0.5)
+              const canRedeemPts = customer && subtotal >= 500 && availablePts >= 100 && redeemablePts >= 100
+              const isApplied = Number(redeemPoints || 0) > 0
+
+              return (
+                <div style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: '14px', background: '#FAF6F0', border: '1px solid rgba(179,123,36,0.28)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                    <strong style={{ fontSize: '12.5px', color: 'var(--cocoa-dark)' }}>👑 Redeem Royalty Points</strong>
+                    {customer && (
+                      <span style={{ fontSize: '12px', fontWeight: 800, color: '#B37B24' }}>
+                        You Have: {availablePts} pts
+                      </span>
+                    )}
+                  </div>
+                  {!customer ? (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '11.5px', color: '#667085' }}>Sign in to see &amp; redeem your points.</span>
+                      <button
+                        type="button"
+                        className="btn btn--outline btn--sm"
+                        style={{ padding: '4px 10px', fontSize: '11px' }}
+                        onClick={() => openLogin('Sign in to redeem your loyalty points')}
+                      >
+                        Sign In
+                      </button>
+                    </div>
+                  ) : canRedeemPts ? (
+                    <>
+                      <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginBottom: '8px' }}>
+                        Can redeem up to <strong>{redeemablePts} pts</strong> (<strong>{formatPrice(redeemableAmount)} OFF</strong>) on this order.
+                      </div>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '12.5px', fontWeight: 800, color: isApplied ? '#2E6F40' : 'var(--cocoa-dark)' }}>
+                        <input
+                          type="checkbox"
+                          checked={isApplied}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setRedeemPoints(redeemablePts)
+                              setApplyFirstOrder(false)
+                            } else {
+                              setRedeemPoints(0)
+                            }
+                          }}
+                          style={{ width: '16px', height: '16px', accentColor: '#5B2333' }}
+                        />
+                        <span>
+                          {isApplied
+                            ? `✓ Redeeming ${quote.pointsRedeemedUsed || redeemablePts} pts (−${formatPrice(pointsDiscount || redeemableAmount)})`
+                            : `Redeem ${redeemablePts} pts for ${formatPrice(redeemableAmount)} OFF`}
+                        </span>
+                      </label>
+                    </>
+                  ) : (
+                    <div style={{ fontSize: '11.5px', color: '#667085', fontWeight: 600 }}>
+                      {subtotal < 500
+                        ? `Add ${formatPrice(Math.ceil(500 - subtotal))} more to unlock points redemption (min ₹500 order).`
+                        : 'Collect at least 100 points to redeem on checkout.'}
+                    </div>
+                  )}
+                  {quote.pointsError && (
+                    <div style={{ marginTop: '6px', fontSize: '11.5px', color: '#BA1B1B', fontWeight: 700 }}>
+                      ⚠️ {quote.pointsError}
+                    </div>
+                  )}
+                </div>
+              )
+            })()}
+
             <div className="cart-summary__lines">
               <div className="cart-summary__line">
                 <span>Subtotal</span>
@@ -531,13 +617,6 @@ export default function CheckoutPage() {
                 <div className="cart-summary__line" style={{ color: '#2E6F40', fontWeight: 700 }}>
                   <span>First Order Offer</span>
                   <span>−{formatPrice(firstOrderDiscount)}</span>
-                </div>
-              )}
-
-              {rewardDiscount > 0 && (
-                <div className="cart-summary__line" style={{ color: '#2E6F40', fontWeight: 700 }}>
-                  <span>Reward ({appliedRewardCode})</span>
-                  <span>−{formatPrice(rewardDiscount)}</span>
                 </div>
               )}
 

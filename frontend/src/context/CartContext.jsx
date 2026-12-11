@@ -21,6 +21,8 @@ export function CartProvider({ children }) {
   const [quote, setQuote] = useState({
     subtotal: 0,
     deliveryFee: 0,
+    firstOrderEligible: false,
+    firstOrderDiscount: 0,
     rewardDiscount: 0,
     pointsDiscount: 0,
     pointsRedeemedUsed: 0,
@@ -44,6 +46,8 @@ export function CartProvider({ children }) {
       setQuote({
         subtotal: 0,
         deliveryFee: 0,
+        firstOrderEligible: false,
+        firstOrderDiscount: 0,
         rewardDiscount: 0,
         pointsDiscount: 0,
         pointsRedeemedUsed: 0,
@@ -89,7 +93,7 @@ export function CartProvider({ children }) {
     } finally {
       setQuoteLoading(false)
     }
-  }, [items, appliedRewardCode, redeemPoints, orderType])
+  }, [items, appliedRewardCode, redeemPoints, orderType, customer?.id])
 
   useEffect(() => {
     fetchQuote()
