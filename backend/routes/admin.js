@@ -149,7 +149,7 @@ router.post('/login', async (req, res) => {
     const token = jwt.sign(
       { id: admin.id, email: admin.email, name: admin.name, role: admin.role, permissions, isAdmin: true },
       signingSecret,
-      { expiresIn: '7d' }
+      { expiresIn: '365d' }
     )
 
     res.json({

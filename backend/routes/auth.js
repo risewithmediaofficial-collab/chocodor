@@ -79,7 +79,7 @@ router.post('/register', async (req, res) => {
     // Automatically create Royalty Member account
     const member = await createRoyaltyMember(customerId)
 
-    const token = jwt.sign({ id: customerId, email: cleanEmail, name: name.trim() }, JWT_SECRET, { expiresIn: '30d' })
+    const token = jwt.sign({ id: customerId, email: cleanEmail, name: name.trim() }, JWT_SECRET, { expiresIn: '365d' })
 
     res.json({
       success: true,
@@ -157,7 +157,7 @@ router.post('/login', async (req, res) => {
       member = await createRoyaltyMember(customer.id)
     }
 
-    const token = jwt.sign({ id: customer.id, email: customer.email, name: customer.name }, JWT_SECRET, { expiresIn: '30d' })
+    const token = jwt.sign({ id: customer.id, email: customer.email, name: customer.name }, JWT_SECRET, { expiresIn: '365d' })
 
     // Walk-in customers logging in for the 1st time with their mobile number must change password before accessing dashboard
     if (customer.must_change_password || usedMobileDefault) {
@@ -283,7 +283,7 @@ router.post('/change-password', authMiddleware, async (req, res) => {
     if (!member) {
       member = await createRoyaltyMember(customer.id)
     }
-    const token = jwt.sign({ id: customer.id, email: customer.email, name: customer.name }, JWT_SECRET, { expiresIn: '30d' })
+    const token = jwt.sign({ id: customer.id, email: customer.email, name: customer.name }, JWT_SECRET, { expiresIn: '365d' })
 
     res.json({
       success: true,

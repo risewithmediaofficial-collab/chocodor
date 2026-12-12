@@ -93,6 +93,8 @@ test('Backend API integration (health, cache, gzip, auth, pagination, POS hold-t
   assert.equal(loginRes.status, 200)
   const loginJson = await loginRes.json()
   assert.ok(loginJson.token, 'Expected admin JWT token')
+  const payload = JSON.parse(Buffer.from(loginJson.token.split('.')[1], 'base64url').toString('utf8'))
+  assert.equal(payload.exp - payload.iat, 365 * 24 * 60 * 60, 'Expected 365d JWT expiry')
 
   const authHeaders = { Authorization: `Bearer ${loginJson.token}` }
 
