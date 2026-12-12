@@ -4,21 +4,21 @@ import { useLocation } from 'react-router-dom'
 const ROUTE_META = [
   {
     match: (p) => p === '/',
-    title: "Choco D'or Krishnagiri — Best Eggless Desserts, Waffles, Brownies & Salankatia",
+    title: "Choco D'or (Chocodor) — Best Desserts Shop in Krishnagiri | Waffles, Brownies & Cakes",
     description:
-      "Order freshly crafted 100% eggless Salankatia, Belgian waffles, mini pancakes, brownies, bomboloni & cakes in Krishnagiri near Royakottai Flyover, Londenpet. Dine-in, parcel & delivery.",
+      "Choco D'or (Chocodor) — best desserts shop in Krishnagiri near Royakottai Flyover, Londenpet. Order 100% eggless Belgian waffles, brownies, Salankatia, mini pancakes, cakes & thickshakes.",
   },
   {
     match: (p) => p.startsWith('/menu') || p.startsWith('/shop'),
-    title: "Menu — Choco D'or Krishnagiri | Eggless Waffles, Brownies, Salankatia & Cakes",
+    title: "Menu — Chocodor (Choco D'or) | Best Desserts Shop in Krishnagiri",
     description:
-      "Explore Choco D'or Krishnagiri full dessert menu: Pistachio & Biscoff Salankatia, Nutella Waffles, Mini Pancakes, Bomboloni, Tiramisu & Tres Leches. Order online or pickup in Londenpet.",
+      "Explore Chocodor (Choco D'or) Krishnagiri full dessert menu: Belgian waffles, brownies, Salankatia, mini pancakes, bomboloni, cakes, thickshakes & mojitos. Order online or pickup in Londenpet.",
   },
   {
     match: (p) => p.startsWith('/delivery'),
-    title: "Dessert & Cake Delivery in Krishnagiri — Choco D'or",
+    title: "Dessert & Cake Delivery in Krishnagiri — Chocodor (Choco D'or)",
     description:
-      "Fast fresh dessert & eggless cake delivery across Krishnagiri, Londenpet, Royakottai Road & Bayanapalli from Choco D'or. Call +91 7200121907.",
+      "Fast fresh dessert & eggless cake delivery across Krishnagiri, Londenpet, Royakottai Road & Bayanapalli from Chocodor (Choco D'or). Call +91 9363601907.",
   },
   {
     match: (p) => p.startsWith('/royalty'),
@@ -36,7 +36,7 @@ const ROUTE_META = [
     match: (p) => p.startsWith('/contact'),
     title: "Contact & Location — Choco D'or Krishnagiri (Near SBI Bank, Londenpet)",
     description:
-      "Visit Choco D'or at Royakottai Flyover, near SBI Bank, Londenpet, Krishnagiri 635001 or call +91 7200121907 for custom cakes, party orders & table dining.",
+      "Visit Chocodor (Choco D'or) at Royakottai Flyover, near SBI Bank, Londenpet, Krishnagiri 635001 or call +91 9363601907 for custom cakes, party orders & table dining.",
   },
   {
     match: (p) => p.startsWith('/order-tracking') || p.startsWith('/orders'),
